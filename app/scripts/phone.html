@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="LANG"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark"><title>ClaudeDive</title>
+<style>
+:root{--bg:#F4F1EA;--card:#fff;--ink:#2B2A27;--soft:#66625A;--line:#DAD4C7;--clay:#B4532F;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#1F1E1B;--card:#2B2A26;--ink:#F1EEE6;--soft:#B3AEA2;--line:#45423B;--clay:#E08A65;--on:#1F1E1B}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh}
+header{display:flex;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:1px solid var(--line)}
+header svg{width:38px;height:30px;color:var(--clay);flex:none}h1{font-size:18px;margin:0}#state{font-size:14px;color:var(--soft)}
+#stop{margin-left:auto;min-height:46px;padding:0 20px;border-radius:12px;border:2px solid var(--clay);background:none;color:var(--clay);font:600 16px system-ui}
+main{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
+main p{margin:0;padding:10px 14px;border-radius:14px;max-width:86%;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);align-self:flex-start}
+main p.me{align-self:flex-end;background:var(--clay);border-color:var(--clay);color:var(--on)}
+main p.bad{border-color:var(--clay)}
+nav{display:flex;gap:8px;overflow-x:auto;padding:8px 16px;scrollbar-width:none}
+nav button{flex:none;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:15px system-ui}
+form{display:flex;gap:8px;padding:8px 16px calc(12px + env(safe-area-inset-bottom));align-items:flex-end}
+textarea{flex:1;min-width:0;resize:none;height:50px;max-height:130px;padding:12px 14px;border-radius:14px;border:1px solid var(--soft);background:var(--card);color:var(--ink);font:17px/1.4 system-ui}
+form button{min-height:50px;padding:0 20px;border:0;border-radius:14px;background:var(--clay);color:var(--on);font:600 17px system-ui}
+textarea::placeholder{color:var(--soft);opacity:1}
+button:active{opacity:.7}:focus-visible{outline:3px solid var(--clay);outline-offset:2px}
+</style></head><body>
+<header><svg viewBox="0 0 38 30" aria-hidden="true"><path fill="currentColor" d="M6 2h26v8h5v6h-5v6h-2v7h-4v-7h-3v7h-3v-7h-2v7h-3v-7h-3v7H8v-7H6v-6H1v-6h5z"/><path fill="var(--bg)" d="M11 8h3v5h-3zM24 8h3v5h-3z"/></svg>
+<div><h1>ClaudeDive</h1><div id="state" role="status">{{Σύνδεση…|Connecting…}}</div></div><button id="stop" type="button">{{Στοπ|Stop}}</button></header>
+<main id="log" aria-live="polite"><p>{{Γράψε μου τι να κάνω στον υπολογιστή. Για να μιλήσεις, πάτα το μικρόφωνο στο πληκτρολόγιο του κινητού.|Tell me what to do on the computer. To talk, press the microphone on the keyboard of your phone.}}</p></main>
+<nav aria-label="{{Γρήγορες εντολές|Quick commands}}"></nav>
+<form><textarea id="t" aria-label="{{Εντολή για τον υπολογιστή|Command for the computer}}" placeholder="{{Τι να κάνω;|What shall I do?}}" maxlength="2000" enterkeyhint="send"></textarea><button>{{Στείλε|Send}}</button></form>
+<script>
+// SHA-256 and HMAC by hand: a page without https has no crypto.subtle
+const K=[],H0=[];{let n=2,c=0;const f=x=>((x-Math.floor(x))*4294967296)|0;for(;c<64;n++){let p=1;for(let i=2;i*i<=n;i++)if(n%i==0){p=0;break}if(p){if(c<8)H0[c]=f(Math.sqrt(n));K[c++]=f(Math.cbrt(n))}}}
+function sha(m){const l=m.length,b=new Uint8Array(((l+8>>6)+1)*64);b.set(m);b[l]=128;const v=new DataView(b.buffer);v.setUint32(b.length-4,l*8);const h=H0.slice(),w=new Int32Array(64),r=(x,n)=>x>>>n|x<<32-n;
+for(let o=0;o<b.length;o+=64){for(let i=0;i<16;i++)w[i]=v.getInt32(o+i*4);for(let i=16;i<64;i++){const a=w[i-15],c=w[i-2];w[i]=w[i-16]+(r(a,7)^r(a,18)^a>>>3)+w[i-7]+(r(c,17)^r(c,19)^c>>>10)}
+let[a,c,d,e,f,g,j,k]=h;for(let i=0;i<64;i++){const x=k+(r(f,6)^r(f,11)^r(f,25))+(f&g^~f&j)+K[i]+w[i]|0,y=(r(a,2)^r(a,13)^r(a,22))+(a&c^a&d^c&d)|0;k=j;j=g;g=f;f=e+x|0;e=d;d=c;c=a;a=x+y|0}
+[a,c,d,e,f,g,j,k].forEach((x,i)=>h[i]=h[i]+x|0)}const out=new Uint8Array(32),z=new DataView(out.buffer);h.forEach((x,i)=>z.setInt32(i*4,x));return out}
+const cat=(...a)=>{const o=new Uint8Array(a.reduce((n,x)=>n+x.length,0));let p=0;for(const x of a){o.set(x,p);p+=x.length}return o};
+function mac(k,m){const p=new Uint8Array(64);p.set(k);return sha(cat(p.map(x=>x^92),sha(cat(p.map(x=>x^54),m))))}
+const T=new TextEncoder,hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join(''),un=s=>Uint8Array.from(s.match(/../g)||[],x=>parseInt(x,16));
+const key=location.hash.slice(1),good=/^[0-9a-f]{64}$/.test(key),kE=good&&mac(un(key),T.encode('enc')),kM=good&&mac(un(key),T.encode('mac'));
+function mix(way,n,d){const o=new Uint8Array(d.length);for(let i=0;i*32<d.length;i++){const p=mac(kE,cat(way,n,new Uint8Array([i>>>24,i>>>16,i>>>8,i])));for(let j=0;j<32&&i*32+j<d.length;j++)o[i*32+j]=d[i*32+j]^p[j]}return o}
+function seal(m){const w=T.encode('up'),n=crypto.getRandomValues(new Uint8Array(16)),c=mix(w,n,T.encode(JSON.stringify(m)));return{n:hex(n),c:hex(c),t:hex(mac(kM,cat(w,n,c)))}}
+function open_(m){const w=T.encode('down'),n=un(m.n),c=un(m.c);if(hex(mac(kM,cat(w,n,c)))!==m.t)throw 0;return JSON.parse(new TextDecoder().decode(mix(w,n,c)))}
+
+const $=q=>document.querySelector(q),log=$('#log'),state=$('#state'),t=$('#t'),me=hex(crypto.getRandomValues(new Uint8Array(8)));
+let boot='',seq=0,since=0,chain=Promise.resolve();
+function add(text,cls){const p=document.createElement('p');p.textContent=text;if(cls)p.className=cls;const low=log.scrollHeight-log.scrollTop-log.clientHeight<80;log.append(p);if(low||cls=='me')log.scrollTop=log.scrollHeight;while(log.children.length>120)log.firstChild.remove()}
+async function once(m){seq=Math.max(seq+1,Date.now());const r=await fetch('/m',{method:'POST',body:JSON.stringify(seal({...m,id:me,seq,boot,since})),signal:AbortSignal.timeout(6000)});
+if(r.status==403)throw'key';const a=open_(await r.json());if(a.re!==seq)throw 0;return a}
+function call(m){return chain=chain.catch(()=>{}).then(async()=>{let a=await once(m);if(!a.ok){boot=a.boot;since=0;a=await once(m)}if(!a.ok)throw 0;for(const x of a.new)add(x.say,x.mood=='stop'?'bad':'');since=a.n;state.textContent='{{Συνδεδεμένο με τον υπολογιστή|Connected to the computer}}'})}
+const lost=e=>{state.textContent=e=='key'?'{{Ο κωδικός άλλαξε. Σκάναρέ τον ξανά.|The code has changed. Scan it again.}}':'{{Δεν βρίσκω τον υπολογιστή. Είναι ανοιχτός και στο ίδιο Wi-Fi;|I cannot find the computer. Is it on, and on the same Wi-Fi?}}'};
+async function send(x){add(x,'me');try{await call({text:x})}catch(e){lost(e);add('{{Δεν στάλθηκε: |Not sent: }}'+x,'bad')}}
+$('form').onsubmit=e=>{e.preventDefault();const x=t.value.trim();if(x){t.value='';t.style.height='';send(x)}};
+t.oninput=()=>{t.style.height='50px';t.style.height=Math.min(130,t.scrollHeight+2)+'px'};
+t.onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('form').requestSubmit()}};
+$('#stop').onclick=async()=>{try{await call({halt:1})}catch(e){lost(e);add('{{Το στοπ δεν έφτασε στον υπολογιστή.|The stop did not reach the computer.}}','bad')}};
+for(const x of['{{Παύση|Pause}}','{{Συνέχισε τη μουσική|Resume the music}}','{{Επόμενο|Next}}','{{Δυνάμωσε|Louder}}','{{Χαμήλωσε|Quieter}}','{{Τι βλέπεις στην οθόνη;|What do you see on the screen?}}']){const b=document.createElement('button');b.type='button';b.textContent=x;b.onclick=()=>send(x);$('nav').append(b)}
+if(!good)state.textContent='{{Άνοιξε τη σελίδα από τον κωδικό στην οθόνη του υπολογιστή.|Open this page with the code on the screen of the computer.}}';
+else(async function poll(){if(!document.hidden)try{await call({})}catch(e){lost(e)}setTimeout(poll,1100)})();
+</script></body></html>

@@ -1,0 +1,207 @@
+"""The person's own phone talks to ClaudeDive over the home network: no account, no app and nothing outside the house.
+  phone.py show     shows the code for the camera of the phone (the address comes from stdin, so it is not in the list of processes)
+
+The secret is in the part of the address after '#', which a browser never sends. Every message is encrypted and signed with it, and an
+old message is refused. The phone can write, stop and read the answers. It can not give the yes for sending, deleting or permissions:
+that question stays on the screen of the computer."""
+import collections
+import hashlib
+import hmac
+import http.server
+import ipaddress
+import json
+import os
+import re
+import secrets
+import socket
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import lang
+
+PORT = 47615
+HOME = [ipaddress.ip_network(x) for x in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
+
+
+def parse(t: str) -> str:
+    """'on', 'off' or '' for plain words without accents."""
+    if not re.search(r"\b(?:κινητο|τηλεφωνο|phone|mobile|kinhto|kinito)\b", t):
+        return ""
+    if re.match(r"(?:αποσυνδεσε|ξεσυνδεσε|βγαλε|disconnect|unpair|aposundese|aposyndese)\b", t):
+        return "off"
+    return "on" if re.match(r"(?:συνδεσε|συνδεσου|συνδεση|ζευγαρωσε|connect|pair|sundese|syndese|sindese)\b", t) else ""
+
+
+def address() -> str:
+    """The address of this computer in the home network, or '' when there is none. Nothing is sent: the socket only picks a route."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as k:
+        try:
+            k.connect(("192.0.2.1", 9))
+            ip = k.getsockname()[0]
+        except OSError:
+            return ""
+    return ip if any(ipaddress.ip_address(ip) in n for n in HOME) else ""
+
+
+class Seal:
+    """Encrypts and signs with HMAC-SHA256 only, because a page without https has no crypto of its own."""
+
+    def __init__(self, key: str):
+        k = bytes.fromhex(key)
+        self.enc, self.mac = (hmac.digest(k, x, "sha256") for x in (b"enc", b"mac"))
+
+    def mix(self, way: bytes, n: bytes, data: bytes) -> bytes:
+        pad = b"".join(hmac.digest(self.enc, way + n + i.to_bytes(4, "big"), "sha256") for i in range(len(data) // 32 + 1))
+        return bytes(a ^ b for a, b in zip(data, pad))
+
+    def close(self, way: bytes, m: dict) -> dict:
+        n = secrets.token_bytes(16)
+        c = self.mix(way, n, json.dumps(m).encode())
+        return {"n": n.hex(), "c": c.hex(), "t": hmac.digest(self.mac, way + n + c, "sha256").hex()}
+
+    def open(self, way: bytes, m: dict) -> dict | None:
+        try:
+            n, c, t = (bytes.fromhex(m[x]) for x in "nct")
+            if len(n) != 16 or not hmac.compare_digest(t, hmac.digest(self.mac, way + n + c, "sha256")):
+                return None
+            got = json.loads(self.mix(way, n, c))
+        except (KeyError, TypeError, ValueError):
+            return None
+        return got if isinstance(got, dict) else None
+
+
+class Phone:
+    def __init__(self, key: str, put, seen=lambda: None, port: int = PORT):
+        """put gets {"text": ...} or {"halt": 1}; seen is called at the first message of a phone."""
+        self.seal, self.key, self.put, self.seen = Seal(key), key, put, seen
+        self.boot, self.last, self.lock = secrets.token_hex(8), {}, threading.Lock()
+        self.said: collections.deque = collections.deque(maxlen=40)
+        self.n, self.port, self.srv = 0, port, None
+
+    def start(self) -> bool:
+        self.ip = address()
+        if not self.ip:
+            return False
+        me = self
+
+        class Page(http.server.BaseHTTPRequestHandler):
+            timeout = 8
+
+            def log_message(self, *a) -> None:
+                pass
+
+            def reply(self, code: int, kind: str, body: bytes) -> None:
+                self.send_response(code)
+                for k, v in (("Content-Type", kind), ("Content-Length", str(len(body))), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
+                             ("Referrer-Policy", "no-referrer"), ("X-Frame-Options", "DENY"),
+                             ("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:")):
+                    self.send_header(k, v)
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self) -> None:
+                if self.path != "/":
+                    return self.reply(404, "text/plain", b"")
+                self.reply(200, "text/html; charset=utf-8", PAGE.encode())
+
+            def do_POST(self) -> None:
+                size = self.headers.get("Content-Length", "")
+                if self.path != "/m" or not size.isdigit() or int(size) > 20000:
+                    return self.reply(404, "text/plain", b"")
+                try:
+                    m = me.seal.open(b"up", json.loads(self.rfile.read(int(size))))
+                except (ValueError, OSError):
+                    m = None
+                if m is None:
+                    return self.reply(403, "text/plain", b"")
+                self.reply(200, "application/json", json.dumps(me.seal.close(b"down", me.take(m))).encode())
+
+        class Server(http.server.ThreadingHTTPServer):
+            daemon_threads, allow_reuse_address = True, False  # on Windows a reused address would let another program share the port
+
+            def handle_error(self, *a) -> None:
+                pass
+        try:
+            self.srv = Server((self.ip, self.port), Page)
+        except OSError:
+            return False
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        return True
+
+    def stop(self) -> None:
+        if self.srv:
+            self.srv.shutdown()
+            self.srv.server_close()
+            self.srv = None
+
+    def url(self) -> str:
+        return f"http://{self.ip}:{self.port}/#{self.key}"
+
+    def say(self, text: str, mood: str = "") -> None:
+        text = str(text or "").strip()
+        with self.lock:
+            if text and (not self.said or self.said[-1]["say"] != text):
+                self.n += 1
+                self.said.append({"i": self.n, "say": text[:2000], "mood": mood})
+
+    def take(self, m: dict) -> dict:
+        who, seq = str(m.get("id"))[:16], m.get("seq")
+        with self.lock:
+            fresh = m.get("boot") == self.boot and isinstance(seq, int) and seq > self.last.get(who, 0) and (who in self.last or len(self.last) < 8)
+            first = fresh and not self.last
+            if fresh:
+                self.last[who] = seq
+        if not fresh:  # an old message, or the program started again: the phone asks once more with the new number
+            return {"re": m.get("seq"), "boot": self.boot}
+        if first:
+            self.seen()
+        if m.get("halt"):
+            self.put({"halt": 1})
+        elif isinstance(m.get("text"), str) and m["text"].strip():
+            self.put({"text": m["text"].strip()[:2000]})
+        since = m.get("since") if isinstance(m.get("since"), int) else 0
+        with self.lock:
+            return {"re": seq, "boot": self.boot, "ok": 1, "n": self.n, "new": [x for x in self.said if x["i"] > since or since > self.n]}
+
+
+def show(url: str) -> subprocess.Popen:
+    p = subprocess.Popen([sys.executable, __file__, "show"], stdin=subprocess.PIPE, creationflags=0x08000000, encoding="utf-8")
+    p.stdin.write(url + "\n")
+    p.stdin.flush()
+    return p
+
+
+def code(url: str):
+    import cv2
+    from PIL import Image
+    im = Image.fromarray(cv2.QRCodeEncoder_create().encode(url)).convert("L")
+    return im.resize((im.width * 7, im.height * 7), Image.NEAREST)
+
+
+def window() -> None:
+    import tkinter as tk
+    from PIL import ImageTk
+    url = sys.stdin.readline().strip()
+    r = tk.Tk()
+    r.title("ClaudeDive")
+    r.configure(bg="#F4F1EA")
+    r.resizable(False, False)
+    r.attributes("-topmost", True)
+    im = ImageTk.PhotoImage(code(url))
+    tk.Label(r, text=lang.say("Σκάναρε με την κάμερα του κινητού", "Scan with the camera of your phone"), font=("Segoe UI Semibold", 15), bg="#F4F1EA", fg="#2B2A27").pack(padx=30, pady=(22, 10))
+    tk.Label(r, image=im, bg="white", padx=12, pady=12).pack(padx=30)
+    tk.Label(r, text=lang.say("Το κινητό πρέπει να είναι στο ίδιο Wi-Fi.\nΌποιος έχει αυτόν τον κωδικό δίνει εντολές στον υπολογιστή, οπότε μην τον στείλεις σε άλλον.",
+                      "The phone must be on the same Wi-Fi.\nWhoever has this code can give commands to this computer, so do not share it."),
+             font=("Segoe UI", 11), bg="#F4F1EA", fg="#5A574F", wraplength=380).pack(padx=30, pady=(12, 22))
+    r.bind("<Escape>", lambda e: r.destroy())
+    r.after(180000, r.destroy)
+    r.mainloop()
+
+
+PAGE = lang.page(Path(__file__).with_name("phone.html").read_text(encoding="utf-8")).replace("LANG", lang.CODE)
+
+if __name__ == "__main__" and sys.argv[1:] == ["show"]:
+    window()
