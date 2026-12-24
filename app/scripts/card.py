@@ -151,7 +151,7 @@ class Card:
         th, s = np.arctan2(ac, al), 0 if self.still else t
         d = np.hypot(al, ac) - r * (1 + 0.06 * np.sin(3 * th + s * 4) + 0.04 * np.sin(5 * th - s * 5))
         self.blend(math.floor(x) - n, math.floor(y) - n, np.exp(-np.maximum(d, 0) / 6) * 0.3, CLAY)
-        mix = np.exp(-((xx + r * 0.35 * math.cos(s * 3)) ** 2 + (yy + r * 0.45) ** 2) / (r * r * 0.7))[..., None]
+        mix = np.exp(-((xx + r * 0.35 * math.cos(s * 3)) ** 2 + (yy + r * 0.45) ** 2) / (max(r, 0.5) ** 2 * 0.7))[..., None]
         col = np.asarray(CLAY, np.float32) * (1 - mix) + np.asarray(GLOW, np.float32) * mix
         self.blend(math.floor(x) - n, math.floor(y) - n, np.clip(0.5 - d, 0, 1), col)
 
@@ -313,10 +313,10 @@ class Card:
                 self.ready = t > self.lands + 0.65
             layer.put(self.rgb, self.a, self.left, self.top - int(10 * fade * fade), 1 - fade)
             if self.small:
-                u.DestroyWindow(self.small.win)
+                self.small.close()
                 self.small = None
             time.sleep(0.004 if moving or done else 0.04)
-        u.DestroyWindow(layer.win)
+        layer.close()
 
     def arrive(self) -> None:
         """The flight from the typing field to the place of the card, in a small window of its own."""

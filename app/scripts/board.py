@@ -394,7 +394,7 @@ def show() -> None:
         for i in range(0 if still else 8):
             la.raw(px, *at, 1 - (i + 1) / 8)
             time.sleep(.012)
-        fx.u.DestroyWindow(la.win)
+        la.close()
     while True:
         try:
             d = q.get(timeout=.05)
@@ -419,7 +419,7 @@ def show() -> None:
             layer.raw(out, x, y, 1 if still or old[0] else (i + 1) / 9)
             time.sleep(.012)
         if old[0]:
-            fx.u.DestroyWindow(old[0].win)
+            old[0].close()
 
 
 if __name__ == "__main__":

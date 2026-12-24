@@ -63,6 +63,14 @@ def screen() -> tuple[int, int, int, int]:
     return tuple(u.GetSystemMetrics(i) for i in (76, 77, 78, 79))
 
 
+def monitor(x: float, y: float) -> tuple[int, int, int, int]:
+    """The whole monitor that holds this point."""
+    info = (w.DWORD * 10)(40)
+    u.MonitorFromPoint.restype = ctypes.c_void_p
+    u.GetMonitorInfoW(ctypes.c_void_p(u.MonitorFromPoint(w.POINT(int(x), int(y)), 2)), info)
+    return tuple(ctypes.c_long(v).value for v in info[1:5])
+
+
 def ease(t: float) -> float:
     return 1 - (1 - min(1, max(0, t))) ** 3
 
@@ -89,7 +97,17 @@ class Layer:
         self.dc = ctypes.c_void_p(g.CreateCompatibleDC(None))
         head = (ctypes.c_uint32 * 10)(40, width, (-height) & 0xFFFFFFFF, 1 | 32 << 16, 0, 0, 0, 0, 0, 0)
         self.bits = ctypes.c_void_p()
-        g.SelectObject(self.dc, ctypes.c_void_p(g.CreateDIBSection(self.dc, head, 0, ctypes.byref(self.bits), None, 0)))
+        self.map = ctypes.c_void_p(g.CreateDIBSection(self.dc, head, 0, ctypes.byref(self.bits), None, 0))
+        self.first = ctypes.c_void_p(g.SelectObject(self.dc, self.map))
+
+    def close(self) -> None:
+        """The window and its picture; without this every card would keep its memory until the program ends."""
+        if self.bits:
+            u.DestroyWindow(self.win)
+            g.SelectObject(self.dc, self.first)
+            g.DeleteObject(self.map)
+            g.DeleteDC(self.dc)
+            self.bits, self.shown = None, False
 
     def put(self, rgb: np.ndarray, alpha: np.ndarray, x: int, y: int, opacity: float = 1.0) -> None:
         """rgb already multiplied by alpha, both 0-1."""
@@ -100,6 +118,8 @@ class Layer:
 
     def raw(self, out: bytes, x: int, y: int, opacity: float = 1.0) -> None:
         """A finished picture: blue, green, red, alpha, one byte each."""
+        if not self.bits:
+            return
         ctypes.memmove(self.bits, out, len(out))
         blend = ctypes.c_uint32(1 << 24 | int(255 * min(1, max(0, opacity))) << 16)
         u.UpdateLayeredWindow(self.win, None, ctypes.byref(w.POINT(x, y)), ctypes.byref(w.SIZE(self.w, self.h)), self.dc,
@@ -114,7 +134,7 @@ class Layer:
 
 # ---------- companion ----------
 class Companion:
-    W, H, CX, CY = 560, 210, 90, 80  # window size and where the cursor sits in it
+    W, H, CX, CY = 680, 240, 140, 80  # window size and where the cursor sits in it (70 lower when the drop hangs above it)
 
     FLY, REST = 0.46, 2.2  # seconds of a flight; seconds until the label folds away while it only listens
 
@@ -250,7 +270,7 @@ class Companion:
 
     def loop(self) -> None:
         threading.Thread(target=self.listen, daemon=True).start()
-        p, ox, oy, sw, sh = w.POINT(), *screen()
+        p, side, slide, up = w.POINT(), 0, 0.0, 0.0  # side: of the label, 1 right; slide and up: the same, moving softly
         born = last = time.time()
         pos = vel = None
         width, speed, end = 0.0, 0.0, None
@@ -260,8 +280,16 @@ class Companion:
             now = time.time()
             dt, last = min(0.05, now - last), now
             u.GetCursorPos(ctypes.byref(p))
-            flip = -1 if p.x > ox + sw - 440 else 1
-            goal = (p.x + flip * 38, p.y + (44 if p.y < oy + sh - 90 else -44))
+            _, _, right, low = monitor(p.x, p.y)
+            to = -1 if p.x > right - (400 if side < 0 else 440) - 60 * (side < 0) else 1  # it goes back later than it came, or it would tremble on the line
+            above = p.y > low - (130 if up > 0.5 else 90)
+            if not side:
+                side, slide, up = to, float(to), float(above)
+            elif side != to and (self.still or width < 8):  # first the label folds, then it opens on the other side
+                side = to
+            flip, soft = side, 1.0 if self.still else min(1, dt * 14)
+            slide, up = slide + (to - slide) * soft, up + (above - up) * soft
+            goal = (p.x + slide * 38, p.y + 44 - 88 * up)
             if pos is None:
                 pos, vel = [float(p.x), float(p.y)], [0.0, 0.0]
             for i in (0, 1):  # spring that trails the cursor a little
@@ -291,7 +319,7 @@ class Companion:
             pull = 0 if self.still else min(0.34, max(0, math.hypot(*vel) - 60) / 2400)
             self.lean = (math.atan2(vel[1], vel[0]), self.lean[1] + (pull - self.lean[1]) * min(1, dt * 22))
             quiet = self.mood == "listen" and now - self.changed > self.REST
-            want = (self.text(self.say).shape[1] + 50) if self.say and not quiet and fly is None and out == 1 else 0
+            want = (self.text(self.say).shape[1] + 50) if self.say and not quiet and fly is None and out == 1 and side == to else 0
             if born > now - 0.25:
                 want = 0
             if self.still:
@@ -307,9 +335,10 @@ class Companion:
             squash = 0 if self.still or since > 0.5 else 0.16 * math.exp(-since * 7) * math.cos(since * 24)
             grow = (1 if self.still else ease((now - born) / 0.35 + 0.3 * bool(start))) * out
             cx = self.CX if flip > 0 else self.W - self.CX
-            left, top = p.x - cx, p.y - self.CY
+            cy = self.CY + round(70 * up)
+            left, top = p.x - cx, p.y - cy
             if fly is not None:  # the window travels with the drop
-                left, top = int(pos[0]) - cx, int(pos[1]) - self.CY
+                left, top = int(pos[0]) - cx, int(pos[1]) - cy
             rgb, a = self.frame(now - born, (pos[0] - left, pos[1] - top), max(0.01, grow), width, mood, squash,
                                 (left, top), flip)
             self.layer.put(rgb, a, left, top, out)

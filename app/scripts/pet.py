@@ -86,7 +86,7 @@ def figure(d, cx: float, cy: float, z: float, skin: tuple, face: str, walking: b
     box(20.9, 10.95 - (4 if face == "think" else lift) + wave, 24, 14.05 - (4 if face == "think" else lift) + wave)
     box(3, 5, 21, 17.1)
     for x in (1.6, 6.2, 14.6, 19.2) if sits else ():  # sitting: the feet point forward
-        box(x, 16.4, x + 3.2, 18, up=0)
+        box(x, 16.4, x + 3.2, 18, up=max(0, hop - 0.4))  # in a jump they come along
     for i, x in enumerate(() if sits else (4.5, 7.5, 15, 18)):
         up = 1.3 * max(0, math.sin(t * 9 + i * math.pi * 1.5)) if walking else 0
         box(x, 17, x + 1.5, 20 - up, up=0 if hop < 0.1 else hop)
@@ -136,11 +136,13 @@ class Pet:
         self.worked, self.then, self.next, self.look_at = 0.0, time.time(), 0.0, 0.0
         self.mood, self.mood_at, self.loved, self.y0 = "", 0.0, 0.0, 0
         self.sit, self.grab, self.ask_until, self.moved = None, None, 0.0, False  # sit: its place on the screen, or None while it walks
+        self.hold = 0.0  # until then it stays, though it was sent away: the dive needs a moment to begin
+        self.came = 0.0  # when it appeared: it comes up softly
         self.quit, self.colors = False, []  # quit: the person sent it away
 
     def build(self, k: float) -> None:
         if self.layer:
-            u.DestroyWindow(self.layer.win)
+            self.layer.close()
         self.k, self.w, self.h = k, round(self.W * k), round(self.H * k)
         self.layer = fx.Layer(self.w, self.h)
         self.layer.clicks = True
@@ -162,6 +164,7 @@ class Pet:
         self.text = text or self.words
         self.y, self.start, self.stop, self.end = y1 - self.h, x1 - self.w // 2, x1 - self.w - round(70 * k), x0 - self.w
         self.x, self.born, self.leave, self.out = float(self.start), time.time(), 0.0, True
+        self.came = self.born
         if self.still:
             self.x = float(self.stop)
 
@@ -204,6 +207,7 @@ class Pet:
         self.text = self.words
         self.x, self.y, self.start, self.stop, self.end = float(x), y, x, x, x
         self.born, self.leave, self.out = time.time(), 0.0, True
+        self.came = self.born
 
     words = lang.say("Να το γράψω εγώ για σένα;", "Shall I write it for you?")
 
@@ -252,11 +256,18 @@ class Pet:
         cx, cy = self.w * n / 2, self.h * n - 8.5 * z
         text = self.said if now < self.said_until else self.text if asks else ""
         if text:
-            tw = d.textlength(text, font=self.font)
+            a, _, b, _ = fx.monitor(self.x + self.w / 2, self.y + self.h / 2)  # the bubble stays on its monitor, also when the creature sits in a corner
+            left, right = max(0, a - round(self.x)) * n + 2 * k * n, min(self.w, b - round(self.x)) * n - 2 * k * n
+            font, room = self.font, right - left - 26 * k * n
+            if (tw := d.textlength(text, font=font)) > room:
+                font = font.font_variant(size=max(round(10.5 * k * n), int(font.size * room / tw)))
+                while len(text) > 1 and (tw := d.textlength(text, font=font)) > room:
+                    text = text[:-2].rstrip("… ") + "…"
             half, top, low = tw / 2 + 13 * k * n, 6 * k * n, 40 * k * n
+            mid = min(max(cx, left + half), right - half)
             d.polygon([(cx - 7 * k * n, low - 2), (cx + 7 * k * n, low - 2), (cx, low + 9 * k * n)], fill=skin)
-            d.rounded_rectangle((cx - half, top, cx + half, low), 11 * k * n, fill=(255, 255, 255, 255), outline=skin, width=round(1.6 * k * n))
-            d.text((cx, (top + low) / 2), text, fill=(45, 42, 40, 255), font=self.font, anchor="mm")
+            d.rounded_rectangle((mid - half, top, mid + half, low), 11 * k * n, fill=(255, 255, 255, 255), outline=skin, width=round(1.6 * k * n))
+            d.text((mid, (top + low) / 2), text, fill=(45, 42, 40, 255), font=font, anchor="mm")
         figure(d, cx, cy, z, skin, face, walking, now, self.still, bool(self.sit) and not self.grab)
         return im
 
@@ -326,7 +337,7 @@ class Pet:
         if on:
             self.leave = now + 7  # it stays near while the person talks to ClaudeDive
             self.born = now - 9
-        speed = 95 * self.k * dt
+        speed = 95 * self.k * min(dt, 0.1)  # after a pause of the program it walks on, it does not leap
         if self.sit or self.grab:
             walking = False
         elif self.still:
@@ -352,13 +363,14 @@ class Pet:
         asks = not walking and not on and not self.grab and (now < self.ask_until if self.sit else self.x == self.stop)
         self.asking, face = asks, self.face(on, asks, over, now)
         talks = now < self.said_until
-        key = (face, asks, talks and self.said, round(self.x), self.y, now % 4.3 < 0.13, tuple(self.colors), self.grab is None,
+        seen = 1.0 if self.still else min(1.0, (now - self.came) / 0.25)
+        key = (round(seen, 1), face, asks, talks and self.said, round(self.x), self.y, now % 4.3 < 0.13, tuple(self.colors), self.grab is None,
                round(now * 20) if walking or face or len(self.colors) > 1 or self.colors == ["all"] else 0)
         if key == self.key and self.layer.shown:
             return False
         self.key = key
         px = np.asarray(self.image(walking, asks, face, now).resize((self.w, self.h), Image.Resampling.BOX), np.float32) / 255
-        self.layer.put(px[..., :3] * px[..., 3:], px[..., 3], round(self.x), self.y)
+        self.layer.put(px[..., :3] * px[..., 3:], px[..., 3], round(self.x), self.y, seen)
         return False
 
 
@@ -417,6 +429,10 @@ class One:
                 self.inside = inside
             elif inside == self.inside:
                 self.since = time.time()
+        if p.hold and time.time() > p.hold:
+            p.hold = 0.0
+            p.go()
+        mine = mine or bool(p.hold)
         if self.inside and mine and p.out and not on:
             p.go()
         mine = mine and not self.inside

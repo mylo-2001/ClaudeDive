@@ -66,9 +66,11 @@ class Face:
     def build(self, k: float) -> None:
         """The window in the size of the monitor it is on."""
         if self.layer:
-            u.DestroyWindow(self.layer.win)
+            self.layer.close()
         self.k, self.drawn = k, None
-        self.w, self.h = round(self.W * self.k), round(self.H * self.k)
+        self.font = ImageFont.truetype(fx.FONT, round(11.5 * self.k * self.N))
+        words = self.font.getlength(lang.say("Ακούω", "Listening")) / self.k / self.N
+        self.w, self.h = round(max(self.W, 35.5 + words + 30) * self.k), round(self.H * self.k)  # the word and the dots side by side, in every language
         self.layer = fx.Layer(self.w, self.h)
         self.layer.clicks = True
         u.GetWindowLongW.restype = ctypes.c_long
@@ -77,7 +79,6 @@ class Face:
         u.SetWindowLongW(self.layer.win, -16, u.GetWindowLongW(self.layer.win, -16) | 0x100)  # SS_NOTIFY
         u.LoadCursorW.restype = ctypes.c_void_p
         self.hand = ctypes.c_void_p(u.LoadCursorW(None, ctypes.c_void_p(HAND)))
-        self.font = ImageFont.truetype(fx.FONT, round(11.5 * self.k * self.N))
 
     def side(self, on: bool, risen: bool, edge: int, press: int, now: float) -> Image.Image:
         """The button, drawn large. risen: the colour it has under the mouse."""
@@ -95,7 +96,7 @@ class Face:
         cx, cy, r = self.middle()
         bright = on or risen
         creature(d, cx, cy - press, r / 12, WHITE if bright else (*own, 255), fill, on, now, self.warm, self.seen, self.still)
-        d.text((cx + r + round(6 * self.k * n), H / 2), "ClaudeDive" if not on else lang.say("Ακούω", "Listening"),
+        d.text((cx + r + round(6 * self.k * n) + (0 if on else (self.w - round(self.W * self.k)) * n // 2), H / 2), "ClaudeDive" if not on else lang.say("Ακούω", "Listening"),
                fill=WHITE if bright else (45, 42, 40, 255), font=self.font, anchor="lm")
         if on:
             dots(d, W - 18 * self.k * n, cy, self.k * n, self.seen, now, self.still, WHITE)

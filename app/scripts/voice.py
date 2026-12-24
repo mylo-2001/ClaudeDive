@@ -2688,14 +2688,17 @@ class Live:
         self.save()
         if self.drop.pet and self.drop.pet.out:
             self.dive(*self.face.dot(), "later")
-            self.drop.pet.go()
+            if fx.calm():
+                self.drop.pet.go()
+            else:
+                self.drop.pet.hold = time.time() + 0.45  # until the dive has its first picture
         self.show(say("Τα λέμε αύριο!", "See you tomorrow!") if how == "today" else say("Κρύβομαι. Πες «έλα πίσω»", "Hiding. Say “come back”"), "done")
 
     def call_back(self) -> None:
         import pet
         at = self.keep.get("pet_sit") or [s.u.GetSystemMetrics(0) - 160, s.u.GetSystemMetrics(1) - 160]
         self.dive(int(at[0]) + 40, int(at[1]) + 30)
-        self.keep["pet_away"], pet.AWAY, self.keep["pet"] = time.time() + (0 if fx.calm() else 2.2), False, True  # it comes out when the water is still again
+        self.keep["pet_away"], pet.AWAY, self.keep["pet"] = time.time() + (0 if fx.calm() else 2.9), False, True  # it comes out when the water is still again
         self.save()
         self.show(say("Γύρισα!", "I am back!"), "done")
 
@@ -3107,8 +3110,9 @@ class Live:
                 self.switch(False)
             if face and face.quit:
                 if at := face.dot() or (face.pet.out or face.at) and face.at:
-                    face.pet.go()
                     self.dive(*at, "bye")
+                    time.sleep(0 if fx.calm() else 0.45)  # until the dive has its first picture
+                    face.pet.go()
                 break
             if self.button and time.time() > look_at:  # its own files changed: the new version takes over in a quiet moment
                 look_at = time.time() + 5

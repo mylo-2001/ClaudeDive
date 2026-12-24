@@ -200,6 +200,7 @@ class Dive:
         self.name(t)
         self.body(t)
         self.splash(t)
+        cv2.min(self.c, cv2.merge([self.c[..., 3]] * 4), dst=self.c)  # more colour than alpha would turn to wrong colours on a bright wallpaper
         return self.c
 
 

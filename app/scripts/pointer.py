@@ -24,6 +24,7 @@ class Pointer(threading.Thread):
         super().__init__(daemon=True)
         self.q: queue.Queue = queue.Queue()
         self.at: tuple | None = None
+        self.when = 0.0
 
     def go(self, x: int, y: int) -> None:
         """Comes back when the arrow is there."""
@@ -32,27 +33,31 @@ class Pointer(threading.Thread):
         there.wait(0.7)
 
     @staticmethod
-    def picture(k: float):
+    def picture(k: float, left: bool = False, up: bool = False):
+        """The tip is in the middle; the name lies where there is room for it."""
         import numpy as np
         from PIL import Image, ImageDraw, ImageFont
         q = 4 * k
-        im = Image.new("RGBA", (round(110 * q), round(60 * q)))
+        im = Image.new("RGBA", (round(190 * q), round(110 * q)))
         d = ImageDraw.Draw(im)
-        arrow = [(6, 6), (6, 27), (11.6, 22.2), (15.6, 31), (19.6, 29.2), (15.8, 20.6), (23, 20)]
+        arrow = [(x + 89, y + 49) for x, y in ((6, 6), (6, 27), (11.6, 22.2), (15.6, 31), (19.6, 29.2), (15.8, 20.6), (23, 20))]
         d.polygon([(x * q, y * q) for x, y in arrow], fill="#D97757")
         d.line([(x * q, y * q) for x, y in [*arrow, arrow[0], arrow[1]]], fill="white", width=round(1.9 * q), joint="curve")
         f = ImageFont.truetype("seguisb.ttf", round(11.5 * q))
-        d.rounded_rectangle((22 * q, 32 * q, 22 * q + f.getlength("Claude") + 14 * q, 50 * q), 9 * q, fill="#D97757")
-        d.text((29 * q, 41 * q), "Claude", font=f, fill="white", anchor="lm")
-        a = np.asarray(im.resize((round(110 * k), round(60 * k)), Image.LANCZOS), np.float32)
+        wide = f.getlength("Claude") + 14 * q
+        x, y = 89 * q - wide if left else 111 * q, (29 if up else 81) * q
+        d.rounded_rectangle((x, y, x + wide, y + 18 * q), 9 * q, fill="#D97757")
+        d.text((x + 7 * q, y + 9 * q), "Claude", font=f, fill="white", anchor="lm")
+        a = np.asarray(im.resize((round(190 * k), round(110 * k)), Image.LANCZOS), np.float32)
         return a[..., :3] / 255 * (a[..., 3:] / 255), a[..., 3] / 255
 
     def run(self) -> None:
         import fx
         import numpy as np
         k = max(1.0, ctypes.windll.user32.GetDpiForSystem() / 96)
-        rgb, alpha = self.picture(k)
-        tip, n = 6 * k, round(56 * k)
+        looks = {}  # the four places of the name
+        rgb, alpha = looks[False, False] = self.picture(k)
+        tx, ty, n = 95 * k, 55 * k, round(56 * k)
         arrow, ring = fx.Layer(rgb.shape[1], rgb.shape[0]), fx.Layer(n, n)
         yy, xx = np.mgrid[0:n, 0:n]
         far = np.hypot(xx - n / 2, yy - n / 2)
@@ -66,14 +71,19 @@ class Pointer(threading.Thread):
                 while s.u.PeekMessageW(ctypes.byref(msg), None, 0, 0, 1):
                     s.u.DispatchMessageW(ctypes.byref(msg))
                 continue
-            x0, y0 = self.at or s.Hands.cursor()
+            x0, y0 = self.at if self.at and time.time() - self.when < 4 else s.Hands.cursor()  # after a pause it comes from the person's mouse again, not from an old place
+            _, _, right, low = fx.monitor(x, y)
+            place = x + 82 * k > right, y + 46 * k > low
+            if place not in looks:
+                looks[place] = self.picture(k, *place)
+            rgb, alpha = looks[place]
             t0, long = time.time(), 0 if still else min(0.32, 0.12 + np.hypot(x - x0, y - y0) / 4000)
             while (t := time.time() - t0) < long:
                 e = fx.ease(t / long)
-                arrow.put(rgb, alpha, round(x0 + (x - x0) * e - tip), round(y0 + (y - y0) * e - tip))
+                arrow.put(rgb, alpha, round(x0 + (x - x0) * e - tx), round(y0 + (y - y0) * e - ty))
                 time.sleep(1 / 90)
             self.at = x, y
-            arrow.put(rgb, alpha, round(x - tip), round(y - tip))
+            arrow.put(rgb, alpha, round(x - tx), round(y - ty))
             there.set()
             t0 = time.time()
             while (t := time.time() - t0) < 1.7 and self.q.empty():
@@ -84,11 +94,12 @@ class Pointer(threading.Thread):
                 elif t < 0.46:
                     ring.put(clay * far[..., None] * 0, far * 0, x - n // 2, y - n // 2)
                 if t > 1.4:
-                    arrow.put(rgb, alpha, round(x - tip), round(y - tip), 1 - (t - 1.4) / 0.3)
+                    arrow.put(rgb, alpha, round(x - tx), round(y - ty), 1 - (t - 1.4) / 0.3)
                 time.sleep(1 / 60)
             ring.put(clay * far[..., None] * 0, far * 0, x - n // 2, y - n // 2)
+            self.when = time.time()
             if self.q.empty():
-                arrow.put(rgb * 0, alpha * 0, round(x - tip), round(y - tip))
+                arrow.put(rgb * 0, alpha * 0, round(x - tx), round(y - ty))
 
 
 one: Pointer | None = None
