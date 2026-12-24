@@ -1,0 +1,10 @@
+name: An idea
+description: Something ClaudeDive should do. Greek or English.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you say to it, and what should it do?
+    validations:
+      required: true

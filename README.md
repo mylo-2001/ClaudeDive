@@ -114,6 +114,8 @@ It uses your Claude plan's limits. There is no server of ours and no tracking.
 
 Say *"doctor"*, or double click **Doctor ClaudeDive**. It checks files, sign-in, microphone and speech. If it finds a fault, it can hand it to your Claude Code, after you say yes.
 
+**Still broken, or have an idea?** [Open an issue](https://github.com/mylo-2001/ClaudeDive/issues/new/choose) and write what you said and what happened. Issues are public, so leave out private things.
+
 To remove everything, double click **Remove ClaudeDive**. It asks separately whether to delete what it remembers and the speech files. Python, FFmpeg and Claude Code stay, because other programs may need them.
 
 ## Known limits

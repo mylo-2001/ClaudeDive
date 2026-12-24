@@ -1,0 +1,35 @@
+name: Something does not work
+description: Tell what you asked for and what happened. Greek or English.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**This page is public.** Leave out passwords, email addresses, names and private pictures. Do not paste the log as it is: it holds what you said."
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you say or do, and what happened?
+      placeholder: 'I said "turn Spotify up" and the volume of the whole computer changed.'
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: input
+    id: system
+    attributes:
+      label: Windows version, laptop or desktop, number of monitors
+      placeholder: Windows 11, laptop, 2 monitors
+    validations:
+      required: true
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often?
+      options: [Every time, Sometimes, Once]
+  - type: textarea
+    id: doctor
+    attributes:
+      label: What does Doctor ClaudeDive say?
+      description: Double click "Doctor ClaudeDive" and write the lines that show a fault. Take out anything private.
