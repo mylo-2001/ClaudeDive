@@ -26,6 +26,9 @@ say = lang.say
 u = s.u
 GAME = r"(?:παιχνιδι\w*|game|minecraft|μα[ιη]νκραφτ|μινεκραφτ|μαινκραφτ|mincraft|paixnidi)"
 KNOWN = {"javaw", "java", "minecraft.windows", "minecraft"}
+WORK = {"explorer", "code", "cursor", "windsurf", "devenv", "winword", "excel", "powerpnt", "outlook", "olk", "onenote", "notepad", "notepad++", "acrobat", "acrord32", "cmd", "powershell", "pwsh", "windowsterminal", "wt", "conhost",
+        "teams", "ms-teams", "slack", "discord", "whatsapp", "telegram", "viber", "signal", "zoom", "claude", "chatgpt", "obsidian", "spotify", "taskmgr", "regedit", "mmc", "systemsettings", "applicationframehost"}
+PAGES = re.compile(r"gmail|outlook|inbox|εισερχομενα|mail|bank|τραπεζ|paypal|checkout|καλαθι|cart|instagram|facebook|messenger|whatsapp|linkedin|twitter|tiktok|github|drive|docs|chatgpt|claude\.ai|settings|ρυθμισεισ|sign in|log ?in|συνδεση", re.I)
 MATCH = re.compile(r"valorant|fortnite|cs2|csgo|r5apex|overwatch|leagueof|league of legends|dota|roblox|pubg|tslgame|rainbowsix|cod(?:\d|hq)?$|warzone|callofduty|eafc|fifa|rocketleague|destiny2|escapefromtarkov|genshin|marvelrivals|battlefield|bf\d|rust(?:client)?$|gta5|gtav|lostark|wow$|worldofwarcraft|chess", re.I)
 SCAN = {"space": 0x39, "shift": 0x2A, "ctrl": 0x1D, "enter": 0x1C, "tab": 0x0F, "esc": 0x01, "up": 0xE048, "down": 0xE050, "left": 0xE04B, "right": 0xE04D,
         **{c: 0x10 + i for i, c in enumerate("qwertyuiop")}, **{c: 0x1E + i for i, c in enumerate("asdfghjkl")}, **{c: 0x2C + i for i, c in enumerate("zxcvbnm")}, **{c: 2 + i for i, c in enumerate("1234567890")}}
@@ -72,8 +75,8 @@ def parse(raw: str) -> str | None:
 
 def fits(h: int) -> None:
     """Which window may be played."""
-    name = s.exe(h)
-    if name in s.SECRET or name in s.NO_HANDS:
+    name, title = s.exe(h), s.plain(s.title(h))
+    if name in s.SECRET or name in s.NO_HANDS or name in WORK or name in s.SENDS and name not in s.BROWSERS or name in s.BROWSERS and PAGES.search(title) or name in ("java", "javaw") and "minecraft" not in title:
         raise s.Stop(say("Σε αυτό το παράθυρο δεν παίζω", "I do not play in this window"))
     if MATCH.search(name) or name in s.BROWSERS and re.search(r"chess\.com|lichess|roblox|krunker|agar\.io|slither", s.plain(s.title(h))):
         raise s.Stop(say("Εκεί παίζουν και άλλοι: αν παίξω εγώ, μπορεί να κλείσουν τον λογαριασμό σου. Παίζω σε παιχνίδια για έναν", "Other people play there: if I play, they may close your account. I play games for one person"))
@@ -100,6 +103,24 @@ class Eye:
             raise s.Stop(say("Δεν βλέπω το παιχνίδι", "I cannot see the game"))
         self.g.GdiFlush()
         return self.view[:, :, 2::-1].copy()
+
+    @staticmethod
+    def above(h: int, box: tuple[int, int, int, int], k: float) -> list[tuple[int, int, int, int]]:
+        """Windows of other programs that lie over the game, in points of the small picture: a message that pops up is not for Claude."""
+        out, w, mine, cloaked = [], h, (s.pid_of(h), os.getpid()), ctypes.c_int()
+        u.GetWindow.restype = ctypes.c_void_p
+        for _ in range(400):
+            w = u.GetWindow(ctypes.c_void_p(w), 3)
+            if not w:
+                break
+            if not u.IsWindowVisible(ctypes.c_void_p(w)) or u.IsIconic(ctypes.c_void_p(w)) or s.pid_of(w) in mine or u.GetWindowLongW(ctypes.c_void_p(w), -20) & 0x20:
+                continue
+            ctypes.windll.dwmapi.DwmGetWindowAttribute(ctypes.c_void_p(w), 14, ctypes.byref(cloaked), 4)
+            x, y, a, b = s.rect(w)
+            x0, y0, x1, y1 = max(x, box[0]), max(y, box[1]), min(x + a, box[0] + box[2]), min(y + b, box[1] + box[3])
+            if not cloaked.value and x1 > x0 and y1 > y0:
+                out.append((int((x0 - box[0]) * k), int((y0 - box[1]) * k), int((x1 - box[0]) * k) + 1, int((y1 - box[1]) * k) + 1))
+        return out
 
     def close(self) -> None:
         self.g.SelectObject(self.dc, self.old)
@@ -326,7 +347,7 @@ class Player:
     def __init__(self, live, h: int, order: str, minds: int = 3):
         long, model, self.goal = order.split("|", 2)
         self.live, self.h, self.long, self.model, self.count = live, h, int(long), model, minds
-        self.eye, self.asked, self.looks, self.delays, self.fired, self.frames, self.log = None, 0.0, 0, [], 0, 0, []
+        self.eye, self.items, self.asked, self.looks, self.delays, self.fired, self.frames, self.log = None, [], 0.0, 0, [], 0, 0, []
 
     def run(self, going=lambda: True) -> str:
         """Plays until the end and says how it ended."""
@@ -355,7 +376,7 @@ class Player:
         begin, plan, quick, since, last, small, before, told, order = time.time(), [], [], 0.0, 0.0, None, None, "", 0
         rested: dict[str, float] = {}
         turns: list[dict] = []
-        side = 0
+        side, over = 0, []
         newest, eye, aim = 0, None, Aim()
         self.aim, view, shown = aim, [0, 0], [0, 0]  # how far the view was turned until now, and until the last picture
         while True:
@@ -373,10 +394,15 @@ class Player:
                 eye = self.eye = Eye(size)
             free = next((m for m in minds if not m.busy), None) if now - last > .45 else None
             small = eye.look(box, bool(free))
+            if free:
+                over = eye.above(self.h, box, k)
+            for x0, y0, x1, y1 in over:
+                small[y0:y1, x0:x1] = 0
             self.frames += 1
             for i, r in enumerate(quick):  # what must be quick
                 if now > rested.get(f"{r['key']}{i}", 0) and true(r, small, before):
-                    hold.press("k:" + r["key"], now + r["for"])
+                    if self.may_key(r["key"]):
+                        hold.press("k:" + r["key"], now + r["for"])
                     rested[f"{r['key']}{i}"] = now + r["for"] + r["rest"]
                     self.fired += 1
             before = small
@@ -407,7 +433,8 @@ class Player:
             for d in [d for d in plan if d["at"] <= t]:
                 plan.remove(d)
                 if "key" in d:
-                    hold.press("k:" + d["key"], now + d["for"])
+                    if self.may_key(d["key"]):
+                        hold.press("k:" + d["key"], now + d["for"])
                 elif "mouse" in d:
                     if self.may(hold):
                         hold.press("m:" + d["mouse"], now + d["for"])
@@ -460,18 +487,51 @@ class Player:
         threading.Thread(target=end, daemon=True).start()
         return new
 
-    def may(self, hold: Hold) -> bool:
-        """A click on something with a name that buys, sends or deletes is the person's."""
-        if s.exe(self.h) in KNOWN or s.exe(self.h) not in s.BROWSERS and time.time() - self.asked < 5:
+    def things(self) -> list[dict]:
+        """The controls of the window, read again every two seconds. A game that draws itself has none; a web page must be readable."""
+        if time.time() - self.asked > 2:
+            try:
+                self.items = s.controls(self.h)
+            except s.Stop:
+                if s.exe(self.h) in s.BROWSERS:
+                    raise
+                self.items = []
+            self.asked = time.time()
+        return self.items
+
+    def may_key(self, key: str) -> bool:
+        """Keys go to a game, never into a text field, a shortcut or a button that sends."""
+        if s.exe(self.h) in KNOWN:
             return True
-        self.asked = time.time()
+        if key == "ctrl":  # with a letter it would be an order to the program: close, save, send
+            return False
+        c = next((i for i in self.things() if i["focus"]), None)
+        if c and c["type"] in ("Edit", "ComboBox"):
+            raise s.Stop(say("Το πληκτρολόγιο είναι σε πεδίο κειμένου. Κάνε κλικ στο παιχνίδι και πες το ξανά", "The keyboard is in a text field. Click on the game and say it again"))
+        if key in ("enter", "space"):
+            try:
+                s.guard(self.h, c, self.items, None, ())
+                if key == "enter":
+                    try:
+                        s.enter(self.h, ())
+                    except s.Ask:  # on a web page it may send: the game goes on without it
+                        return False
+            except s.Stop:
+                raise s.Stop(say("Αυτό θέλει δικό σου πάτημα", "This press is yours"))
+        return True
+
+    def may(self, hold: Hold) -> bool:
+        """Only inside the game, and a click on something that buys, sends or deletes is the person's."""
         x, y = s.Hands.cursor()
+        at = u.WindowFromPoint(s.w.POINT(x, y)) or 0
+        if s.pid_of(at) != hold.pid and u.GetAncestor(ctypes.c_void_p(at), 2) != self.h:
+            return False
+        if s.exe(self.h) in KNOWN:
+            return True
         bx, by, _, _ = s.rect(self.h)
+        items = self.things()
         try:
-            items = s.controls(self.h)
             s.guard(self.h, None, items, [x - bx, y - by], ())
-        except s.Ask:
-            raise s.Stop(say("Εδώ θέλει δικό σου κλικ", "This click is yours"))
         except s.Stop:
-            pass
+            raise s.Stop(say("Εδώ θέλει δικό σου κλικ", "This click is yours"))
         return True

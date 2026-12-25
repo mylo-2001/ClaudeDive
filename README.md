@@ -128,7 +128,7 @@ To remove everything, double click **Remove ClaudeDive**. It asks separately whe
 - Jobs with many steps take longer, and it can stop one step early. Check important results.
 - Microphone and camera are the ones chosen in Windows. If it hears nothing, look there first.
 - Claps are tested with typed words and in code, not yet with real hands in a noisy room.
-- Playing is new and still a beginner. In two small games made for the test it jumped about half of the boxes, and in a 3D block world it found one tree in about 40 seconds, not every time. Minecraft itself is untested. It refuses games where you play against other people, because they can close your account for it.
+- Playing is new and still a beginner. In two small games made for the test it jumped about half of the boxes, and in a 3D block world it found one tree in about 40 seconds, not every time. Minecraft itself is untested. It refuses work programs, mail, chat, shops and banks, never types into a text field, and stops at a button that sends, buys or deletes. It refuses games where you play against other people, because they can close your account for it.
 - Subtitles are heard by a speech model on your PC, so a word may be wrong. With music under the voice it finds no pauses to cut.
 - Hand signs need extra files that this package does not include.
 
