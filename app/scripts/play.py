@@ -107,13 +107,13 @@ class Eye:
     @staticmethod
     def above(h: int, box: tuple[int, int, int, int], k: float) -> list[tuple[int, int, int, int]]:
         """Windows of other programs that lie over the game, in points of the small picture: a message that pops up is not for Claude."""
-        out, w, mine, cloaked = [], h, (s.pid_of(h), os.getpid()), ctypes.c_int()
+        out, w, cloaked = [], h, ctypes.c_int()
         u.GetWindow.restype = ctypes.c_void_p
         for _ in range(400):
             w = u.GetWindow(ctypes.c_void_p(w), 3)
             if not w:
                 break
-            if not u.IsWindowVisible(ctypes.c_void_p(w)) or u.IsIconic(ctypes.c_void_p(w)) or s.pid_of(w) in mine or u.GetWindowLongW(ctypes.c_void_p(w), -20) & 0x20:
+            if not u.IsWindowVisible(ctypes.c_void_p(w)) or u.IsIconic(ctypes.c_void_p(w)) or s.pid_of(w) == os.getpid() or u.GetWindowLongW(ctypes.c_void_p(w), -20) & 0x20:
                 continue
             ctypes.windll.dwmapi.DwmGetWindowAttribute(ctypes.c_void_p(w), 14, ctypes.byref(cloaked), 4)
             x, y, a, b = s.rect(w)
@@ -210,7 +210,7 @@ class Hold:
         if s.HALT.is_set():
             return "stop"
         front = u.GetForegroundWindow()
-        if s.pid_of(front) != self.pid:
+        if front != self.h:  # another window of the same program is not the game either
             if not front or s.pid_of(front) == os.getpid():  # nothing for a moment, or our own words beside the creature: back to the game
                 self.back += 1
                 if self.back < 40:
@@ -347,7 +347,7 @@ class Player:
     def __init__(self, live, h: int, order: str, minds: int = 3):
         long, model, self.goal = order.split("|", 2)
         self.live, self.h, self.long, self.model, self.count = live, h, int(long), model, minds
-        self.eye, self.items, self.asked, self.looks, self.delays, self.fired, self.frames, self.log = None, [], 0.0, 0, [], 0, 0, []
+        self.eye, self.looks, self.delays, self.fired, self.frames, self.log = None, 0, [], 0, 0, []
 
     def run(self, going=lambda: True) -> str:
         """Plays until the end and says how it ended."""
@@ -392,6 +392,7 @@ class Player:
             size = (round(box[2] * k), round(box[3] * k))
             if not eye or eye.size != size:
                 eye = self.eye = Eye(size)
+            fits(self.h)  # a page can become another page while we play
             free = next((m for m in minds if not m.busy), None) if now - last > .45 else None
             small = eye.look(box, bool(free))
             if free:
@@ -488,29 +489,32 @@ class Player:
         return new
 
     def things(self) -> list[dict]:
-        """The controls of the window, read again every two seconds. A game that draws itself has none; a web page must be readable."""
-        if time.time() - self.asked > 2:
-            try:
-                self.items = s.controls(self.h)
-            except s.Stop:
-                if s.exe(self.h) in s.BROWSERS:
-                    raise
-                self.items = []
-            self.asked = time.time()
-        return self.items
+        """The controls of the window as they are now, never remembered: a page changes between two presses. A game that draws itself has none; a web page must be readable."""
+        try:
+            return s.controls(self.h)
+        except s.Stop:
+            if s.exe(self.h) in s.BROWSERS:
+                raise
+            return []
+
+    def still(self) -> bool:
+        """Is the game itself in front and still something we may play? Asked last, because reading the controls takes a moment."""
+        fits(self.h)
+        return u.GetForegroundWindow() == self.h
 
     def may_key(self, key: str) -> bool:
         """Keys go to a game, never into a text field, a shortcut or a button that sends."""
         if s.exe(self.h) in KNOWN:
-            return True
+            return self.still()
         if key == "ctrl":  # with a letter it would be an order to the program: close, save, send
             return False
-        c = next((i for i in self.things() if i["focus"]), None)
+        items = self.things()
+        c = next((i for i in items if i["focus"]), None)
         if c and c["type"] in ("Edit", "ComboBox"):
             raise s.Stop(say("Το πληκτρολόγιο είναι σε πεδίο κειμένου. Κάνε κλικ στο παιχνίδι και πες το ξανά", "The keyboard is in a text field. Click on the game and say it again"))
         if key in ("enter", "space"):
             try:
-                s.guard(self.h, c, self.items, None, ())
+                s.guard(self.h, c, items, None, ())
                 if key == "enter":
                     try:
                         s.enter(self.h, ())
@@ -518,20 +522,23 @@ class Player:
                         return False
             except s.Stop:
                 raise s.Stop(say("Αυτό θέλει δικό σου πάτημα", "This press is yours"))
-        return True
+        return self.still()
 
     def may(self, hold: Hold) -> bool:
         """Only inside the game, and a click on something that buys, sends or deletes is the person's."""
         x, y = s.Hands.cursor()
-        at = u.WindowFromPoint(s.w.POINT(x, y)) or 0
-        if s.pid_of(at) != hold.pid and u.GetAncestor(ctypes.c_void_p(at), 2) != self.h:
+        if not self.under(x, y):
             return False
         if s.exe(self.h) in KNOWN:
-            return True
+            return self.still()
         bx, by, _, _ = s.rect(self.h)
         items = self.things()
         try:
             s.guard(self.h, None, items, [x - bx, y - by], ())
         except s.Stop:
             raise s.Stop(say("Εδώ θέλει δικό σου κλικ", "This click is yours"))
-        return True
+        return s.Hands.cursor() == (x, y) and self.under(x, y) and self.still()
+
+    def under(self, x: int, y: int) -> bool:
+        """Is the game's own window under the pointer, not another one of the same program?"""
+        return u.GetAncestor(ctypes.c_void_p(u.WindowFromPoint(s.w.POINT(x, y)) or 0), 2) == self.h
