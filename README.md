@@ -27,7 +27,8 @@ Say or type what you want. Your own Claude does it on your Windows PC.
 | "show me three ideas on the screen, then do them" | puts a list there and ticks each one off |
 | "draw what we talk about" | turns your conversation into a diagram as it grows |
 | "every time I clap, press next" | does it with each clap, until you tell it to forget |
-| "play it yourself until I say stop" | keeps going |
+| "play it yourself", "play minecraft and collect wood" | plays the game that is open, live: three looks at a time, held keys, quick reflexes. Touch anything and it is yours again |
+| "cut the pauses and add subtitles", "make my last video vertical" | edits the video on your PC and puts the result in a new file beside it |
 | "take a snip of this window and put it in an email to anna@example.com" | takes it with the Windows Snipping Tool, writes one Gmail message, pastes the picture in the text, and waits for your word to send |
 | "take my photo", "record a video", "use the fisheye effect" | presses the buttons of Photo Booth Pro (a separate app from the Microsoft Store) while it is open |
 | "why is the sky blue?", "tell me a joke", "I have exams and I am stressed" | talks with you about anything, remembers what you said before, and looks on the web when it needs facts of today |
@@ -127,6 +128,8 @@ To remove everything, double click **Remove ClaudeDive**. It asks separately whe
 - Jobs with many steps take longer, and it can stop one step early. Check important results.
 - Microphone and camera are the ones chosen in Windows. If it hears nothing, look there first.
 - Claps are tested with typed words and in code, not yet with real hands in a noisy room.
+- Playing is new and still a beginner. In two small games made for the test it jumped about half of the boxes, and in a 3D block world it found one tree in about 40 seconds, not every time. Minecraft itself is untested. It refuses games where you play against other people, because they can close your account for it.
+- Subtitles are heard by a speech model on your PC, so a word may be wrong. With music under the voice it finds no pauses to cut.
 - Hand signs need extra files that this package does not include.
 
 ## Thanks

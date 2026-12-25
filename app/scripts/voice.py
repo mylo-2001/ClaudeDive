@@ -644,6 +644,10 @@ def order(text: str) -> tuple[str, str]:
         return "claps", "|".join(how)
     if how := __import__("booth").parse(text):
         return ("ask", text) if how == "see" else ("booth", how)
+    if how := __import__("cuts").parse(text):
+        return "cuts", how
+    if how := __import__("play").parse(text):
+        return "game", how
     if how := __import__("capture").parse(s.plain(text)):
         return "capture", how
     if how := __import__("jobs").parse(text):
@@ -1003,7 +1007,7 @@ INSTANT = {"watch", "sound", "down", "up", "louder", "quieter", "mute", "play", 
 # What stays a fixed rule: the person's own yes, their memory, permissions and things that need the exact words.
 HARMLESS = {"stop", "ask", "close", "pause", "quieter", "mute", "resume", "next", "previous", "louder",
             "unwind", "revert", "pet", "tone", "stage", "dev", "today", "slides", "board", "claps", "capture", "booth"}  # said mostly while something plays, or words that no film says: never held back for that
-FIXED = INSTANT | {"engine", "board", "claps", "capture", "booth", "pal", "vault", "extras", "lang", "doctor", "stop", "ask", "links", "crowd", "eyes", "digits", "jobs", "daily", "dev", "today", "slides", "make", "closed", "send", "remember", "forget", "recall", "rights", "revert", "camera", "look", "explain", "clock", "timer", "off", "key", "unwind",
+FIXED = INSTANT | {"cuts", "game", "engine", "board", "claps", "capture", "booth", "pal", "vault", "extras", "lang", "doctor", "stop", "ask", "links", "crowd", "eyes", "digits", "jobs", "daily", "dev", "today", "slides", "make", "closed", "send", "remember", "forget", "recall", "rights", "revert", "camera", "look", "explain", "clock", "timer", "off", "key", "unwind",
                    "type", "tone", "pet", "phone", "wait", "teach", "save", "paste", "screens", "tab", "stage", "playlist"}
 REQUEST = re.compile(r"^(claude|κλοντ|κλωντ|κλωδ|κλοουντ)\b|^(?:ελα |ωραια |και |μπορεισ να |θελω να |τωρα |please |can you |could you )*"
                      r"(φτιαξε|δημιουργησε|ετοιμασε|συνοψισε|ελεγξε|συνεχισε|συγκρινε|μετρησε|βρεσ|κανε|δεσ|πεσ|διαβασε|γραψε|βαλε|βγαλε|αλλαξε|ανοιξε|κλεισε|στειλε|παιξε|παρε|πηγαινε|δειξε|"
@@ -1704,6 +1708,54 @@ class Live:
         self.lookers.append(lookout.Lookout(self, h, what, tell))
         self.lookers[-1].start()
         return say("Το κοιτάω και θα σου πω", "I keep an eye on it")
+
+    cutting = None  # the film that is edited now
+    cut_at = 0.0
+
+    def edit(self, order: str) -> str:
+        import cuts
+        import shutil
+        busy = self.cutting and self.cutting.is_alive()
+        if order == "stop":
+            if not busy:
+                raise s.Stop(say("Δεν κάνω μοντάζ τώρα", "I am not editing now"))
+            self.cutting.stop()
+            return say("Σταμάτησα το μοντάζ", "I stopped the editing")
+        if busy:
+            raise s.Stop(say("Κάνω ήδη ένα μοντάζ", "I am editing a video already"))
+        if not self.allowed("files"):
+            raise s.Stop(say("Δεν έχω άδεια για τα αρχεία", "I may not touch files"))
+        if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+            raise s.Stop(say("Για μοντάζ χρειάζεται το ffmpeg. Τρέξε ξανά την εγκατάσταση", "Editing needs ffmpeg. Run the setup again"))
+
+        def step(text: str) -> None:
+            if not self.busy:
+                self.drop.send(say=text[:34], mood="work")
+
+        def done(text: str, f) -> None:
+            note("editing ended")
+            self.drop.show(self.face and self.face.dot())
+            self.answer(text)
+            if f:
+                self.back, self.cut_at = (lambda: [__import__("files").recycle(x) for x in (f, f.with_suffix(".srt")) if x.exists()]), time.time()
+                subprocess.Popen(f'explorer.exe /select,"{f}"')
+        self.cutting = cuts.Edit(order, step, done)
+        self.cutting.start()
+        return say("Μοντάζ: ", "Editing: ") + self.cutting.f.name[:24]
+
+    def game_says(self, see: str, text=None) -> None:
+        """What the player sees, in the words beside the creature."""
+        self.drop.send(say=" ".join(str(text or see).split())[:34], mood="work")
+
+    def play(self, order: str) -> None:
+        import play
+        if not self.allowed("screen"):
+            raise s.Stop(say("Δεν έχω άδεια για την οθόνη", "I may not use the screen"))
+        turn, h = self.turn, self.target()
+        self.drop.send(say=say("Παίζω. Άγγιξε κάτι και σταματάω", "Playing. Touch anything to stop"), mood="work")
+        self.player = play.Player(self, h, order)
+        if text := self.player.run(lambda: turn == self.turn):
+            self.answer(text)
 
     def teach(self, how: str, name: str, turn: int) -> str:
         import teach
@@ -2560,6 +2612,10 @@ class Live:
             if text and text in self.afar:
                 raise s.Stop(say("Αυτό μόνο από τον υπολογιστή", "Only at the computer"))
             self.show(__import__("booth").do(self, rest), "done")
+        elif kind == "cuts":
+            self.show(self.edit(rest), "work")
+        elif kind == "game":
+            self.play(rest)
         elif kind == "capture":
             self.show(__import__("capture").do(rest, self.target() if rest.startswith("film") else 0), "done")
         elif kind == "stage":
@@ -2834,6 +2890,8 @@ class Live:
             kind, rest = "ask", text  # a film or somebody in the room may have said it: Claude decides
         if self.brain and re.match(r"(οχι|λαθοσ|δεν ηθελα|αναιρεσ|no\b|wrong)", s.plain(text)):
             self.brain.known().wrong()
+        if kind in ("ask", "undo") and self.back and time.time() - self.cut_at < 180 and re.fullmatch(r"(?:claude )?(?:αναιρεσε|αναιρεση|ακυρωσε|undo)(?: (?:το|it))?\W*", s.plain(text)):
+            kind = "revert"  # the last thing was an edited video, not something in this window
         if kind in ("ask", "undo") and any(way for _, way in self.did) and re.fullmatch(r"(?:claude )?(?:αναιρεσε|αναιρεση|παρ(?:ε)? το πισω|γυρνα το πισω|γυρισε το πισω|undo)(?: το| αυτο| it| that)?", s.plain(text).split("\n")[0].strip(" .!;,")):
             kind, rest = "unwind", text  # its own last job, which the undo of the program may not know
         self.direct = kind != "ask"
