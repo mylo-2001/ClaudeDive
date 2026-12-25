@@ -404,6 +404,19 @@ class One:
         if not self.pet.out:
             self.button.place(on)
 
+    def unseen(self) -> bool:
+        """Another program of the person is in front and asked for quiet. Its place stays known, for a question that has to be asked."""
+        if time.time() > self.live.drop.hush or self.live.on and not self.live.drop.guest or self.pet.hold:
+            return False
+        if self.pet.out:
+            self.pet.go()
+        b = self.button
+        b.place(True)
+        if b.layer.shown:
+            ctypes.windll.user32.ShowWindow(b.layer.win, 0)
+            b.layer.shown, b.drawn = False, None
+        return True
+
     def step(self, on: bool) -> bool:
         live, p, keep = self.live, self.pet, self.live.keep
         if p.moved:
@@ -418,6 +431,8 @@ class One:
         if p.asked_for:
             live.send_away(p.asked_for)
             p.asked_for = ""
+        if self.unseen():
+            return False
         asked, mine = p.asking, keep.get("pet", True) and bool(keep.get("agreed")) and time.time() > keep.get("pet_away", 0)
         if mine and not p.sit and not keep.get("pet_walk") and not p.grab:  # chosen, and no place yet: bottom right
             keep["pet_sit"] = p.sit = p.rest("right")

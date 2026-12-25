@@ -25,7 +25,7 @@ if sys.platform != "win32":  # everything below talks to Windows itself
     import system
     sys.exit(system.sorry(system.other()))
 import winreg
-PRESSED = __name__ == "__main__" and "--button" in sys.argv and not os.environ.pop("CLAUDEDIVE_AGAIN", "")
+PRESSED = __name__ == "__main__" and "--button" in sys.argv and "--quiet" not in sys.argv and not os.environ.pop("CLAUDEDIVE_AGAIN", "")
 if PRESSED:  # the person pressed the icon: first of all it answers
     subprocess.Popen([sys.executable, str(__import__("pathlib").Path(__file__).with_name("dive.py"))], creationflags=0x08000000, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 from collections import deque
@@ -634,6 +634,8 @@ def order(text: str) -> tuple[str, str]:
         return "doctor", how
     if how := __import__("brain").engine(s.plain(text)):
         return "engine", how
+    if how := __import__("artifacts").parse(text):
+        return "artifact", "\n".join(how)
     if how := __import__("extras").parse(text):
         return "extras", how
     if how := __import__("vault").parse(text):
@@ -929,8 +931,11 @@ class Shared:
         self.real = None
         self.lock = threading.Lock()
 
+    hush = 0.0  # until then nothing of it is drawn: another program of the person is in front (it asks again and again, so this ends by itself)
+    guest = False  # the job that runs was asked for by that program, which shows it in its own window
+
     def show(self, home: tuple[int, int] | None = None) -> None:
-        if not self.out():
+        if not self.out() and not self.guest:
             self.real = self.real or REAL(True, home)  # greet() writes the first words
 
     pet = None  # the creature: while it is on the screen it speaks, and the drop is only its hand
@@ -941,7 +946,12 @@ class Shared:
     def hand(self, on: bool) -> None:
         """The drop at the cursor, only while something is pressed or written."""
         if on and not self.real:
-            x, y = round(self.pet.x) + self.pet.w // 2, self.pet.y + self.pet.h - round(24 * self.pet.k)
+            if self.out():
+                x, y = round(self.pet.x) + self.pet.w // 2, self.pet.y + self.pet.h - round(24 * self.pet.k)
+            else:
+                at = (ctypes.c_long * 2)()
+                ctypes.windll.user32.GetCursorPos(at)
+                x, y = at
             self.real = REAL(True, (x, y))
         elif not on and self.real:
             self.real.close()
@@ -979,6 +989,7 @@ class Shared:
             if self.out():
                 if "say" in m:
                     self.pet.speak(m["say"])
+            if self.out() or self.guest:
                 if m.get("mood") in ("listen", "done", "stop"):
                     self.hand(False)
             if self.real:
@@ -988,7 +999,7 @@ class Shared:
         self.loud(own or say(*self.WORDS[word]) + (f": {detail}" if detail else ""), word)
         self.mood = word if word in ("done", "yours", "stop") else "work", time.time()
         with self.lock:
-            if self.out() and word not in ("done", "yours", "stop"):
+            if (self.out() or self.guest) and word not in ("done", "yours", "stop"):
                 self.hand(True)
             if self.real:
                 self.real.tell(word, detail, own)
@@ -1007,7 +1018,7 @@ INSTANT = {"watch", "sound", "down", "up", "louder", "quieter", "mute", "play", 
 # What stays a fixed rule: the person's own yes, their memory, permissions and things that need the exact words.
 HARMLESS = {"stop", "ask", "close", "pause", "quieter", "mute", "resume", "next", "previous", "louder",
             "unwind", "revert", "pet", "tone", "stage", "dev", "today", "slides", "board", "claps", "capture", "booth"}  # said mostly while something plays, or words that no film says: never held back for that
-FIXED = INSTANT | {"cuts", "game", "engine", "board", "claps", "capture", "booth", "pal", "vault", "extras", "lang", "doctor", "stop", "ask", "links", "crowd", "eyes", "digits", "jobs", "daily", "dev", "today", "slides", "make", "closed", "send", "remember", "forget", "recall", "rights", "revert", "camera", "look", "explain", "clock", "timer", "off", "key", "unwind",
+FIXED = INSTANT | {"artifact", "cuts", "game", "engine", "board", "claps", "capture", "booth", "pal", "vault", "extras", "lang", "doctor", "stop", "ask", "links", "crowd", "eyes", "digits", "jobs", "daily", "dev", "today", "slides", "make", "closed", "send", "remember", "forget", "recall", "rights", "revert", "camera", "look", "explain", "clock", "timer", "off", "key", "unwind",
                    "type", "tone", "pet", "phone", "wait", "teach", "save", "paste", "screens", "tab", "stage", "playlist"}
 REQUEST = re.compile(r"^(claude|κλοντ|κλωντ|κλωδ|κλοουντ)\b|^(?:ελα |ωραια |και |μπορεισ να |θελω να |τωρα |please |can you |could you )*"
                      r"(φτιαξε|δημιουργησε|ετοιμασε|συνοψισε|ελεγξε|συνεχισε|συγκρινε|μετρησε|βρεσ|κανε|δεσ|πεσ|διαβασε|γραψε|βαλε|βγαλε|αλλαξε|ανοιξε|κλεισε|στειλε|παιξε|παρε|πηγαινε|δειξε|"
@@ -1149,19 +1160,25 @@ class Live:
             return False
         turn, (x, y) = self.turn, self.face.at
         self.drop.send(say=say("Περιμένω το ναι σου", "Waiting for your yes"), mood="yours")
-        p = self.window(mode="ask", what=e.what, kind=kind, app=where or (s.title(h) if h else "Windows"), at=[x + self.face.w // 2, y - round(340 * self.face.k) if self.drop.out() and y > 400 * self.face.k else y + self.face.h + round(58 * self.face.k)])
+        here = lambda: self.window(mode="ask", what=e.what, kind=kind, app=where or (s.title(h) if h else "Windows"), at=[x + self.face.w // 2, y - round(340 * self.face.k) if self.drop.out() and y > 400 * self.face.k else y + self.face.h + round(58 * self.face.k)])
+        p = None if self.drop.link and self.drop.link.shows() else here()
         end, self.spoken, self.question = time.time() + (100 if kind == "link" else 35), "", not kind
         link = self.drop.link  # the same question may be answered there with a click; here it stays open too
         if link:
             link.ask(e.what, kind, where or (s.title(h) if h else "Windows"))
         try:
-            while p.poll() is None and turn == self.turn and time.time() < end and not self.spoken and not (link and link.got):
+            while (p is None or p.poll() is None) and turn == self.turn and time.time() < end and not self.spoken and not (link and link.got):
+                if p is None and not link.shows():
+                    p = here()
                 self.last = time.time()
                 time.sleep(0.03)
         finally:
             self.question = False
             if link:
                 link.closed()
+        if p is None:
+            trace("question answered there" if link.got else "question closed there")
+            return turn == self.turn and link.got == "yes"
         if p.poll() is None and link and link.got:
             p.kill()
             return turn == self.turn and link.got == "yes"
@@ -1604,6 +1621,8 @@ class Live:
         """Words on a card that flies out of the button; with a target it draws an arrow to it."""
         self.asked_until = time.time() + 25 if text.rstrip().endswith((";", "?", "\u037e")) else 0.0  # a thumb up may answer it
         self.drop.loud(text)
+        if self.drop.guest and self.drop.link and self.drop.link.wish and not target:
+            return None  # the program that asked shows the answer
         if target:
             return self.deck.add(text, target=target, start=self.face and self.face.dot())
         x, y, w_, _ = s.rect(h or s.u.GetForegroundWindow())
@@ -1842,6 +1861,7 @@ class Live:
             return self.permit()
         note("open" if on else f"closed after {time.time() - self.last:.0f} s of silence")
         self.on, self.last = on, time.time()
+        self.drop.guest = bool(on and self.far and self.drop.link and self.drop.link.wish)
         if on and self.face:
             self.face.place(True)
         self.talked = time.time() if on else 0.0
@@ -1853,14 +1873,16 @@ class Live:
             if self.allowed("links") and self.button:  # the connections need some seconds: they start now, not at the first question
                 self.links = self.links or __import__("links").Links(self)
                 threading.Thread(target=self.links.warm, daemon=True).start()
-            self.type_box()
+            if not self.drop.guest:
+                self.type_box()
             self.follow()
             if self.allowed("mic") and not self.far:  # nobody opens the microphone of the room from another place
                 self.hear()
             else:
                 self.to_box(ear=False)
             self.drop.show(self.face and self.face.dot())
-            threading.Thread(target=self.greet, daemon=True).start()
+            if not self.drop.guest:
+                threading.Thread(target=self.greet, daemon=True).start()
         else:
             if self.eyes:
                 self.eyes.close()
@@ -2601,6 +2623,8 @@ class Live:
             self.pal = self.pal or __import__("pal").Pal(self)
             if self.pal.do(how, said, self.turn) == "order":
                 return self.brain.ask(said, self.turn) if self.brain else None
+        elif kind == "artifact":
+            __import__("artifacts").do(self, *rest.split("\n", 1))
         elif kind == "extras":
             __import__("extras").do(self, rest)
         elif kind == "vault":
@@ -3069,6 +3093,7 @@ class Live:
         except (ImportError, OSError, ValueError):  # the usual case: ClaudeDive on its own
             pass
         held, ending, spot, softer = False, 0.0, None, 0.0
+        self.drop.hush = time.time() + 20 if "--quiet" in sys.argv else 0.0
         self.born, look_at = newest(), time.time() + 5
         if lang.OTHER:  # texts that nobody translated yet: once, in the background
             threading.Thread(target=lang.build, args=(lang.CODE,), daemon=True).start()
@@ -3095,6 +3120,8 @@ class Live:
             if self.ring and k.WaitForSingleObject(self.ring, 0) == 0:  # the icon was pressed
                 if not self.keep.get("pet", True) and not (face and face.at):
                     threading.Thread(target=wake, daemon=True).start()  # with the button alone: it lives in the Claude window
+                if self.drop.guest:
+                    self.switch(False)
                 self.switch(True)
             if s.u.GetAsyncKeyState(0x1B) & 1 and self.on | (not self.button):
                 if s.Hands.last_input() == s.Hands.mine:
@@ -3109,7 +3136,9 @@ class Live:
                     self.switch(False)
                 self.leaving = None
             keys = all(s.u.GetAsyncKeyState(k) & 0x8000 for k in (0x11, 0x12, 0x44))  # Ctrl+Alt+D; with Space the Claude app opens its own box
-            if keys and not held or face and face.step(self.on):
+            if keys and not held or face and face.step(self.on and not self.drop.guest):
+                if self.drop.guest:  # it was only working for the other program: now the person calls it
+                    self.switch(False)
                 self.switch(not self.on)
             held = keys
             while not self.typed.empty():
@@ -3249,6 +3278,7 @@ def main() -> int:
     a.add_argument("--minutes", type=float, default=30)
     a.add_argument("--brain", action="store_true", help="a fast Claude does what is not a simple command")
     a.add_argument("--button", action="store_true", help="no claps: a button in the Claude window opens the microphone")
+    a.add_argument("--quiet", action="store_true", help="started by another program: no opening scene, and hidden until that program says otherwise")
     a.add_argument("--file", help="a sound file instead of the microphone, for testing")
     o = p.parse_args()
     paths()

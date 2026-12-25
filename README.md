@@ -36,6 +36,7 @@ Say or type what you want. Your own Claude does it on your Windows PC.
 | "I have a new haircut", "I am here with Nick" | looks at you through the open camera only when you ask, and greets your friend by the name you said |
 | "keep the memory in Obsidian", "what did we say about Paris?" | writes what it learns about you, and your talks, as notes in your own vault |
 | "take a snip", "record my screen", "record this window for 5 seconds" | uses the Windows Snipping Tool, or films the window by itself |
+| "make 8 slides in Claude Slides", "put our ideas on a whiteboard in Claude", "open my artifacts" | writes the request for one of Claude's own artifacts (Docs, Slides, Sheets, Design, Data, Whiteboard, a page of your own, 3D Builds) in a new chat of the Claude app; you press Enter, and it counts toward your plan. Your library opens in the browser. Name Word, Excel or PowerPoint and it works there instead |
 | "open the visualizer" | paints a moving scene from your words, in time with your music |
 
 A small creature sits on your screen and shows whether it listens, thinks or works. Hide it for today, or until you call it.

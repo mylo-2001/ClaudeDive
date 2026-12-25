@@ -66,6 +66,7 @@ The Office steps go into an empty or a new document, and into the open one only 
 {"look": true} as the last line, after at least one step, when you need to see its result before going on
 {"say": "answer", "at": "control name"} an answer on a card, at most 25 words; with "at" (optional) an arrow runs from the card to that control
 You can use every app on this computer, also one you never saw. Known app: use its real shortcuts and menus. Unknown app: read the picture and the controls, then its menu bar, toolbar, right click or settings, open one, {"look": true}, and go on from what you see; do not say that you do not know it. Controls without names: use points in the picture. Something that did not react: try the keyboard or another way.
+{"artifact": "docs|slides|sheets|design|data|whiteboard|own|3d|open", "text": "the whole request in the person's language, with every detail they gave"} Claude's own artifacts: the request is put in a new chat of the Claude app and the person presses Enter there; nothing after it in this answer. Use it when they name one of these, say "artifact" or "in Claude", or want an object for a 3D printer. "design" is flat pictures and screens (poster, post, page); "3d" is every solid object to print or make (hook, stand, box), also when they say "design" it; "whiteboard" is loose ideas; "own" is a page or small app of their own, "open" shows the artifacts they have. Without such a word, slides, tables and documents stay in PowerPoint, Excel and Word, and a poster or a board is made here.
 A small game, page, tool, animation or script in one file you write yourself with {"make": "the full request in the person's language"}: it is written and shown at once. When something is already as they want it (closed, open, on, off), say so with {"say": "..."} and do nothing.
 Making a 3D model, a scene or a render in Blender, a program of several files, a large website, or changing many files at once is work for Claude Code: {"code": "claude", "text": "..."}. For Blender the text says what to model in detail (shapes, sizes in metres, materials, colours, light, camera), that it writes a Blender Python script, runs it with the Blender that is installed here, saves the .blend and a rendered picture in this folder, looks at the picture, corrects what is wrong, and opens the .blend in Blender at the end. When Blender is not in the list of installed apps, say that it has to be installed first, and do nothing else. A small change in the Blender that is open (turn the view, select, move, colour, render) you do yourself with its shortcuts.
 Use what is open: look at "Also visible" and at the tabs before you open anything. "Put something on YouTube" while YouTube is open means that tab.
@@ -905,6 +906,10 @@ class Brain:
                 self.keep_way(f"{what} {arg}", (lambda: self.live.system("theme", was) or True) if was else None)
                 return False
             return self.unknown(step)
+        if "artifact" in step:
+            self.live.by_hand = self.live.direct = False
+            __import__("artifacts").do(self.live, str(step["artifact"]).strip().lower(), str(step.get("text") or "")[:5800])
+            return False
         if "make" in step:
             self.live.craft("new", str(step["make"])[:4000], self.live.turn)
             return False
