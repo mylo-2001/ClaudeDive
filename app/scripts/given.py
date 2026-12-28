@@ -14,7 +14,7 @@ import screen as s
 say = lang.say
 DROP, LONG = 0x233, 300
 PICTURE, TEXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}, {".txt", ".md", ".csv", ".log", ".json", ".xml", ".html", ".css", ".js", ".ts", ".tsx", ".py", ".sql", ".yaml", ".yml", ".ini", ".srt", ".java", ".c", ".cpp", ".cs", ".php", ".rb", ".go"}
-SECRET = re.compile(r"(?i)^\.env|\.env$|\benv\.(?:local|prod\w*|dev\w*)$|^\.(?:npmrc|pypirc|netrc|pgpass|htpasswd|git-credentials|dockercfg)|id_(?:rsa|dsa|ecdsa|ed25519)|\.(?:pem|key|pfx|p12|p8|jks|keystore|kdbx?|ppk|ovpn|asc|gpg)$|service[-_ ]?account|wallet\.|seed[-_ ]?phrase|mnemonic|^pass(?:es)?\b|κλειδι[αά]?\b")
+SECRET = re.compile(r"(?i)^\.env|\.env$|\benv\.(?:local|prod\w*|dev\w*)$|^\.(?:npmrc|pypirc|netrc|pgpass|htpasswd|git-credentials|dockercfg)|id_(?:rsa|dsa|ecdsa|ed25519)|\.(?:pem|key|pfx|p12|p8|jks|keystore|kdbx?|ppk|ovpn|asc|gpg)$|service[-_ ]?account|wallet\.|seed[-_ ]?phrase|mnemonic|^pass(?:es)?\.(?:txt|csv|docx?|xlsx?|md|json|rtf)$|κλειδι[αά]?\b")
 INSIDE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\"private_key\"\s*:")
 MOST = 120_000
 
@@ -68,7 +68,18 @@ def parts_of(o, limit: int, start, end, text) -> None:
 
     def no(*_):
         raise Full
-    p.EntityDeclHandler, p.StartElementHandler, p.EndElementHandler, p.CharacterDataHandler = no, start, end, text
+    deep = [0]
+
+    def into(n, a) -> None:
+        deep[0] += 1
+        if deep[0] > 256:  # no real document is like this
+            raise Full
+        start(n, a)
+
+    def out_of(n) -> None:
+        deep[0] -= 1
+        end(n)
+    p.EntityDeclHandler, p.StartElementHandler, p.EndElementHandler, p.CharacterDataHandler = no, into, out_of, text
     try:
         while limit > 0 and (b := o.read(min(65_536, limit))):
             limit -= len(b)
