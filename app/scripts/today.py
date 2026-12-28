@@ -49,7 +49,7 @@ def note(live, kind: str, text: str, how: str = "") -> None:
     """After a request that was carried out."""
     job = live.brain.job if kind == "ask" and live.brain else live.way or []
     text = text.split("\n")[0].strip()[:80]
-    if (kind in TALK and not job) or kind == "dev" and how.split("|")[0] not in ("free", "tests", "commit", "open") or not live.allowed("memory") or not text or SECRET.search(s.plain(text)):
+    if (kind in TALK and not job) or kind == "dev" and how.split("|")[0] not in ("free", "tests", "commit", "open") or not live.allowed("memory") or not text or s.hush(text) or SECRET.search(s.plain(text)):
         return
     day = time.strftime("%Y-%m-%d")
     rows = [x for x in live.keep.get("did", []) if x["day"] == day][-59:]

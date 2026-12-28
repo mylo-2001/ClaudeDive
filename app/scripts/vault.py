@@ -66,7 +66,7 @@ def sync(live) -> None:
     try:
         f.parent.mkdir(exist_ok=True)
         now, seen = lines(f), keep.get("vault_seen", []) if f.exists() else []  # the whole note is gone: written again from what is known
-        new = [x for x in keep["remember"] if x not in seen and x not in now and not SECRET.search(s.plain(x))]
+        new = [x for x in keep["remember"] if x not in seen and x not in now and not s.hush(x) and not SECRET.search(s.plain(x))]
         if not f.exists():
             f.write_text(say("# Τι θυμάμαι για σένα\n\nΆλλαξε ή σβήσε ό,τι θέλεις: ισχύει αυτό που γράφει εδώ.\n\n", "# What I remember about you\n\nChange or delete what you like: what stands here counts.\n\n"), encoding="utf-8")
         if new:
@@ -94,7 +94,7 @@ def facts(live, text: str, most: int = 14) -> list[str]:
 
 def talked(live, they: str, it: str) -> None:
     """One talk, a few lines, in the note of the day."""
-    if not (h := home(live)) or SECRET.search(s.plain(they + " " + it)):
+    if not (h := home(live)) or s.hush(they + " " + it) or SECRET.search(s.plain(they + " " + it)):
         return
     try:
         d = h / say("Συζητήσεις", "Talks")

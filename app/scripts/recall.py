@@ -26,7 +26,7 @@ def clean(rows) -> str:
     out = []
     for x in rows:
         x = " ".join("".join(c for c in str(x) if c.isprintable()).split())[:240]
-        if len(x) > 2 and not s.HUSH.search(s.plain(x)) and not CARD.search(x) and not KEYS.search(x) and x not in out:
+        if len(x) > 2 and not s.hush(x) and not CARD.search(x) and not KEYS.search(x) and x not in out:
             out.append(x)
     return " · ".join(out)[:2500]
 

@@ -148,7 +148,7 @@ def handle(live, text: str, turn: int) -> bool:
     if not re.search(r"\b(?:αυτ\w+|το|τα|this|it|these|them|αρχει\w+|εγγραφ\w+|file|document|pdf|εικον\w+|φωτογραφ\w+|picture|περιληψ\w+|summary|sum|μεταφρασ\w+|translate|τι|what|ποσ\w+|how|ποι\w+|which|who|βρεσ|find|εξηγησ\w+|explain|διαβασ\w+|read|γραψε|write)\b", t):
         return False  # about something else
     import once
-    bad = next((p for p in paths if SECRET.search(p.name) or s.HUSH.search(re.sub(r"[_\-.]+", " ", s.plain(p.name)))), None)
+    bad = next((p for p in paths if SECRET.search(p.name) or s.hush(p.name)), None)
     if bad:
         raise s.Stop(say("Αυτό μοιάζει με αρχείο κωδικών ή κλειδιών, δεν το διαβάζω", "That looks like a file with passwords or keys, I do not read it"))
     pics, pdfs, body = [], [], []

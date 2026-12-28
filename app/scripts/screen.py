@@ -89,9 +89,15 @@ def plain(t: str) -> str:
 
 
 # words beside a password, a PIN or a key, in the seven languages; for text that went through plain(). An order number is no secret
-HUSH = re.compile(r"passw|passcode|passphrase|κωδικ\w*(?! ?(?:\w+ )?(?:παραγγελ|προιοντ|αποστολ|εκπτωσ|κουπον))|συνθηματικ|\bpins?\b|\bcv[vc]2?\b|\b[th]?otp\b|\b2fa\b|secret|credential|(?:api|private|access|recovery|security)[ _-]?(?:key|code)|\btoken|\biban\b"
+HUSH = re.compile(r"passw|passcode|passphrase|κωδικ\w*(?! ?(?:\w+ )?(?:παραγγελ|προιοντ|αποστολ|εκπτωσ|κουπον))|συνθηματικ|\bpins?\b|\bcv[vc]2?\b|\b[th]?otp\b|\b2fa\b|secret|credential|(?:api|private|access|recovery|security)[ _-]?(?:key|code)|token|\biban\b"
                   r"|kennwort|geheimzahl|zugangsdaten|sicherheitscode|mots? de passe|code (?:secret|confidentiel|d.acces|de securite)|\bmdp\b|contrasena|clave (?:de|secreta|privada)\b|codigo (?:de )?(?:seguridad|acceso|verificacion|seguranca|acesso|verificacao)"
                   r"|parola (?:d.ordine|chiave)|codice (?:di )?(?:accesso|sicurezza|segreto|verifica)|\bsenhas?\b|palavra[ -]?passe|(?:one.?time|verification) code|kodikos|kwdikos")
+
+
+def hush(t: str) -> bool:
+    """These words stand beside something secret, also as user_pin, access-token or accessToken."""
+    p = plain(t)
+    return bool(HUSH.search(p) or HUSH.search(re.sub(r"[_\-.]+", " ", p)) or HUSH.search(plain(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t))))
 
 
 def risky(h: int, c: dict, items: list[dict]) -> str:
