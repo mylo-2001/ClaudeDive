@@ -4,7 +4,7 @@
 
 **Say or type what you want. Your own Claude does it on your Windows PC.**
 
-<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v0.4.1"><img src="https://img.shields.io/badge/version-0.4.1-8250df" alt="Version 0.4.1"></a>
+<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v0.5.0"><img src="https://img.shields.io/badge/version-0.5.0-8250df" alt="Version 0.5.0"></a>
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-1f6feb" alt="Windows 10 | 11">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043" alt="MIT"></a>
 <a href="#known-limits"><img src="https://img.shields.io/badge/status-early-d29922" alt="Status: early"></a>
@@ -34,6 +34,7 @@ ClaudeDive is a free, open source assistant for Windows. It works in the program
 | **Your own skills** | Uses the skills of your Claude Code: type `/` and choose, or name one |
 | **At a set time** | "Every day at 9 check my emails and write a PDF with those that need an answer" |
 | **From your phone** | Ask this computer for things from the Claude app while you are away, after you turn it on |
+| **Any text or file** | Mark words and press `Ctrl+Alt+W` to translate or rewrite them, or drop a file on the creature and say what you want |
 | **Undo** | Puts a whole job back, and names what cannot go back |
 
 <details>
@@ -48,6 +49,10 @@ ClaudeDive is a free, open source assistant for Windows. It works in the program
 | "write customer Maria and quantity 3" | finds the fields in the window you work in and fills them |
 | "undo all of it" | puts the whole job back, and names what cannot go back |
 | "make me a table of expenses in Excel" | opens a new file, never writes over your open one |
+| "translate this", "make it more polite", "explain this" | works on the words you marked, or the ones you copied. In a field you can write in, the new words take their place |
+| "what does this do?" | explains the thing under your mouse |
+| "put this table in Excel", "copy the text from the picture" | reads it from the screen, also out of a picture, a video or a PDF |
+| "tidy my Downloads by month" | shows "before → after" first, moves only after your yes, and can put all of it back |
 | "good morning" | weather, appointments and mail in one card |
 | "take a snip of this window and put it in an email to anna@example.com" | takes it with the Windows Snipping Tool, writes one Gmail message, pastes the picture in the text, and waits for your word to send |
 | "keep the memory in Obsidian", "what did we say about Paris?" | writes what it learns about you, and your talks, as notes in your own vault |
@@ -98,8 +103,15 @@ Type `/` in the field and choose, or say it. The names work in English, Greek, F
 |---|---|
 | `/permissions` | Opens the window with the switches: microphone, camera, browsers, files, connections and the rest. Change them any time |
 | `/live` | Watches the window in front while you work, tells you when something goes wrong, and guides you: `/live help me make a pivot table` |
+| `/text` | What you can do with marked or copied words: translate, more polite, shorter, correct, sum up, explain, reply, to Excel. The quick way is `Ctrl+Alt+W` |
+| `/tidy` | Sorts a folder by kind, month, year or your own rule. You see "before → after" and say yes first |
+| `/table` | Reads a table on the screen, also in a picture or video, and puts it in Excel |
+| `/mode` | `focus` reminds you when you drift, `gaming` hides everything, `chill` leaves you alone. "When I enter focus, open VS Code and play music" adds your own |
+| `/missed` | What happened while you were away: new windows, errors, files and, with Connections on, mail |
+| `/seen` | Finds what you saw in the last two hours: `/seen the article about batteries`. Needs its own switch |
+| `/speed` | How fast it moves the mouse: slow, normal or turbo |
 | `/tour` | Five small things to try in your own programs |
-| `/history` | What it did today, and puts back what can be put back |
+| `/history` | What it did today, if it was free, light or heavy for your plan, and puts back what can be put back |
 | `/recipes` | Makes a file of a job it learned, for a friend, and opens the ones friends send |
 | `/meeting` | Writes notes of a call: summary, decisions, who does what. Only when everybody agrees |
 | `/look` | Five sets of colours, three sizes, five creatures |
@@ -121,8 +133,21 @@ Type `/` in the field and choose, or say it. The names work in English, Greek, F
 | `/remove`, `/restore` | Takes one of your skills out, and brings it back |
 | `/language`, `/skills`, `/help` | What they say |
 
+**Keys and dropping**
+
+| Do this | What happens |
+|---|---|
+| `Ctrl+Alt+D` | Opens the field, ready for typing |
+| Hold `Ctrl+Alt+D` and speak | It listens only while you hold the keys |
+| Mark words, `Ctrl+Alt+W` | Asks what to do with them |
+| Drop files on the creature or the button | Asks what to do with them: sum up, answer a question, rename, move, edit a video |
+
 **Before you use them**
 
+- **Marked text:** only those words go to Claude, not the window. When a program does not let ClaudeDive read them, it copies them and then puts your clipboard back. It replaces words only while the same ones are still marked. Read the result before you send it.
+- **Dropped files:** the text of a document goes to Claude when you ask about it; pictures and PDFs go whole. Files that look like keys or passwords are refused.
+- **`/seen`:** off until you turn on **Memory of the screen**. It keeps titles and visible words of windows for two hours, in the memory of the computer only, never on the disk and never as pictures. Windows whose title speaks of mail, chat, banks, signing in or private browsing are left out, and so are lines that look like passwords or cards. A title does not always tell, so turn it off for private work. When you ask, the entries that fit best go to Claude.
+- **`/table`:** a picture of the window goes to Claude. Compare important numbers with the original.
 - **`/live`:** it compares pictures of the window on your computer, several times a second, and sends a few of them to Claude when something changed: at most 20 times a minute, for at most half an hour. That is quick looking, not real video, and it uses your plan. It does not watch password managers, terminals, or windows whose title speaks of mail, messages, banks or signing in. The small creature reminds you every five minutes that it looks, and "stop" ends it. A title does not always tell, so close what is private.
 - **`/meeting`:** it hears the microphone and the sound of the computer, and turns it into words on your computer. No sound is saved; the words are written to a text file as they come. At the end the words go to Claude once, for the notes. In many countries everybody has to agree first: ask them. It mishears names and numbers, so read the notes.
 - **`/recipes`:** a recipe is only text. One from somebody else is shown whole before each run. It may not use the steps that send mail, run code, handle files or remember something, it opens only programs and pages that stand in it, and it asks before it touches each program. After your yes it does click and write there, so read it first.
@@ -207,14 +232,15 @@ To remove everything, double click **Remove ClaudeDive**. It asks separately whe
 
 <div align="center"><img src="media/permissions.png" width="680" alt="The permissions window: a switch each for screen, microphone, camera, browsers, files, VS Code, connections and memory"></div>
 
-Everything except the screen starts switched off.
+Everything except the screen starts switched off. **Turn all on** leaves out Memory of the screen: that one you turn on yourself.
 
 - **Sent to Anthropic, with your account:** a picture of the window you work in, the names of its buttons, and your request, when it has to think.
 - **With "My skills" on:** the names and descriptions of your skills, and the text of the ones it chooses, go there too.
 - **With `/live` on:** a few pictures of the window in front, whenever something in it changed. With `/meeting`: the words of the call, once, at the end.
+- **Marked words, dropped files and `/table`:** the words, the content of the file or a picture of the window, when you ask about them. With `/seen`: up to 14 short entries of what was on the screen.
 - **To a service you connected:** what your request needs. Before anything is made, sent or changed there, you see the exact words.
 - **Asked elsewhere:** GitHub once a day for the newest version number, and GitHub or npm when you use `/download`, `/install` or `/update`. They get the name you asked for, nothing about you.
-- **Stays on your PC:** the sound of your voice and of a meeting, and what you ask it to remember.
+- **Stays on your PC:** the sound of your voice and of a meeting, and what you ask it to remember. The memory of the screen, and the titles of windows that opened while you were away, are gone when ClaudeDive closes.
 - **Always asks first:** before it sends, publishes or deletes.
 - **Never does:** passwords, payments, accepting terms, signing in, installing programs.
 - **Stops** when you move the mouse.
@@ -260,7 +286,8 @@ You accept the terms of each app yourself. In the permissions of ClaudeDive each
 ## Known limits
 
 - Tested on **one** Windows 11 laptop. Windows 10, ARM processors and desktop PCs are supported in the code but untested.
-- It sometimes takes talk with other people for an order.
+- It sometimes takes talk with other people for an order. Hold `Ctrl+Alt+D` while you speak and it hears only that.
+- New in 0.5.0 and tested so far mostly with test windows and files: marked words, dropped files, tidying, tables, modes and the memory of the screen. Some programs do not give out what is marked.
 - An email with a picture is written in the Gmail page and takes about half a minute; other mail pages are untested for this.
 - Speed depends on what else is open. On one evening every press took about 2 seconds more than in the table above; the cause was not found.
 - Jobs with many steps take longer, and it can stop one step early. Check important results.
@@ -286,6 +313,7 @@ It does not run there yet. The parts that see and press windows are written for 
 | [`app/scripts`](app/scripts) | The program |
 | [`app/references`](app/references) | Notes on testing, understanding speech and the phone page |
 | [`docs`](docs) | The website, with the game and the site from the film |
+| [`CHANGELOG.md`](CHANGELOG.md) | What is new in each version |
 | [`CLAUDE.md`](CLAUDE.md), [`setup-check.py`](setup-check.py) | For your Claude Code: what to look at on your computer, what is missing and what to do |
 | [`PORTING.md`](PORTING.md) | How to adapt it to macOS or Linux |
 

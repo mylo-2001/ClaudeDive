@@ -63,6 +63,8 @@ In the texts for the model in `brain.py`, change what is about Windows (PowerShe
 
 `/live`, `/meeting`, `/recipes`, `/mcp` and `/plugin` came with version 0.4.0. Their questions and limits are part of "Protections that must stay".
 
+Version 0.5.0 added `picked.py` (marked words through UI Automation and the clipboard), `given.py` (files dropped on a window), `point.py`, `tidy.py`, `modes.py` and `recall.py`. The first two need the way of your system; the memory of the screen must stay off at first and never reach the disk.
+
 Start with typing only (steps 1, 2, 3, 5). Speech comes after that. A part that cannot work here answers in one clear sentence, as `laptop.light()` does.
 
 ## Finished means

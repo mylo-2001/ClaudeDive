@@ -18,7 +18,7 @@ import screen as s
 
 say = lang.say
 HOURS, MOST, REST = 2 * 3600, 500, 8 * 60
-HIDE = re.compile(r"(?i)passw|κωδικ[οό]ς? (?:πρ|χρ|ασφ|pin)|\bpin\b|\bcvv\b|\bcvc\b|\bοtp\b|secret|api[ _-]?key|token|\biban\b")
+HIDE = re.compile(r"(?i)passw|κωδικ[οό]ς? (?:πρ|χρ|ασφ|pin)|\bpin\b|\bcvv\b|\bcvc\b|\botp\b|secret|api[ _-]?key|token|\biban\b")
 CARD = re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)")
 KEYS = re.compile(r"\b(?:sk|pk|ghp|gho|xox[a-z]|AKIA|AIza)[-_A-Za-z0-9]{12,}|\beyJ[\w-]{20,}")
 
