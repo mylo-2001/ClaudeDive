@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://mylo-2001.github.io/ClaudeDive/"><img src="media/film.webp" width="720" alt="ClaudeDive in 67 seconds: one sentence makes a website, others turn up Spotify, sort 40 files, add up receipts in Excel, plan a trip and write a game"></a>
+<a href="https://mylo-2001.github.io/ClaudeDive/"><img src="media/film-67s.webp" width="720" alt="ClaudeDive in 67 seconds: one sentence makes a website, others turn up Spotify, sort 40 files, add up receipts in Excel, plan a trip and write a game"></a>
 
 <a href="https://mylo-2001.github.io/ClaudeDive/">Watch the film with sound, and play the game it wrote</a>
 

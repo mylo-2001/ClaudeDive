@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://mylo-2001.github.io/ClaudeDive/"><img src="media/film.webp" width="720" alt="Το ClaudeDive σε 67 δευτερόλεπτα: μια πρόταση φτιάχνει site, άλλες δυναμώνουν το Spotify, τακτοποιούν 40 αρχεία, αθροίζουν αποδείξεις στο Excel, σχεδιάζουν ταξίδι και γράφουν παιχνίδι"></a>
+<a href="https://mylo-2001.github.io/ClaudeDive/"><img src="media/film-67s.webp" width="720" alt="Το ClaudeDive σε 67 δευτερόλεπτα: μια πρόταση φτιάχνει site, άλλες δυναμώνουν το Spotify, τακτοποιούν 40 αρχεία, αθροίζουν αποδείξεις στο Excel, σχεδιάζουν ταξίδι και γράφουν παιχνίδι"></a>
 
 <a href="https://mylo-2001.github.io/ClaudeDive/">Δες την ταινία με ήχο και παίξε το παιχνίδι που έγραψε</a>
 
