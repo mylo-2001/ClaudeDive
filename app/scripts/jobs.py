@@ -100,7 +100,11 @@ def start(text: str, sure) -> tuple[str, Path]:
         raise s.Stop(say("Εντάξει, δεν το ξεκίνησα", "All right, not started"))
     new = at is None
     at = at or coder.fresh(text)
+    if __import__("local").ON:  # with a local model it works in a window, where the person sees what it does
+        coder.window([exe(), coder.inside(at, text) if new else text], at)
+        return "", at
     before = {x.get("sessionId") for x in sessions()}
+    __import__("limits").guard()
     ask("--bg", coder.inside(at, text) if new else text, at=at)
     end = time.time() + 12
     while time.time() < end:

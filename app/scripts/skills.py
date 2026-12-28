@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import laptop
+import local
 import screen as s
 
 say = laptop.say
@@ -219,8 +220,8 @@ def talk(rules: str, text: str, going=lambda: True, model: str = "haiku", wait: 
         return ""
     f = s.STATE / f"skills-{time.time_ns()}.txt"  # a file: claude.cmd would cut a long text with signs in it
     f.write_text(rules, encoding="utf-8")
-    p = s.tie(subprocess.Popen([exe, "-p", "--model", model, "--effort", "low", "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence", "--system-prompt-file", str(f)],
-                               cwd=s.STATE, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=0x08000000))
+    p = s.tie(subprocess.Popen([exe, "-p", "--model", local.who(model), *([] if local.ON else ["--effort", "low"]), "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence", "--system-prompt-file", str(f)],
+                               cwd=s.STATE, env=local.env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=0x08000000))
     got: list[bytes] = []
     t = threading.Thread(target=lambda: got.append(p.communicate(text.encode())[0]), daemon=True)
     t.start()

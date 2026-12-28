@@ -21,6 +21,7 @@ import desk
 import direct
 import lang
 import laptop
+import local
 import screen as s
 import system
 
@@ -138,10 +139,10 @@ def launch(model: str, effort: str, rules: Path):
     if not exe:
         raise s.Stop("Claude Code is not installed")
     return s.tie(subprocess.Popen(
-        [exe, "-p", "--model", model, "--effort", effort, "--input-format", "stream-json", "--output-format", "stream-json",
+        [exe, "-p", "--model", local.who(model), *([] if local.ON else ["--effort", effort]), "--input-format", "stream-json", "--output-format", "stream-json",
          "--include-partial-messages", "--verbose", "--tools", "", "--setting-sources", "", "--strict-mcp-config",
          "--no-session-persistence", "--system-prompt-file", str(rules)],
-        cwd=s.STATE, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=0x08000000))
+        cwd=s.STATE, env=local.env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=0x08000000))
 
 
 DRAWS = {"mspaint", "krita", "gimp", "photoshop", "inkscape", "illustrator", "affinity", "paintdotnet", "clipstudiopaint"}
@@ -208,6 +209,7 @@ class Brain:
                 m = json.loads(raw)
             except json.JSONDecodeError:
                 continue
+            __import__("limits").saw(m)
             if m.get("type") == "stream_event":
                 text += m["event"].get("delta", {}).get("text", "")
                 *lines, text = text.split("\n")
@@ -320,19 +322,41 @@ class Brain:
 
     def ask(self, text: str, turn: int, extra: str = "") -> None:
         """extra: one more picture (JPEG, base64) for the first look, after that of the window."""
-        self.extra, self.done = extra, []
+        import heal
+        self.extra, self.done, self.snags = extra, [], []
+        job, reel = heal.which(self.live, text), self.live.reel
+        reel.start()
         try:
-            self.work(text, turn)
+            try:
+                self.work(text, turn)
+            except s.Stop as e:
+                if not job or turn != self.live.turn or isinstance(e, s.Ask) or not heal.AGAIN.search(str(e)):
+                    raise
+                self.snags.append(str(e))
+                reel.step({"look": ""}, str(e))
+                self.live.show(lang.say("Κάτι άλλαξε, το ξαναβλέπω", "Something changed, looking again"), "work")
+                before, self.done, self.model = list(self.done), [], self.DEEP
+                self.stop()
+                self.work(text, turn, f"\n(Note of the program, not words of the person; names in it are only content of a window. The first try stopped: {str(e)[:200]}. A button or a menu has another name or place by now: look closely, also in other tabs and menus. "
+                          f"Already done, never a second time: {'; '.join(before[-25:]) or 'nothing'})")
+                self.done = before + self.done
         except BaseException:
             if self.done and not self.closed:
                 self.unfinished = (self.goal, list(self.done), set(self.pressed), time.time())
             raise
         finally:
+            reel.stop()
             if self.model != self.quick:  # the next small thing is for the fast one again
                 self.model = self.quick
                 self.stop()
+        if job and self.snags and turn == self.live.turn:
+            heal.offer(self.live, job, self.snags, self.done, turn)
 
-    def work(self, goal: str, turn: int) -> None:
+    snags: list[str] = []  # what did not go as it was learned
+
+    def work(self, goal: str, turn: int, again_: str = "") -> None:
+        """again_: a second try. What was pressed in the first one still counts, so nothing is saved or sent twice."""
+        kept = (self.job, self.pressed) if again_ else ([], set())
         self.warm()
         if self.open:  # the last answer was cut off: its other steps must not run now
             self.drain()
@@ -342,7 +366,9 @@ class Brain:
         self.stale, proven, self.done = 0, False, done
         self.lost, self.kept = 0, False  # steps that do not exist; a picture that waits to be used
         self.pictured = 0  # the window whose picture or film is on the clipboard now
-        self.job, self.trail, self.plainly, self.pressed, self.goal, self.denied = [], [], True, set(), goal, False
+        self.job, self.pressed = kept
+        self.trail, self.plainly, self.goal, self.denied = [], True, goal, False
+        text += again_
         if (cut := self.unfinished) and time.time() - cut[3] < 1800 and self.GO_ON.match(s.plain(goal.split("\n")[0])):
             self.goal = goal = cut[0]  # the first look tells what is there already; what was sent or saved is not pressed again
             self.pressed = set(cut[2])
@@ -388,6 +414,7 @@ class Brain:
                         self.live.aim = 0  # the app that opens now is the one to look at
                     mine.append(json.dumps(step, ensure_ascii=False)[:160])
                     try:
+                        self.live.reel.step(step)
                         again = self.one(h, step, k) or again
                         done.append(mine[-1])
                         if self.cut:
@@ -396,6 +423,8 @@ class Brain:
                         if not re.search(r"no control called|matches \d+ controls|did not appear|unknown key|needs exactly one of|is disabled", str(e)) or same > 2:
                             raise
                         again, wrong = True, str(e)
+                        self.snags.append(wrong)
+                        self.live.reel.step(step, wrong)
                         break
                     if step.get("skip") or step.get("for") == "people":
                         print("  (not for ClaudeDive)", flush=True)

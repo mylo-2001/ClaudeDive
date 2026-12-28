@@ -221,6 +221,7 @@ class Maker:
                 m = json.loads(raw)
             except ValueError:
                 continue
+            __import__("limits").saw(m)
             if m.get("type") == "stream_event":
                 if x := m["event"].get("delta", {}).get("text", ""):
                     q.put(x)

@@ -27,6 +27,8 @@ def talk(message: str = "", wait: float = 30) -> list[dict]:
     exe = shutil.which("claude")
     if not exe:
         raise s.Stop(say("Δεν βρήκα το Claude Code", "Claude Code is not installed"))
+    if message:
+        __import__("limits").guard()
     s.STATE.mkdir(exist_ok=True)
     p = s.tie(subprocess.Popen([exe, "-p", "--model", "haiku", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence",
                                 "--system-prompt", "Answer with ok."], cwd=s.STATE, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", creationflags=0x08000000))
@@ -66,6 +68,7 @@ def mine(message: str = "") -> dict:
             KNOWN.update(models=some, plan=str((r.get("account") or {}).get("subscriptionType") or "")[:30], at=time.time())
         elif x.get("type") == "rate_limit_event":
             limits = x.get("rate_limit_info") or {}
+            __import__("limits").saw(x)
     return {**KNOWN, "limits": limits}
 
 
@@ -93,6 +96,15 @@ def find(text: str, models: list[dict]) -> dict | None:
 def options(live, which: str) -> list[list[str]]:
     """The rows of the list in the field: what is shown, a word about it, what is sent."""
     here = lambda yes: say("Τώρα · ", "Now · ") if yes else ""
+    if which == "local":
+        return __import__("local").rows(live)
+    if which in ("tv", "home"):
+        return __import__(which).rows(live)
+    if which == "computer":
+        return [[say("Τι τον βαραίνει;", "What slows it?"), say("Επεξεργαστής και μνήμη ανά πρόγραμμα", "Processor and memory for each program"), "hogs"], [say("Κλείσε αυτό που κόλλησε", "Close what is stuck"), say("Ρωτάει πρώτα", "Asks first"), "stuck"],
+                [say("Ήχος ανά πρόγραμμα", "Volume of each program"), say("Και με λόγια: χαμήλωσε το Spotify στο 30", "Also in words: turn Spotify down to 30"), "mixer"]]
+    if which == "openrouter":
+        return __import__("local").shelf()
     if which == "history":
         return __import__("today").rows(live)
     if which == "recipes":
@@ -155,8 +167,12 @@ def effort(live, text: str) -> None:
     live.answer(say("Πόσο σκέφτομαι: ", "How much I think: ") + f"{LEVELS[level][1]}. {LEVELS[level][2]}.")
 
 
-def usage(live) -> None:
+def usage(live, text: str = "") -> None:
     """The limits come only with an answer, so this sends one word to the smallest model."""
+    if text and __import__("limits").say_so(live, text):
+        return
+    if __import__("local").ON:
+        return live.answer(say("Δουλεύει δικό σου μοντέλο, χωρίς όρια.", "A model of your own is working, without limits."))
     live.show(say("Κοιτάω τα όριά σου", "Looking at your limits"), "work")
     got = mine("ok")
     windows, lines = got["limits"].get("unifiedWindows") or {}, []
@@ -172,7 +188,7 @@ def usage(live) -> None:
 
 def check(live) -> None:
     """Once a day: a model that the plan no longer has is changed for the usual one, and the person hears it."""
-    was = live.keep.get("model")
+    was = "" if __import__("local").ON else live.keep.get("model")
     models = mine().get("models", []) if was else []
     if was and models and not any(same(was, m) for m in models):
         new = next((m["value"] for m in models if "haiku" in m["value"]), models[0]["value"])
@@ -183,6 +199,8 @@ def check(live) -> None:
 
 
 def do(live, name: str, text: str) -> None:
+    if name in ("model", "effort") and __import__("local").ON:
+        raise s.Stop(say("Τώρα δουλεύει το τοπικό μοντέλο. Γράψε /τοπικό για αλλαγή", "The local model is working now. Write /local to change it"))
     if not live.brain:
         raise s.Stop(say("Δεν βρήκα το Claude Code", "Claude Code is not installed"))
-    {"model": lambda: model(live, text), "effort": lambda: effort(live, text), "usage": lambda: usage(live)}[name]()
+    {"model": lambda: model(live, text), "effort": lambda: effort(live, text), "usage": lambda: usage(live, text)}[name]()

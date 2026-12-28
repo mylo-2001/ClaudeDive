@@ -34,6 +34,7 @@ if sys.platform != "win32":  # everything below talks to Windows itself
     import system
     sys.exit(system.sorry(system.other()))
 import lang
+from rules import HARD, HUSH, KEYLIKE, RISKY, VAGUE, hush, plain  # noqa: F401 - also used as screen.plain and so on
 
 u, k, g = ctypes.windll.user32, ctypes.windll.kernel32, ctypes.windll.gdi32
 u.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
@@ -61,15 +62,6 @@ NO_HANDS = {  # can be looked at, never clicked or typed into
 BROWSERS = {"chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc"}
 NO_HANDS |= BROWSERS  # voice.py opens these when the person allowed it in panel.py
 SENDS = BROWSERS | {"slack", "discord", "ms-teams", "teams", "whatsapp", "whatsapp.root", "telegram", "viber", "signal", "messenger"}  # Enter may send
-RISKY = re.compile(
-    r"\b(send|submit|publish|post|delete|remove|erase|pay|buy|purchase|order|transfer|confirm|accept|agree|sign|"
-    r"install|uninstall|format|reset|discard|don.?t save)\b"
-    r"|αποστολ|στειλ|υποβολ|δημοσ|διαγραφ|αφαιρεσ|πληρωμ|πληρωσ|αγορ|παραγγελ|μεταφορ|επιβεβαιωσ|αποδοχ|συμφων|"
-    r"υπογραφ|εγκαταστασ|μορφοποιησ|επαναφορ|να μην αποθηκευτ")  # compared with plain(): lower case, no accents
-HARD = re.compile(  # of the risky ones, what the person always presses alone, even after a yes
-    r"\b(pay|buy|purchase|order|transfer|accept|agree|sign|install|uninstall|format|reset)\b"
-    r"|πληρωμ|πληρωσ|αγορ|παραγγελ|μεταφορ|αποδοχ|συμφων|υπογραφ|εγκαταστασ|μορφοποιησ|επαναφορ")
-VAGUE = re.compile(r"(ok|yes|continue|next|apply|ναι|οκ|συνεχεια|εφαρμογη|ενταξει)\W*")  # its meaning is in the text around it
 RISKY_KEYS = {frozenset(k.split("+")) for k in ("ctrl+enter", "alt+s", "shift+delete", "ctrl+delete", "ctrl+d", "alt+f4",
                                                 "ctrl+f4", "ctrl+w", "ctrl+q")}  # send, delete for good, close
 VK = {"period": 0xBE, "comma": 0xBC, "plus": 0xBB, "minus": 0xBD, "enter": 13, "tab": 9, "esc": 27, "escape": 27, "return": 13, "del": 46, "control": 17, "pgup": 33, "pgdn": 34, "up arrow": 38, "arrowup": 38, "arrowdown": 40, "arrowleft": 37, "arrowright": 39, "space": 32, "backspace": 8, "delete": 46, "home": 36, "end": 35, "pageup": 33,
@@ -81,23 +73,6 @@ EXTENDED = {33, 34, 35, 36, 37, 38, 39, 40, 46}
 
 
 HALT = threading.Event()  # set by voice.py when the person says stop
-
-
-def plain(t: str) -> str:
-    """Lower case without accents, one letter for one letter, final sigma as sigma."""
-    return "".join(unicodedata.normalize("NFD", c)[0].lower() for c in t).replace("ς", "σ")
-
-
-# words beside a password, a PIN or a key, in the seven languages; for text that went through plain(). An order number is no secret
-HUSH = re.compile(r"passw|passcode|passphrase|κωδικ\w*(?! ?(?:\w+ )?(?:παραγγελ|προιοντ|αποστολ|εκπτωσ|κουπον))|συνθηματικ|\bpins?\b|\bcv[vc]2?\b|\b[th]?otp\b|\b2fa\b|secret|credential|(?:api|private|access|recovery|security)[ _-]?(?:key|code)|token|\biban\b"
-                  r"|kennwort|geheimzahl|zugangsdaten|sicherheitscode|mots? de passe|code (?:secret|confidentiel|d.acces|de securite)|\bmdp\b|contrasena|clave (?:de|secreta|privada)\b|codigo (?:de )?(?:seguridad|acceso|verificacion|seguranca|acesso|verificacao)"
-                  r"|parola (?:d.ordine|chiave)|codice (?:di )?(?:accesso|sicurezza|segreto|verifica)|\bsenhas?\b|palavra[ -]?passe|(?:one.?time|verification) code|kodikos|kwdikos")
-
-
-def hush(t: str) -> bool:
-    """These words stand beside something secret, also as user_pin, access-token or accessToken."""
-    p = plain(t)
-    return bool(HUSH.search(p) or HUSH.search(re.sub(r"[_\-.]+", " ", p)) or HUSH.search(plain(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t))))
 
 
 def risky(h: int, c: dict, items: list[dict]) -> str:
@@ -228,7 +203,7 @@ def find(name: str) -> int:
 
 
 # ---------- seeing ----------
-def picture(h: int, path: Path) -> None:
+def picture(h: int, path: Path | None = None):
     """The window alone, even when another one covers it, so nothing else on the screen is captured."""
     from PIL import Image
     if u.IsIconic(h):
@@ -236,25 +211,34 @@ def picture(h: int, path: Path) -> None:
     _, _, ww, hh = rect(h)
     if ww < 8 or hh < 8:
         raise Stop("the window has no picture")
-    dc = u.GetWindowDC(ctypes.c_void_p(h))
     g.CreateCompatibleDC.restype = g.CreateCompatibleBitmap.restype = g.SelectObject.restype = ctypes.c_void_p
-    mem = ctypes.c_void_p(g.CreateCompatibleDC(ctypes.c_void_p(dc)))
-    bmp = ctypes.c_void_p(g.CreateCompatibleBitmap(ctypes.c_void_p(dc), ww, hh))
-    old = g.SelectObject(mem, bmp)
-    u.PrintWindow(ctypes.c_void_p(h), mem, 2)
-    g.SelectObject(mem, ctypes.c_void_p(old))
     head = (ctypes.c_uint32 * 10)(40, ww, (-hh) & 0xFFFFFFFF, 1 | 32 << 16, 0, 0, 0, 0, 0, 0)
     buf = ctypes.create_string_buffer(ww * hh * 4)
-    g.GetDIBits(mem, bmp, 0, hh, buf, head, 0)
-    g.DeleteObject(bmp)
-    g.DeleteDC(mem)
-    u.ReleaseDC(ctypes.c_void_p(h), ctypes.c_void_p(dc))
-    path.parent.mkdir(parents=True, exist_ok=True)
+    dc, mem, bmp, old = ctypes.c_void_p(u.GetWindowDC(ctypes.c_void_p(h))), None, None, None
+    try:
+        mem = ctypes.c_void_p(g.CreateCompatibleDC(dc))
+        bmp = ctypes.c_void_p(g.CreateCompatibleBitmap(dc, ww, hh))
+        if not (dc and mem and bmp):
+            raise Stop("the window has no picture")
+        old = ctypes.c_void_p(g.SelectObject(mem, bmp))
+        u.PrintWindow(ctypes.c_void_p(h), mem, 2)
+        g.SelectObject(mem, old)
+        g.GetDIBits(mem, bmp, 0, hh, buf, head, 0)
+    finally:  # Windows has only so many of them, and the replay takes a picture every moment
+        if bmp:
+            g.DeleteObject(bmp)
+        if mem:
+            g.DeleteDC(mem)
+        if dc:
+            u.ReleaseDC(ctypes.c_void_p(h), dc)
     im = Image.frombuffer("RGB", (ww, hh), buf, "raw", "BGRX", 0, 1)
     k = stretch(h)
     if k > 1.01:  # an older app draws small and Windows enlarges it: the picture gets the size that is on the screen, or every click lands beside its target
         im = im.crop((0, 0, round(ww / k), round(hh / k))).resize((ww, hh), Image.LANCZOS)
-    im.save(path)
+    if path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        im.save(path)
+    return im
 
 
 def stretch(h: int) -> float:
@@ -326,6 +310,18 @@ class INPUT(ctypes.Structure):
     class U(ctypes.Union):
         _fields_ = [("ki", KEY), ("mi", MOUSE)]
     _anonymous_, _fields_ = ("u",), [("type", w.DWORD), ("u", U)]
+
+
+def scale(x: int, y: int) -> float:
+    """How much Windows enlarges things on the monitor of this point."""
+    a, b = ctypes.c_uint32(), ctypes.c_uint32()
+    u.MonitorFromPoint.restype = ctypes.c_void_p
+    try:
+        if not ctypes.windll.shcore.GetDpiForMonitor(ctypes.c_void_p(u.MonitorFromPoint(w.POINT(x, y), 2)), 0, ctypes.byref(a), ctypes.byref(b)) and a.value:
+            return max(1.0, a.value / 96)
+    except OSError:
+        pass
+    return max(1.0, u.GetDpiForSystem() / 96)
 
 
 def tie(p: subprocess.Popen) -> subprocess.Popen:

@@ -44,7 +44,7 @@ function open_(m){const w=T.encode('down'),n=un(m.n),c=un(m.c);if(hex(mac(kM,cat
 const $=q=>document.querySelector(q),log=$('#log'),state=$('#state'),t=$('#t'),me=hex(crypto.getRandomValues(new Uint8Array(8)));
 let boot='',seq=0,since=0,chain=Promise.resolve();
 function add(text,cls){const p=document.createElement('p');p.textContent=text;if(cls)p.className=cls;const low=log.scrollHeight-log.scrollTop-log.clientHeight<80;log.append(p);if(low||cls=='me')log.scrollTop=log.scrollHeight;while(log.children.length>120)log.firstChild.remove()}
-async function once(m){seq=Math.max(seq+1,Date.now());const r=await fetch('/m',{method:'POST',body:JSON.stringify(seal({...m,id:me,seq,boot,since})),signal:AbortSignal.timeout(6000)});
+async function once(m){seq=Math.max(seq+1,Date.now());const r=await fetch('m',{method:'POST',body:JSON.stringify(seal({...m,id:me,seq,boot,since})),signal:AbortSignal.timeout(6000)});
 if(r.status==403)throw'key';const a=open_(await r.json());if(a.re!==seq)throw 0;return a}
 function call(m){return chain=chain.catch(()=>{}).then(async()=>{let a=await once(m);if(!a.ok){boot=a.boot;since=0;a=await once(m)}if(!a.ok)throw 0;for(const x of a.new)add(x.say,x.mood=='stop'?'bad':'');since=a.n;state.textContent='{{Συνδεδεμένο με τον υπολογιστή|Connected to the computer}}'})}
 const lost=e=>{state.textContent=e=='key'?'{{Ο κωδικός άλλαξε. Σκάναρέ τον ξανά.|The code has changed. Scan it again.}}':'{{Δεν βρίσκω τον υπολογιστή. Είναι ανοιχτός και στο ίδιο Wi-Fi;|I cannot find the computer. Is it on, and on the same Wi-Fi?}}'};

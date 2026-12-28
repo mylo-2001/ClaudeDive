@@ -62,6 +62,15 @@ class Seal:
         c = self.mix(way, n, json.dumps(m).encode())
         return {"n": n.hex(), "c": c.hex(), "t": hmac.digest(self.mac, way + n + c, "sha256").hex()}
 
+    def read(self, raw: object) -> dict | None:
+        """A message as it comes from outside. Anything nested is not even parsed."""
+        if not isinstance(raw, str) or len(raw) > 20000 or raw.count("{") != 1 or "[" in raw:
+            return None
+        try:
+            return self.open(b"up", json.loads(raw))
+        except (ValueError, RecursionError):
+            return None
+
     def open(self, way: bytes, m: dict) -> dict | None:
         try:
             n, c, t = (bytes.fromhex(m[x]) for x in "nct")
@@ -112,8 +121,8 @@ class Phone:
                 if self.path != "/m" or not size.isdigit() or int(size) > 20000:
                     return self.reply(404, "text/plain", b"")
                 try:
-                    m = me.seal.open(b"up", json.loads(self.rfile.read(int(size))))
-                except (ValueError, OSError):
+                    m = me.seal.read(self.rfile.read(int(size)).decode("ascii", "replace"))
+                except OSError:
                     m = None
                 if m is None:
                     return self.reply(403, "text/plain", b"")
@@ -167,6 +176,58 @@ class Phone:
             return {"re": seq, "boot": self.boot, "ok": 1, "n": self.n, "new": [x for x in self.said if x["i"] > since or since > self.n]}
 
 
+class Away(Phone):
+    """The same phone from anywhere. The person's own server passes the locked messages on; the key is only in the address on the phone and here."""
+
+    def __init__(self, key: str, put, seen, url: str):
+        super().__init__(key, put, seen)
+        self.at, self.off, self.turn = url, threading.Event(), ""
+        self.path = hmac.digest(bytes.fromhex(key), b"path", "sha256").hex()[:16]  # strangers do not even find the page
+
+    def start(self) -> bool:
+        threading.Thread(target=self.wait, daemon=True).start()
+        return True
+
+    def wait(self) -> None:
+        import away
+        pause = 1
+        while not self.off.is_set():
+            try:
+                if not self.turn:
+                    turn = str(away.call(self.at, "PUT", f"/relay/{self.path}", PAGE.encode()).get("turn"))
+                    if not re.fullmatch(r"[0-9a-f]{16}", turn):
+                        raise ValueError
+                    self.turn = turn
+                    if self.off.is_set():  # closed in the meantime
+                        return self.stop()
+                got = away.call(self.at, "GET", f"/relay/{self.turn}", wait=30)
+                pause = 1
+                if self.off.is_set() or not re.fullmatch(r"[0-9a-f]{16}", str(got.get("id"))):
+                    continue
+                m = self.seal.read(got.get("m"))
+                away.call(self.at, "POST", f"/relay/{got['id']}", json.dumps(self.seal.close(b"down", self.take(m))).encode() if m else b"")
+            except Exception:  # one strange answer must not end the way. The server or the network is away: slower and slower, and its page may be gone after a new start
+                self.turn = ""
+                self.off.wait(pause)
+                pause = min(60, pause * 2)
+
+    def stop(self) -> None:
+        import away
+        import screen as s
+
+        def end() -> None:
+            try:
+                if self.turn:
+                    away.call(self.at, "DELETE", f"/relay/{self.turn}")
+            except s.Stop:
+                pass
+        self.off.set()
+        threading.Thread(target=end, daemon=True).start()
+
+    def url(self) -> str:
+        return f"{self.at}/p/{self.path}/#{self.key}"
+
+
 def show(url: str) -> subprocess.Popen:
     p = subprocess.Popen([sys.executable, __file__, "show"], stdin=subprocess.PIPE, creationflags=0x08000000, encoding="utf-8")
     p.stdin.write(url + "\n")
@@ -182,23 +243,15 @@ def code(url: str):
 
 
 def window() -> None:
-    import tkinter as tk
-    from PIL import ImageTk
+    import sheet
     url = sys.stdin.readline().strip()
-    r = tk.Tk()
-    r.title("ClaudeDive")
-    r.configure(bg="#F4F1EA")
-    r.resizable(False, False)
-    r.attributes("-topmost", True)
-    im = ImageTk.PhotoImage(code(url))
-    tk.Label(r, text=lang.say("Σκάναρε με την κάμερα του κινητού", "Scan with the camera of your phone"), font=("Segoe UI Semibold", 15), bg="#F4F1EA", fg="#2B2A27").pack(padx=30, pady=(22, 10))
-    tk.Label(r, image=im, bg="white", padx=12, pady=12).pack(padx=30)
-    tk.Label(r, text=lang.say("Το κινητό πρέπει να είναι στο ίδιο Wi-Fi.\nΌποιος έχει αυτόν τον κωδικό δίνει εντολές στον υπολογιστή, οπότε μην τον στείλεις σε άλλον.",
-                      "The phone must be on the same Wi-Fi.\nWhoever has this code can give commands to this computer, so do not share it."),
-             font=("Segoe UI", 11), bg="#F4F1EA", fg="#5A574F", wraplength=380).pack(padx=30, pady=(12, 22))
-    r.bind("<Escape>", lambda e: r.destroy())
-    r.after(180000, r.destroy)
-    r.mainloop()
+    far = bool(re.search(r"/p/[0-9a-f]{16}/#", url))
+    sheet.Sheet(lang.say("Σκάναρε με την κάμερα του κινητού", "Scan with the camera of your phone"),
+                (lang.say("Δουλεύει από παντού, όσο αυτός ο υπολογιστής είναι ανοιχτός.\nΌποιος έχει αυτόν τον κωδικό δίνει εντολές εδώ, οπότε μην τον μοιραστείς. Για νέο κωδικό: /server κινητό",
+                          "Works from anywhere while this computer is on.\nWhoever has this code can give commands here, so do not share it. For a new code: /server phone") if far else
+                 lang.say("Το κινητό πρέπει να είναι στο ίδιο Wi-Fi.\nΌποιος έχει αυτόν τον κωδικό δίνει εντολές στον υπολογιστή, οπότε μην τον στείλεις σε άλλον.",
+                         "The phone must be on the same Wi-Fi.\nWhoever has this code can give commands to this computer, so do not share it.")),
+                [("yes", lang.say("Κλείσε", "Close"))], lambda _: True, picture=code(url), most=180).root.mainloop()
 
 
 PAGE = lang.page(Path(__file__).with_name("phone.html").read_text(encoding="utf-8")).replace("LANG", lang.CODE)

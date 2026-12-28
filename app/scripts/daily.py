@@ -7,10 +7,13 @@ import time
 
 import laptop
 import screen as s
+from due import due, over  # noqa: F401 - used as daily.due
 
 say = laptop.say
 WHEN = r"(?:στισ|στη|στην|at) (?P<h>\d{1,2})(?:(?::|\.| και | )(?P<m>\d{2}|μιση|τεταρτο))?(?: (?P<half>το πρωι|το μεσημερι|το απογευμα|το βραδυ|πμ|μμ|am|pm))?"
 DAYS = {"δευτερα": 0, "τριτη": 1, "τεταρτη": 2, "πεμπτη": 3, "παρασκευη": 4, "σαββατο": 5, "κυριακη": 6}
+
+ENTRY = re.compile(r"^(?:(?:μου|please) )*(?:βαλ|προσθ|γραψ|σημειωσ|κλεισ|φτιαξ|περασ|καταχωρ|vale?|valt|prosth|grap?s|simeios|kleis|add|put|create|make|schedule|book|ajout|fug|trag|anad|anot|aggiung|adicion|marca|note)\w*\b.{0,60}\b(?:ημερολογι\w*|ραντεβου|imerologi\w*|hmerologi\w*|rantevou|rantebou|calendar|appointments?|meetings?|calendrier|agenda|kalender|termin|calendario|cita)\b")  # an entry for the calendar at that hour, not a job to do then
 
 
 def parse(raw: str) -> tuple[str, str] | None:
@@ -21,7 +24,7 @@ def parse(raw: str) -> tuple[str, str] | None:
     if m := re.search(r"^(?:σβησε|ακυρωσε|βγαλε|delete|cancel) (?:την?|το|τισ|τα|ολεσ τισ|ολα τα|the|all)? ?(ολεσ |ολα )?(?:υπενθυμισ\w+|καθημεριν\w+|προγραμματισμεν\w+|reminders?)(?: (\d+))?$", t):
         return "drop", m[2] or "all"
     m = re.match(rf"(?:(?P<d>καθε μερα|καθημερινα|τισ καθημερινεσ|καθε (?:{'|'.join(DAYS)})|αυριο|σημερα|every day|tomorrow|today) )?{WHEN},? (?:να |μου )*(?P<x>.{{3,}})$", t)
-    if not m or not m["d"] and not re.match(r"(?:θυμισε|πεσ|remind|tell)", m["x"]) or len(t) > len(raw) or re.match(r"(?:ειχ|ηρθ|εγιν|ειπ|εχουμε|had|was|were|did|came)\w*\b", m["x"]):
+    if not m or not m["d"] and not re.match(r"(?:θυμισε|πεσ|remind|tell)", m["x"]) or len(t) > len(raw) or re.match(r"(?:ειχ|ηρθ|εγιν|ειπ|εχουμε|had|was|were|did|came)\w*\b", m["x"]) or ENTRY.match(m["x"]):
         return None
     h, mm, half = int(m["h"]), {"μιση": 30, "τεταρτο": 15}.get(m["m"] or "", None), m["half"] or ""
     mm = mm if mm is not None else int(m["m"] or 0)
@@ -49,7 +52,7 @@ def near(raw: str) -> bool:
         return False
     if re.search(r"\b(?:ηρθ\w+|ειχ\w+|εγιν\w+|εστειλ\w+|εγραψ\w+|ειπ\w+|εχουμε|came|did|had|was|were|got|sent|arrived|said|irth\w+|hrth\w+|eixa\w*)\b", t):
         return False  # it tells what was, or about an hour
-    return len(raw) < 600 and not parse(raw) and bool(re.search(SOON, t) and re.search(CLOCK, t) and re.search(WISH, t)) and not re.search(r"(?:βαλ|προσθ|γραψ|add|put)\w*\b.{0,40}(?:ημερολογιο|calendar)", t)
+    return len(raw) < 600 and not parse(raw) and bool(re.search(SOON, t) and re.search(CLOCK, t) and re.search(WISH, t)) and not re.search(r"(?:βαλ|προσθ|γραψ|add|put)\w*\b.{0,40}(?:ημερολογιο|calendar)", t) and not ENTRY.match(t)
 
 
 def understand(raw: str, going=lambda: True) -> str:
@@ -81,21 +84,6 @@ def question(what: str) -> bool:
     """Something to look up. Everything else is only said back."""
     import links
     return links.parse(re.sub(r"^(?:θυμισε|πεσ|να)(?: μου)? ", "πεσ μου ", s.plain(what)))
-
-
-def due(job: dict, now: float) -> bool:
-    """Its time came, at most three hours ago, and it was not said yet."""
-    n = time.localtime(now)
-    day = time.strftime("%Y-%m-%d", n)
-    if job.get("last") == day or not (job["days"] == "all" or job["days"] == "work" and n.tm_wday < 5 or job["days"] in (str(n.tm_wday), day)):
-        return False
-    h, m = map(int, job["at"].split(":"))
-    late = n.tm_hour * 60 + n.tm_min - h * 60 - m
-    return 0 <= late < 180 and now > job.get("born", 0)
-
-
-def over(job: dict, now: float) -> bool:
-    return bool(re.match(r"\d{4}-", job["days"])) and (job.get("last") == job["days"] or job["days"] < time.strftime("%Y-%m-%d", time.localtime(now)))
 
 
 def words(job: dict) -> str:

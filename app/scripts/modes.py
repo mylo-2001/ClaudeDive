@@ -80,6 +80,7 @@ def enter(live, n: str, turn: int) -> None:
             except s.Stop as e:
                 live.show(str(e)[:34], "stop")
             time.sleep(.6)
+    __import__("home").moment(live, n)
     if n == "gaming":
         if live.sight:
             live.sight.off = True

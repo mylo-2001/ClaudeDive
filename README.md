@@ -4,7 +4,7 @@
 
 **Say or type what you want. Your own Claude does it on your Windows PC.**
 
-<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v0.5.1"><img src="https://img.shields.io/badge/version-0.5.1-8250df" alt="Version 0.5.1"></a>
+<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v0.8.0"><img src="https://img.shields.io/badge/version-0.8.0-8250df" alt="Version 0.8.0"></a>
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-1f6feb" alt="Windows 10 | 11">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043" alt="MIT"></a>
 <a href="#known-limits"><img src="https://img.shields.io/badge/status-early-d29922" alt="Status: early"></a>
@@ -127,7 +127,16 @@ Type `/` in the field and choose, or say it. The names work in English, Greek, F
 | `/routine` | Does something by itself at a time you say, and can write the result as PDF, Excel, Word or text |
 | `/remote` | Turns on Claude Code's Remote Control, so you can ask this computer from your phone. `/remote off` ends it |
 | `/model`, `/effort` | The models your own plan has, and how much ClaudeDive thinks before it answers |
-| `/usage` | How much of your plan is used, and when it renews |
+| `/tv` | A remote for Google TV and Android TV in the same wifi. Turn on “TV” in the permissions, type the code that the TV shows, and then:  apps, volume, pause, writing in a search field, a series by name. `/tv screen` opens the list of Windows to use the TV as a second screen |
+| `/team` | Two or three helpers share a job, search the web together and write one file: `/team compare three laptops up to 900 euros as a Word file` |
+| `/hidden` | A web job in a second browser that you do not see, while you keep your mouse: `/hidden find three hotels in Rome and write them in a PDF`. It has none of your accounts, and asks before it sends a form |
+| `/server` | Jobs on a server of your own, also while this computer is off, and `/server phone` for your phone from anywhere. [How to set it up](server) |
+| `/hello` | On or off: a short greeting when headphones, a phone, a drive, a monitor, the charger or another Wi-Fi connects |
+| `/replay` | The last 30 seconds of what it did, step by step. Kept in memory for 10 minutes; a file is made only when you press Save |
+| `/computer` | What slows the computer, what hangs, and the volume of each program |
+| `/home` | Starts a light or a scene by webhook, when you say its name: `/home desk light http://homeassistant.local:8123/api/webhook/…` |
+| `/local`, `/openrouter` | Your own model instead of your Claude plan: Ollama or LM Studio here or on your server, or any model of OpenRouter with your key |
+| `/usage` | How much of your plan is used, and when it renews. At 97% a small gauge stays on the screen until you choose to stop or go on. `/usage continue` goes on after a stop |
 | `/update` | Looks for a new version, shows what is in it and installs it after your yes |
 | `/doctor` | Examines ClaudeDive. Add the problem: `/doctor it does not hear me` |
 | `/remove`, `/restore` | Takes one of your skills out, and brings it back |
@@ -239,6 +248,10 @@ Everything except the screen starts switched off. **Turn all on** leaves out Mem
 - **With `/live` on:** a few pictures of the window in front, whenever something in it changed. With `/meeting`: the words of the call, once, at the end.
 - **Marked words, dropped files and `/table`:** the words, the content of the file or a picture of the window, when you ask about them. With `/seen`: up to 14 short entries of what was on the screen.
 - **To a service you connected:** what your request needs. Before anything is made, sent or changed there, you see the exact words.
+- **With a model of your own:** the same pictures and words go to that address instead: your computer, your server, or OpenRouter and whoever runs the model. Anthropic does not support other models in Claude Code, and OpenRouter guarantees only the ones of Anthropic.
+- **With `/hidden`:** the pages it opens and your request go to Anthropic too, and those websites see a visitor from your address, without your accounts.
+- **To your own server, with `/server`:** the job, the video you agreed to send, and with `/server phone` the locked messages of your phone. It uses your Claude account there, after you signed in on it yourself.
+- **To your TV and your webhooks:** only the key, app or call you asked for, inside your own network or to the address you gave. A series asked by name is looked up on the web by Claude.
 - **Asked elsewhere:** GitHub once a day for the newest version number, and GitHub or npm when you use `/download`, `/install` or `/update`. They get the name you asked for, nothing about you.
 - **Stays on your PC:** the sound of your voice and of a meeting, and what you ask it to remember. The memory of the screen, and the titles of windows that opened while you were away, are gone when ClaudeDive closes.
 - **Always asks first:** before it sends, publishes or deletes.
@@ -287,6 +300,9 @@ You accept the terms of each app yourself. In the permissions of ClaudeDive each
 
 - Tested on **one** Windows 11 laptop. Windows 10, ARM processors and desktop PCs are supported in the code but untested.
 - It sometimes takes talk with other people for an order. Hold `Ctrl+Alt+D` while you speak and it hears only that.
+- `/hidden` works only on pages without sign-in. It does not work in Windows programs, and some websites turn it away.
+- `/server` does not press buttons in the Windows programs of this computer, and does not cut pauses or write subtitles there. Its two containers were built and tested on Linux in Docker on one computer, without signing in to Claude in them. Its jobs with Claude were tested outside Docker. A rented server, Tailscale, a domain name and a real phone on this way are not tested yet.
+- New in 0.8.0: the TV was tried on one TCL with Google TV (connecting, opening Netflix, choosing a profile); the rest of its remote only against a pretend TV. It cannot see what the TV shows. Own models were tested with a stand-in server, not yet with a real Ollama, LM Studio or paid OpenRouter model. Home Assistant was tested with a stand-in too, and the greetings with pretend devices.
 - New in 0.5.0 and tested so far mostly with test windows and files: marked words, dropped files, tidying, tables, modes and the memory of the screen. Some programs do not give out what is marked.
 - An email with a picture is written in the Gmail page and takes about half a minute; other mail pages are untested for this.
 - Speed depends on what else is open. On one evening every press took about 2 seconds more than in the table above; the cause was not found.
@@ -312,6 +328,7 @@ It does not run there yet. The parts that see and press windows are written for 
 |---|---|
 | [`app/scripts`](app/scripts) | The program |
 | [`app/references`](app/references) | Notes on testing, understanding speech and the phone page |
+| [`server`](server) | For a server of your own: two Docker containers and a guide |
 | [`docs`](docs) | The website, with the game and the site from the film |
 | [`CHANGELOG.md`](CHANGELOG.md) | What is new in each version |
 | [`CLAUDE.md`](CLAUDE.md), [`setup-check.py`](setup-check.py) | For your Claude Code: what to look at on your computer, what is missing and what to do |
@@ -325,7 +342,7 @@ Made before the one at the top. Its windows are drawn and the test result in it 
 
 ## Credits
 
-[whisper.cpp](https://github.com/ggml-org/whisper.cpp) for speech, [FFmpeg](https://ffmpeg.org) for sound, and [auto-backlight-for-thinkpad](https://github.com/pspatel321/auto-backlight-for-thinkpad) and [kb_light](https://github.com/valinet/kb_light) for how ThinkPad keyboard lights are reached.
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) for speech, [FFmpeg](https://ffmpeg.org) for sound, and [auto-backlight-for-thinkpad](https://github.com/pspatel321/auto-backlight-for-thinkpad) and [kb_light](https://github.com/valinet/kb_light) for how ThinkPad keyboard lights are reached. The messages of the TV remote follow the description in [androidtvremote2](https://github.com/tronikos/androidtvremote2).
 
 Film music: "Happy Beats, Business Moves Vol. 1" by Sascha Ende, [ende.app](https://ende.app/en), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), rearranged. Sounds: Kenney and unicae_games, CC0. The site, the game, the trip plan and the painted scenes in it are real results; files are samples, some windows are redrawn and waiting time is cut.
 

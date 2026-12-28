@@ -4,7 +4,8 @@ python -X utf8 ~/.claude/skills/screen-copilot/scripts/selfcheck.py
 
 - every module parses;
 - no class defines the same method twice (the second silently replaces the first);
-- no module-level function is defined twice.
+- no module-level function is defined twice;
+- no dictionary has the same word twice (the second silently wins).
 It does not start the program: after it passes, start the real program once, use one
 feature, close it, and check that its process stayed alive until you closed it.
 """
@@ -40,6 +41,11 @@ def main():
             print(f"{f.name}:{again}: function {name} defined again (first at line {first})")
             bad += 1
         for node in ast.walk(tree):
+            if isinstance(node, ast.Dict):
+                keys = [k.value for k in node.keys if isinstance(k, ast.Constant)]
+                for k in {k for k in keys if keys.count(k) > 1}:
+                    print(f"{f.name}:{node.lineno}: {k!r} is twice in one dictionary")
+                    bad += 1
             if isinstance(node, ast.ClassDef):
                 for name, first, again in dupes(node.body):
                     print(f"{f.name}:{again}: {node.name}.{name} defined again (first at line {first})")

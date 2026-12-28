@@ -23,7 +23,7 @@ from screen import plain
 
 say = lang.say
 # name: what people type or say for it (plain letters, also Greek written with Latin ones), the word in the list, what it does, what is still missing
-CHOICES = ("model", "effort", "language", "continue", "history", "recipes", "look", "mcp", "plugin", "mode", "speed")  # commands with a list of their own in the field
+CHOICES = ("model", "effort", "language", "continue", "history", "recipes", "look", "mcp", "plugin", "mode", "speed", "local", "openrouter", "tv", "home", "computer")  # commands with a list of their own in the field
 ALL = {
     "permissions": ("permissions permission premission premissions permision permisions perms rights settings αδειεσ αδεια δικαιωματα ρυθμισεισ adeies adies adeia rythmiseis autorisations berechtigungen permisos permessi permissoes", "άδειες", say("Διακόπτες για οθόνη, μικρόφωνο, αρχεία και τα άλλα", "Switches for screen, microphone, files and the rest"), ""),
     "live": ("live watch ζωντανα ζωντανη zontana zwntana zvntana direct direkt envivo diretta aovivo", "ζωντανά", say("Κοιτάω την οθόνη όσο δουλεύεις και σε καθοδηγώ", "I watch the screen while you work and guide you"), ""),
@@ -62,6 +62,16 @@ ALL = {
     "restore": ("restore επαναφορα epanafora restaurer wiederherstellen restaurar ripristina", "επαναφορά",
                 say("Ξαναβάζω ένα skill που έβγαλες", "Put back a skill you took out"), say("Γράψε το όνομα του skill", "Write the name of the skill")),
     "model": ("model models μοντελο μοντελα montelo montela modele modell modelo modello", "μοντέλο", say("Ποιο Claude δουλεύει, από όσα έχει το πλάνο σου", "Which Claude works, of those in your plan"), say("Κοιτάω ποια μοντέλα έχεις", "Looking which models you have")),
+    "local": ("local ollama lmstudio lm-studio offline τοπικο τοπικα topiko lokal lokales locale", "τοπικό", say("Δικό σου μοντέλο αντί για Claude: Ollama ή LM Studio, εδώ ή σε server", "Your own model instead of Claude: Ollama or LM Studio, here or on a server"), say("Διάλεξε, ή βάλε τη διεύθυνση του server", "Choose, or paste the address of the server")),
+    "openrouter": ("openrouter open-router router api apikey api-key κλειδι", "openrouter", say("Οποιοδήποτε μοντέλο με δικό σου κλειδί, πληρώνεις εκεί", "Any model with your own key, you pay there"), say("Φέρνω τα μοντέλα και τις τιμές", "Getting the models and prices")),
+    "tv": ("tv television τηλεοραση τιβι tileorasi thleorash tilevrasi thlevrash fernseher televiseur television televisore televisao", "τηλεόραση", say("Τηλεχειριστήριο για Google TV και Android TV, στο ίδιο wifi", "Remote for Google TV and Android TV, in the same wifi"), say("Κοιτάω την τηλεόραση", "Looking at the TV")),
+    "hello": ("hello devices greetings γεια συσκευες χαιρετισμοι geia syskeves hallo hola bonjour ciao ola", "γεια", say("Σου λέω όταν συνδέεται κάτι: ακουστικά, κινητό, δίσκος, Wi-Fi", "I tell you when something connects: headphones, phone, drive, Wi-Fi"), say("on ή off", "on or off")),
+    "home": ("home smart-home homeassistant home-assistant webhook σπιτι spiti casa maison haus", "σπίτι", say("Φώτα και σκηνές με webhook, π.χ. Home Assistant", "Lights and scenes by webhook, like Home Assistant"), say("Διάλεξε, ή γράψε όνομα και διεύθυνση", "Choose, or write a name and an address")),
+    "team": ("team crew helpers ομαδα βοηθοι omada equipe equipo squadra", "ομάδα", say("Δύο με τρία ζωάκια μοιράζονται μια δουλειά και γράφουν ένα αρχείο", "Two or three creatures share a job and write one file"), say("Γράψε τη δουλειά, π.χ. σύγκρινε τρία λάπτοπ και κάνε το Word", "Write the job, like compare three laptops as a Word file")),
+    "server": ("server vps σερβερ servidor serveur", "server", say("Δουλειές στον δικό σου server, και με κλειστό υπολογιστή. Και το κινητό σου από παντού", "Jobs on your own server, also with this computer off. And your phone from anywhere"), say("Γράψε τη δουλειά, ή τη διεύθυνση του server σου", "Write the job, or the address of your server")),
+    "hidden": ("hidden background ghost κρυφα κρυφη kryfa krifa cache versteckt oculto nascosto escondido", "κρυφά", say("Δουλειά σε σελίδες, σε δικό μου browser που δεν φαίνεται. Το ποντίκι μένει δικό σου", "A job on web pages in a browser of mine that is not shown. The mouse stays yours"), say("Γράψε τη δουλειά, π.χ. βρες τρία ξενοδοχεία στο Ναύπλιο", "Write the job, for example find three hotels in Nafplio")),
+    "replay": ("replay again-what επαναληψη epanalipsi epanalhpsh ralenti wiederholung repeticion replica", "επανάληψη", say("Τα τελευταία 30 δευτερόλεπτα από ό,τι έκανα, βήμα βήμα", "The last 30 seconds of what I did, step by step"), ""),
+    "computer": ("computer pc hogs mixer cpu processes υπολογιστησ υπολογιστη ypologistis ypologisths ordinateur rechner ordenador computador", "υπολογιστής", say("Τι τον βαραίνει, τι κόλλησε, και ήχος για κάθε πρόγραμμα", "What slows it, what hangs, and the volume of each program"), say("Διάλεξε", "Choose")),
     "effort": ("effort thinking σκεψη skepsi skepsh reflexion denken pensiero pensamiento", "σκέψη", say("Πόσο σκέφτεται πριν απαντήσει", "How much it thinks before it answers"), say("Κοιτάω τα επίπεδα", "Looking at the levels")),
     "usage": ("usage limits plan account ορια οριο χρηση oria xrisi limites utilisation nutzung uso", "όρια", say("Πόσο από το πλάνο σου έχεις χρησιμοποιήσει", "How much of your plan is used"), ""),
     "language": ("language γλωσσα glossa glwssa langue sprache idioma lingua", "γλώσσα", say("Σε ποια γλώσσα μιλάμε", "Which language we speak"), say("Διάλεξε γλώσσα", "Choose a language")),
@@ -657,6 +667,30 @@ def do(live, name: str, text: str, turn: int) -> None:
         live.speed = live.keep["speed"] = pace
         live.save()
         return live.show(say("Εντάξει, έτσι θα κινούμαι", "All right, that is my pace"), "done")
+    if name == "local":
+        return __import__("local").do(live, text)
+    if name == "openrouter":
+        return __import__("local").router(live, text)
+    if name == "tv":
+        return __import__("tv").do(live, text)
+    if name == "hello":
+        return __import__("arrivals").do(live, text)
+    if name == "home":
+        return __import__("home").do(live, text)
+    if name == "team":
+        return __import__("crew").do(live, text, turn)
+    if name == "server":
+        return __import__("away").do(live, text, turn)
+    if name == "hidden":
+        return __import__("hidden").do(live, text)
+    if name == "replay":
+        return __import__("replay").do(live)
+    if name == "computer":
+        import pc
+        what, arg = pc.parse(text) or ({"hogs": "hogs", "stuck": "stuck", "mixer": "mixer"}.get(plain(text).strip() or "hogs", ""), "")
+        if not what:
+            raise Stop(say("Πες π.χ. «τι βαραίνει τον υπολογιστή;», «χαμήλωσε το Spotify στο 30» ή «κλείσε αυτό που κόλλησε»", "Say for example “what slows my computer?”, “turn Spotify down to 30” or “close what is stuck”"))
+        return pc.do(live, what, arg)
     if name == "tour":
         return __import__("tour").do(live, text)
     if name == "history":

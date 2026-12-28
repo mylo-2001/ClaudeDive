@@ -97,6 +97,9 @@ class Card:
             fits = [p for p in spots if x1 + 8 <= p[0] <= x2 - 8 - self.cw and y1 + 8 <= p[1] <= y2 - 8 - self.ch]
             self.x, self.y = fits[0] if fits else spots[2]
         else:
+            if at is None:  # no window is open: in the middle of the main monitor
+                x1, y1, x2, y2 = work_area(0, 0)
+                at = (x1 + x2 - self.cw) / 2, y1 + (y2 - y1) / 4
             self.x, self.y = at
             x1, y1, x2, y2 = work_area(self.x + self.cw / 2, self.y)
         self.x = min(max(self.x, x1 + 8), max(x1 + 8, x2 - 8 - self.cw))

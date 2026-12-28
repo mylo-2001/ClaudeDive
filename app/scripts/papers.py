@@ -16,7 +16,7 @@ import screen as s
 say = lang.say
 KINDS = (("pdf", r"\bpdf\b"), ("xlsx", r"\b(?:excel|xlsx?|εξελ|υπολογιστικο)\b"), ("docx", r"\b(?:word|docx?|γουορντ)\b"), ("txt", r"\b(?:txt|text file|κειμενου?|σημειωματαριο|notepad)\b"),
          ("pdf", r"\b(?:αρχειο|αρχεια|arxeio|arheio|file|fichier|datei|archivo|ficheiro|αναφορα|report)\b"))
-MAKES = re.compile(r"\b(?:γραψ|γραφ|φτιαξ|φτιαχν|αποθηκευ|κανε|βγαλ|βαλ|grap[sf]|ftia|kane|writ|mak|sav|creat|put|ecri|fai[st]|enregistr|cre|schreib|erstell|speicher|mach|escrib|haz|hac|guard|scriv|crea|fa[ir]|salv|escrev|faz|faç|θελω|thelo|want|need)\w*|\b(?:σε|ωσ|se|as|in|into|als|en|em|come|como)(?: ενα| ena| an?| ein| un| um)? (?:pdf|excel|xlsx|word|docx|txt|εξελ)\b")
+MAKES = re.compile(r"\b(?:γραψ|γραφ|καν(?=['’ ])|φτιαξ|φτιαχν|αποθηκευ|κανε|βγαλ|βαλ|grap[sf]|ftia|kane|writ|mak|sav|creat|put|ecri|fai[st]|enregistr|cre|schreib|erstell|speicher|mach|escrib|haz|hac|guard|scriv|crea|fa[ir]|salv|escrev|faz|faç|θελω|thelo|want|need)\w*|\b(?:σε|ωσ|se|as|in|into|als|en|em|come|como)(?: ενα| ena| an?| ein| un| um)? (?:pdf|excel|xlsx|word|docx|txt|εξελ)\b")
 XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 

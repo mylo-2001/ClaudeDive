@@ -130,7 +130,8 @@ def begin(at: Path) -> str:
 
 def window(order: list[str], at: Path) -> None:
     """A visible window of its own, without the marks of the Claude session that may have started the button."""
-    env = {a: b for a, b in os.environ.items() if not a.upper().startswith("CLAUDE")}
+    import local
+    env = {a: b for a, b in local.env().items() if not a.upper().startswith("CLAUDE") or local.ON and a == "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"}
     subprocess.Popen(order, cwd=at, env=env, creationflags=0x10)
 
 

@@ -199,4 +199,5 @@ def do(live, text: str, turn: int) -> None:
         raise s.Stop(say("Εντάξει, δεν ακούω", "All right, I do not listen"))
     live.meeting = Meeting(live, ["-f", "dshow", "-i", f"audio={voice.microphone()}"], title)
     live.noise = time.time() + LONG
+    __import__("home").moment(live, "meeting")  # a light, when they gave one this name
     live.show(say("Κρατάω σημειώσεις", "Taking notes"), "done")

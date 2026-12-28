@@ -69,6 +69,7 @@ def ask(rules: str, text: str, going, model: str = "haiku", pictures: list[bytes
                 x = json.loads(line)
             except ValueError:
                 continue
+            __import__("limits").saw(x)
             if x.get("type") == "result":
                 if x.get("is_error"):
                     raise s.Stop("limit" if re.search("limit", str(x.get("result")), re.I) else say("Το Claude δεν απάντησε", "Claude did not answer"))

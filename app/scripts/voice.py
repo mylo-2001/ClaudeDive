@@ -302,7 +302,7 @@ RULES = [(kind, re.compile(rule)) for kind, rule in (
     ("up", r"^(?:κανε )?(ανεβα|ανεβασε|πιο πανω|πηγαινε πανω|(κυλιση|σκρολ) (προσ τα )?πανω|scroll up|go up)" + MORE),
     ("again", r"^(παλι|ξανα|λιγο ακομα|κι αλλο|και αλλο|ακομα|again|more)\W*$"),
     ("save", r"^(αποθηκευση|αποθηκευσε(?: το)?|save)\W*$"), ("back", r"^(πισω|go back)\W*$"),
-    ("faster", r"^(πιο γρηγορα|faster)\W*$"), ("slower", r"^(πιο αργα|slower)\W*$"),
+    ("faster", r"^(?:(?:αντε|ελα|ελατε|παμε|come on|hey),? )?(?:πιο γρηγορα|γρηγορα|γρηγοροτερα|faster|hurry up|quick(?:er|ly)?|μαστιγι[οα]|whip|pio grigora|pio grhgora|grigora)(?: (?:παιδια|ομαδα|βοηθοι|ζωακια|guys|team|everyone|paidia))?\W*$"), ("slower", r"^(πιο αργα|slower)\W*$"),
     ("undo", r"^(αναιρεση|undo)\W*$"), ("copy", r"^(αντιγραφη|αντεγραψε|copy)\W*$"), ("paste", r"^(επικολληση|paste)\W*$"),
     ("show", r"^(?:δειξε μου|που ειναι|που βρισκεται|show me|where is)(?: (?:που ειναι|το|τη|την|τον|τα|the))* (.+)$"),
     ("click", r"^(?:πατα|πατησε|κανε κλικ|κλικ|επιλεξε|click|press)(?: (?:στο|στη|στην|στον|το|τη|την|τον|the))? (.+)$"),
@@ -713,10 +713,22 @@ def order(text: str) -> tuple[str, str]:
         return "tone", t
     if how := spot.parse_track(t):
         return how, t
+    if (how := __import__("pc").parse(raw)) and how[0] == "level" and how[1][-1].isdigit():
+        return "command", f"computer\n{raw}"
     if spot.parse_other(t) or spot.parse(t) or spot.parse_plain(t):
         return "sound", t
     if more := extra(raw):
         return more
+    if how := __import__("tv").parse(raw):
+        return "command", f"tv\n{how}"
+    if __import__("pc").parse(raw):
+        return "command", f"computer\n{raw}"
+    if job := __import__("away").parse(raw):
+        return "command", f"server\n{job}"
+    if job := __import__("hidden").parse(raw):
+        return "command", f"hidden\n{job}"
+    if job := __import__("crew").parse(raw):
+        return "command", f"team\n{job}"
     if laptop.parse(t):
         return "laptop", t
     if windows.parse(t):
@@ -875,7 +887,7 @@ PLAIN = [(re.compile(a), b) for a, b in (
     (r"is disabled", ("Αυτό το κουμπί είναι ανενεργό", "That button is off")), (r"minimised", ("Το παράθυρο είναι κρυμμένο", "The window is hidden")),
     (r"did not appear", ("Δεν εμφανίστηκε, άργησε πολύ", "It did not appear")), (r"has no app", ("Δεν βρήκα αυτό το πρόγραμμα", "I did not find that app")),
     (r"did not answer|too many looks", ("Δεν τα κατάφερα, πες το αλλιώς", "I could not do it, say it another way")),
-    (r"limit", ("Τελείωσε το όριο χρήσης του Claude", "The Claude usage limit is reached")))]
+    (r"limit", ("Τελείωσε το όριο χρήσης του Claude. Με /τοπικό συνεχίζεις με δικό σου μοντέλο", "The Claude usage limit is reached. With /local you go on with a model of your own")))]
 
 
 def human(text: str) -> str:
@@ -1020,6 +1032,8 @@ REAL = s.Companion
 
 
 # Full commands that are safe to do at the first short pause, before the sentence is surely over.
+OWN = {"home", "local", "openrouter", "server"}  # commands that may carry an address or a key: never kept, never told to a model
+BESIDE = {"usage", "hidden", "help"}  # commands that do not wait for the running job
 INSTANT = {"watch", "sound", "down", "up", "louder", "quieter", "mute", "play", "pause", "resume", "next", "previous", "again", "back", "copy", "undo", "clear", "close",
            "faster", "slower"}
 # Other sentences go to Claude only when they sound like a request, so talk in the room stays in the room.
@@ -1114,6 +1128,11 @@ class Live:
         self.rights(self.keep.get("agreed", {}))
         self.heard: dict[int, tuple] = {}
         self.on, self.face = False, None
+        __import__("local").load(self)
+        self.gauge = __import__("limits").Watch(self)
+        self.reel = __import__("replay").Reel(self)
+        self.door = __import__("arrivals").Door(self)
+        self.far_ = __import__("away").Watch(self)
         self.brain = __import__("brain").Brain(self) if brain else None
         if self.brain and self.keep.get("effort"):
             __import__("brain").EFFORT = str(self.keep["effort"])
@@ -1201,6 +1220,7 @@ class Live:
     wish = None  # a command that waits for its words: (name, when)
 
     def agreed(self, have: dict) -> None:
+        tv = have.get("tv") and not self.keep.get("agreed", {}).get("tv") and not self.keep.get("tv")
         self.keep["agreed"] = {**have, "date": time.strftime("%Y-%m-%d")}
         if self.watch and not have.get("recall"):
             self.watch.rows.clear()
@@ -1210,6 +1230,14 @@ class Live:
             self.maker.forget()
         if have.get("screen"):
             threading.Timer(6, lambda: self.on and not self.busy and __import__("tour").offer(self)).start()
+        if tv:
+            def first() -> None:
+                try:
+                    __import__("tv").pair(self, True)
+                except Exception as e:  # noqa: BLE001 - they get the words, not a broken program
+                    if str(e):
+                        self.show(human(str(e)), "stop")
+            threading.Timer(1.2, first).start()
         if self.meeting and not have.get("mic"):  # no microphone, no notes: what was said until now is written
             threading.Thread(target=self.act, args=("command", "meeting\noff"), daemon=True).start()
         if not self.on:
@@ -1812,6 +1840,11 @@ class Live:
                 told = [c["name"] for c in items if c["type"] == "Text" and abs(c["rect"][0] - x) < 60 and y - 330 < c["rect"][1] < y]
                 return self.answer("Vantage: " + ("\n".join(told[:3])[:280] or say("τελείωσε, δες το παράθυρο", "done, look at its window")), h=h)
 
+    def hello(self, text: str) -> None:
+        """Something was connected. Not in a game or in a meeting, where others may see the screen."""
+        if self.on and not self.meeting and __import__("modes").now(self) != "gaming":
+            self.deck.add(text, start=self.face and self.face.dot(), hold=4)
+
     def answer(self, text: str, target: list | None = None, h: int = 0, **more) -> None:
         """Words on a card that flies out of the button; with a target it draws an arrow to it."""
         self.asked_until = time.time() + 25 if text.rstrip().endswith((";", "?", "\u037e")) else 0.0  # a thumb up may answer it
@@ -2020,6 +2053,7 @@ class Live:
             self.drop.phone = None
             old.stop()
         self.keep.pop("phone", None)
+        self.keep["phone_away"] = how == "away"  # through their own server, or only in the home network
         self.save()
         if how == "off":
             return say("Το κινητό αποσυνδέθηκε", "The phone is disconnected")
@@ -2039,7 +2073,9 @@ class Live:
             if self.code_ and self.code_.poll() is None:
                 self.code_.kill()
             note("a phone is connected")
-        p = phone.Phone(key, lambda m: self.typed.put({"phone": m}), seen)
+        put = lambda m: self.typed.put({"phone": m})
+        at = (self.keep.get("server") or {}).get("url") if self.keep.get("phone_away") else ""
+        p = phone.Away(key, put, seen, at) if at else phone.Phone(key, put, seen)
         self.drop.phone = p if p.start() else None
         return bool(self.drop.phone)
 
@@ -2063,9 +2099,10 @@ class Live:
         if on:
             for pool, model in ((self.t1, self.small), (self.t2, self.turbo)) if can_hear() else ():
                 pool.submit(model.ask, bytes(3200))  # load now, not at the first sentence
-            if self.brain:
+            free = __import__("local").ON or not __import__("limits").held()  # while they save their limit no Claude is started
+            if self.brain and free:
                 self.brain.warm()
-            if self.allowed("links") and self.button:  # the connections need some seconds: they start now, not at the first question
+            if self.allowed("links") and self.button and not __import__("local").ON and free:  # the connections need some seconds: they start now, not at the first question
                 self.links = self.links or __import__("links").Links(self)
                 threading.Thread(target=self.links.warm, daemon=True).start()
             if not self.drop.guest:
@@ -2083,6 +2120,7 @@ class Live:
                 self.eyes.close()
             self.quiet(False)
             self.halt()
+            self.gauge.close()
             if self.box:
                 self.box.stdin.close()
                 self.box = None
@@ -2162,15 +2200,31 @@ class Live:
         kind, rest = ("stop", "") if "halt" in m else meaning(m["text"])
         if kind == "stop":
             self.halt()
+            __import__("hidden").stop()
             self.unwatch()
             return self.show(say("Σταμάτησα", "Stopped"), "stop")
+        if kind == "faster" and __import__("crew").hurry():
+            return self.show(say("Χοπ χοπ χοπ!", "Chop chop!"), "work")
         if kind in ("faster", "slower"):  # also while something runs: the next step is already in the new speed
             return self.act(kind, rest)
+        if self.busy and kind == "command":  # a command is never words for the job that runs: its text may be an address or a key
+            if rest.split("\n")[0] in BESIDE:
+                threading.Thread(target=self.aside, args=(kind, rest), daemon=True).start()
+                return None
+            self.hand.submit(self.do, self.turn, kind, rest, m["text"], time.time(), True)
+            return self.show(say("Μετά από αυτό που κάνω", "After what I do now"), "work")
         if self.busy and kind not in INSTANT:
             self.adds.put((m["text"], True))
             return self.drop.send(say=say("Το είδα, το αλλάζω", "Got it, changing it"), mood="work")
         self.fresh += 1
         self.hand.submit(self.do, self.turn, kind, rest, m["text"], time.time(), True)
+
+    def aside(self, kind: str, rest: str) -> None:
+        """Something small next to the running job."""
+        try:
+            self.act(kind, rest)
+        except Exception as e:  # noqa: BLE001 - one bad word must not end the conversation
+            self.show(human(str(e) or "error"), "stop")
 
     which = (0.0, 0, "")  # when ClaudeDive asked for a song, the window and the playlist that is open
 
@@ -2376,6 +2430,7 @@ class Live:
             return None
         if kind == "stop":
             self.halt()
+            __import__("hidden").stop()
             self.unwatch()
             self.heard_out(i)
             out("STOPPED by voice")
@@ -2432,6 +2487,8 @@ class Live:
         if turn != self.turn or not re.search("[a-zα-ωά-ώ]", text.lower()):
             return
         kind, rest = meaning(text)
+        if kind == "command" and rest.split("\n")[0] in BESIDE:
+            return self.aside(kind, rest)
         if kind in ASIDE:  # it has nothing to do with the running job: both go on
             try:
                 return self.act(kind, rest)
@@ -3088,7 +3145,7 @@ class Live:
     def lately(self, text: str) -> None:
         """Keeps the last requests on this computer, so it knows tomorrow what was done today. Nothing that looks secret."""
         text = text.split("\n")[0].strip()[:100]
-        if self.allowed("memory") and text and not re.search(r"κωδικ|password|\bpin\b|iban|καρτα[σ]? (?:μου|τραπεζ)|αφμ|\d{6,}", s.plain(text)):
+        if self.allowed("memory") and text and not s.hush(text) and not re.search(r"κωδικ|password|\bpin\b|iban|καρτα[σ]? (?:μου|τραπεζ)|αφμ|\d{6,}", s.plain(text)):
             self.keep["recent"] = [*self.keep.get("recent", []), f"{time.strftime('%d/%m %H:%M')} {text}"][-15:]
             self.save()
 
@@ -3266,6 +3323,8 @@ class Live:
                     return out(f"ASK: {text}")
             if self.call(text):
                 return
+            if kind != "command" and self.keep.get("home") and (scene := __import__("home").find(self, text)):
+                kind, rest = "command", f"home\n{scene}"
             if given and __import__("given").handle(self, text.split("\n")[0], turn):
                 __import__("today").note(self, "command", text, rest)
                 return tally("given", time.time() - spoke)
@@ -3290,7 +3349,7 @@ class Live:
                         raise
                     wish = ("The person took the mouse for a moment and let go. Look at the new picture, keep what is already there and finish "
                             f"the request: {text}")
-            if kind not in ("stop", "close", "recall", "remember", "forget", "rights"):
+            if kind not in ("stop", "close", "recall", "remember", "forget", "rights") and not (kind == "command" and rest.split("\n")[0] in OWN):
                 self.lately(text)
                 __import__("today").note(self, kind, text, rest)
                 if self.tour and rest.split("\n")[0] != "tour":
@@ -3505,9 +3564,20 @@ class Live:
                     time.sleep(0 if fx.calm() else 0.45)  # until the dive has its first picture
                     face.pet.go()
                 break
+            self.reel.tick()
+            if self.on:
+                try:
+                    self.gauge.tick()
+                    self.door.tick()
+                    self.far_.tick()
+                except (OSError, ValueError, OverflowError) as e:  # a small window that does not open must not end the program
+                    note(f"error {type(e).__name__} in the ticks")
             if self.button and time.time() > look_at:  # its own files changed: the new version takes over in a quiet moment
                 look_at = time.time() + 5
                 self.due()
+                if self.on and not __import__("local").ON and __import__("limits").stale():
+                    __import__("limits").AT[0] = time.time()
+                    threading.Thread(target=__import__("engines").mine, args=("ok",), daemon=True).start()
                 if self.on and not self.busy and time.time() - self.keep.get("update_looked", 0) > 86_400 and __import__("modes").now(self) != "gaming":
                     self.keep["update_looked"] = time.time()  # first, so that it is asked once and not every few minutes
                     self.save()

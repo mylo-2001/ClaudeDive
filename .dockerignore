@@ -1,0 +1,7 @@
+*
+!app/scripts/chrome.py
+!app/scripts/rules.py
+!app/scripts/surf.py
+!app/scripts/due.py
+!server/server.py
+!server/browser.py

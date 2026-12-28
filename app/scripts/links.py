@@ -12,6 +12,7 @@ import threading
 import time
 
 import laptop
+import limits
 import screen as s
 
 say = laptop.say
@@ -110,9 +111,15 @@ class Links:
             self.begin()
 
     def begin(self) -> None:
+        if __import__("local").ON:
+            self.stop()
+        else:
+            __import__("limits").guard()
         if self.p and self.p.poll() is None and time.time() - self.at < 600:
             return
         self.stop()
+        if __import__("local").ON:  # mail, calendar and accounts are not for a model that may take a sentence in a mail for an order
+            raise s.Stop(say("Οι συνδέσεις (mail, ημερολόγιο, αναζήτηση) δουλεύουν μόνο με το Claude. Γράψε /τοπικό claude", "Connections (mail, calendar, search) work only with Claude. Write /local claude"))
         exe = shutil.which("claude")
         if not exe:
             raise s.Stop("Claude Code is not installed")
@@ -123,7 +130,7 @@ class Links:
         self.p = s.tie(subprocess.Popen(
             [exe, "-p", "--model", "sonnet", "--effort", "low", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
              "--tools", "WebSearch,ToolSearch", "--setting-sources", "", "--permission-mode", "default", "--permission-prompt-tool", "stdio", "--no-session-persistence", "--system-prompt-file", str(rules), *__import__("joined").config({} if self.alone else self.live.keep.get("mcp"))],
-            cwd=s.STATE, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", creationflags=0x08000000))
+            cwd=s.STATE, env=__import__("local").env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", creationflags=0x08000000))
         p, q = self.p, self.q
         threading.Thread(target=lambda: ([q.put(x) for x in p.stdout], q.put(None)), daemon=True).start()
         self.send({"type": "control_request", "request_id": "start", "request": {"subtype": "initialize", "hooks": None}})
@@ -182,6 +189,7 @@ class Links:
                 x = json.loads(line)
             except json.JSONDecodeError:
                 continue
+            limits.saw(x)
             if x.get("type") == "control_request":
                 r = x.get("request", {})
                 if r.get("subtype") == "can_use_tool":

@@ -1,6 +1,6 @@
 {
   "name": "claudedive",
-  "version": "0.5.1",
+  "version": "0.8.0",
   "description": "ClaudeDive for Windows: installs it with the same installer as the ZIP, which shows what it would download and asks first.",
   "private": true,
   "license": "MIT",
