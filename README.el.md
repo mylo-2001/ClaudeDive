@@ -4,7 +4,7 @@
 
 **Λες ή γράφεις τι θέλεις. Το κάνει το δικό σου Claude, στον υπολογιστή σου με Windows.**
 
-<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v0.4.0"><img src="https://img.shields.io/badge/version-0.4.0-8250df" alt="Έκδοση 0.4.0"></a>
+<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v0.4.1"><img src="https://img.shields.io/badge/version-0.4.1-8250df" alt="Έκδοση 0.4.1"></a>
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-1f6feb" alt="Windows 10 | 11">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043" alt="MIT"></a>
 <a href="#γνωστά-όρια"><img src="https://img.shields.io/badge/status-early-d29922" alt="Κατάσταση: σε πρώιμο στάδιο"></a>
