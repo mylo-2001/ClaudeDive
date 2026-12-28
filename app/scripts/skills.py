@@ -62,17 +62,25 @@ def header(raw: str) -> dict[str, str]:
 
 def clear(raw: str) -> bool:
     """The header is in the plain form that header() reads completely: 'key: value', lines that go on, lists. Anything else could hide a setting."""
-    m = re.match(r"\ufeff?---[ \t]*\r?\n(.*?)\n---[ \t]*(?:\r?\n|$)", raw, re.S)
-    keys = []
-    if m and any("\\" in x for x in re.sub(r"(?m)^description:.*(?:\n[ \t]+.*)*", "", m[1]).splitlines() if '"' in x):
-        return False  # letters written as codes
-    for line in m[1].splitlines() if m else ():
+    raw = raw.replace("\r\n", "\n")
+    m = re.match(r"\ufeff?---[ \t]*\n(.*?)\n---[ \t]*(?:\n|$)", raw, re.S)
+    if not m or re.search("[\r\x0b\x0c\x1c-\x1e\x85\u2028\u2029]", m[1]):  # signs that some programs take for a new line and others do not
+        return False
+    parts: dict[str, str] = {}
+    key = ""
+    for line in m[1].split("\n"):
         a = re.match(r"([A-Za-z][\w-]*):(?=\s|$)", line)
         if a:
-            keys.append(a[1].lower())
-        elif line.strip() and not (keys and (line[0] in " \t" or re.match(r"-\s", line))) and not line.startswith("#"):
+            key = a[1].lower()
+            if key in parts:
+                return False
+            parts[key] = line[a.end():]
+        elif line.strip() and not (key and (line[0] in " \t" or re.match(r"-\s", line))) and not line.startswith("#"):
             return False
-    return bool(keys) and len(set(keys)) == len(keys)
+        elif key:
+            parts[key] += "\n" + line
+    # letters written as codes, or a word cut over two lines; hooks are told to the person anyway, and metadata sets nothing
+    return bool(parts) and not any("\\" in v and '"' in v for k, v in parts.items() if k not in ("description", "metadata", "hooks"))
 
 
 def places() -> list[Path]:

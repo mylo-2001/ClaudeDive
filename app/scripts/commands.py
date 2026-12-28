@@ -218,7 +218,7 @@ def hidden(t: str) -> bool:
     t = t.removeprefix("\ufeff")
     for m in re.finditer("[^\x00-\x7f]", t):
         c = m[0]
-        if unicodedata.category(c) == "Cf" and c not in "\u00ad\u200c\u200d\u200e\u200f\u2060\ufeff\u200b" or "\U000e0100" <= c <= "\U000e01ef":
+        if unicodedata.category(c) == "Cf" and c not in "\u00ad\u200c\u200d\u200e\u200f\u2060\ufeff\u200b" or "\U000e0000" <= c <= "\U000e0fff":
             return True
     return bool(re.search("[\u00ad\u200b-\u200f\u2060\ufeff\ufe00-\ufe0f]{4,}", t)) or len(re.findall("[\u200b\u2060\ufeff]", t)) > 40
 
