@@ -108,7 +108,7 @@ To remove everything, double click **Remove ClaudeDive**. It asks separately whe
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     A["You speak or type"] --> B["Speech to text<br>on your PC"]
     B --> C{"Simple command?"}
     C -- "yes" --> E["Safety checks"]
