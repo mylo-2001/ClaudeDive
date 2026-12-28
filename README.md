@@ -194,8 +194,10 @@ Everything except the screen starts switched off.
 
 - **Sent to Anthropic, with your account:** a picture of the window you work in, the names of its buttons, and your request, when it has to think.
 - **With "My skills" on:** the names and descriptions of your skills, and the text of the ones it chooses, go there too.
+- **With `/live` on:** a few pictures of the window in front, whenever something in it changed. With `/meeting`: the words of the call, once, at the end.
+- **To a service you connected:** what your request needs. Before anything is made, sent or changed there, you see the exact words.
 - **Asked elsewhere:** GitHub once a day for the newest version number, and GitHub or npm when you use `/download`, `/install` or `/update`. They get the name you asked for, nothing about you.
-- **Stays on your PC:** the sound of your voice, and what you ask it to remember.
+- **Stays on your PC:** the sound of your voice and of a meeting, and what you ask it to remember.
 - **Always asks first:** before it sends, publishes or deletes.
 - **Never does:** passwords, payments, accepting terms, signing in, installing programs.
 - **Stops** when you move the mouse.

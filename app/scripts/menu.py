@@ -13,11 +13,13 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 import button
 import fx
 import lang
+import look
 from screen import plain
 
 u = ctypes.windll.user32
 say = lang.say
 from look import DARK, FAINT, HIGH, INK, LINE, LIT, LOW, SOFT
+CLAY = button.CLAY if look.NOW["set"] == "ocean" else tuple(min(255, c + 105) for c in look.PANEL[4]) if sum(DARK) < 380 else look.PANEL[4]
 FONTS = {False: "segoeui.ttf", True: "seguisb.ttf"}
 
 
@@ -209,7 +211,7 @@ class Menu:
             f = self.font(13.5)
             hop = 0 if self.still else math.sin(now * 5) * 1.4
             layer = Image.new("RGB", (round(34 * z), round(34 * z)), DARK)
-            button.creature(ImageDraw.Draw(layer), 17 * z, (17 + hop) * z, 0.95 * z, button.CLAY, DARK, self.have is None or bool(self.seeks), now, 0, 0.3, self.still)
+            button.creature(ImageDraw.Draw(layer), 17 * z, (17 + hop) * z, 0.95 * z, CLAY, DARK, self.have is None or bool(self.seeks), now, 0, 0.3, self.still)
             body.paste(layer.resize((round(34 * k), round(34 * k)), Image.Resampling.LANCZOS), (round((e + 8) * k), round((top + 6) * k)))
             d.text(((e + 48) * k, (top + 23) * k), self.cut(m, f, (self.W - 62) * k), font=f, fill=INK, anchor="lm")
         body.paste(HIGH, (0, 0), ring)
@@ -276,7 +278,7 @@ class Menu:
         n, c = 3, 32
         jump = 0 if self.still else math.sin(min(1, pace) * math.pi) * 5
         im = Image.new("RGBA", (round(c * k * n), round(c * k * n)))
-        button.creature(ImageDraw.Draw(im), c / 2 * k * n, c / 2 * k * n, 0.78 * k * n, (*button.CLAY, 255), LOW, True, now, 1 if pace > 0.05 else 0, 0.2, self.still)
+        button.creature(ImageDraw.Draw(im), c / 2 * k * n, c / 2 * k * n, 0.78 * k * n, (*CLAY, 255), LOW, True, now, 1 if pace > 0.05 else 0, 0.2, self.still)
         im = im.resize((round(c * k), round(c * k)), Image.Resampling.LANCZOS)
         area.paste(im, (round(10 * k), round((sy + 8 - jump) * k)), im)
         body.paste(area, (round(e * k), round(y0 * k)))
