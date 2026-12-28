@@ -67,7 +67,7 @@ NOTES = [
 ]
 
 
-WHOLE, ROWS = ("claude", "command", "skill", "away", "update", "routine", "live", "meeting", "recipe", "share", "undo"), 15  # questions that show all of their text, and the lines of one page
+WHOLE, ROWS = ("claude", "command", "skill", "away", "update", "routine", "live", "meeting", "recipe", "share", "undo", "mcp", "plugin"), 15  # questions that show all of their text, and the lines of one page
 
 
 class Panel:
@@ -171,7 +171,7 @@ class Panel:
             what = "" if self.o["what"] == "?" else f"«{self.o['what'].strip(chr(39))[:60]}»"
             kind = self.o.get("kind")
             y = put({"delete": say(f"Να σβήσω {what};", f"Delete {what}?"), "run": say(f"Να ανοίξω το πρόγραμμα {what};", f"Start the program {what}?"),
-                          "claude": say("Να το ξεκινήσω στο Claude Code;", "Start this in Claude Code?"), "command": say("Να τρέξω αυτή την εντολή;", "Run this command?"), "link": say("Να το κάνω;", "Shall I do this?"), "routine": say("Να το προγραμματίσω;", "Schedule this?"), "live": say("Να κοιτάω ζωντανά;", "Shall I watch live?"), "meeting": say("Να κρατήσω σημειώσεις;", "Shall I take notes?"), "recipe": say("Συνταγή από άλλον", "A recipe from somebody else"), "share": say("Να γίνει αρχείο για άλλους;", "Make a file for others?"), "undo": say("Να το γυρίσω πίσω;", "Put this back?"), "skill": say("Να το βάλω στα skills σου;", "Add this to your skills?"), "update": say("Να βάλω τη νέα έκδοση;", "Install the new version?"), "away": say("Να το βγάλω από τα skills σου;", "Take this out of your skills?")}.get(
+                          "claude": say("Να το ξεκινήσω στο Claude Code;", "Start this in Claude Code?"), "command": say("Να τρέξω αυτή την εντολή;", "Run this command?"), "link": say("Να το κάνω;", "Shall I do this?"), "routine": say("Να το προγραμματίσω;", "Schedule this?"), "live": say("Να κοιτάω ζωντανά;", "Shall I watch live?"), "meeting": say("Να κρατήσω σημειώσεις;", "Shall I take notes?"), "recipe": say("Συνταγή από άλλον", "A recipe from somebody else"), "share": say("Να γίνει αρχείο για άλλους;", "Make a file for others?"), "undo": say("Να το γυρίσω πίσω;", "Put this back?"), "mcp": say("Να το συνδέσω;", "Connect this?"), "plugin": say("Να το κάνω στα plugins;", "Do this to your plugins?"), "skill": say("Να το βάλω στα skills σου;", "Add this to your skills?"), "update": say("Να βάλω τη νέα έκδοση;", "Install the new version?"), "away": say("Να το βγάλω από τα skills σου;", "Take this out of your skills?")}.get(
                 kind, say(f"Να πατήσω {what or 'αυτό το κουμπί χωρίς όνομα'};", f"Press {what or 'this button without a name'}?")), 78, 18, 17, INK, 296, True)
             if kind in WHOLE:  # all of it, so the yes is for what is really written here
                 y = self.whole(put, y + 3) + 4

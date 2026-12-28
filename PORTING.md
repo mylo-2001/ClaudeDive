@@ -4,6 +4,7 @@ ClaudeDive is written for Windows. This page is a task for the Claude Code of th
 It has not been tried by the author on a Mac or on Linux. Say so to the person at the start, and say what works at the end.
 
 ## Before you write anything
+0. Run `python3 setup-check.py`: it shows the system, the session type and what is missing. It only reads.
 1. Tell the person which system this is (`uname -a`, desktop and session type: X11 or Wayland), and that this is an adaptation.
 2. Speak and write in the language of the person. `app/scripts/lang.py` holds the languages; its `windows()` must become the language of this system (`defaults read -g AppleLocale`, or `$LANG`).
 3. Work in a copy: `~/.claude/skills/screen-copilot`. Leave the downloaded folder as it is.
@@ -34,6 +35,33 @@ Keep the names and results of the functions, so the rest goes on working. Remove
 | 6 | `spot.py`, `watch.py`, `duck.py`: players and volume | AppleScript, MediaRemote | MPRIS (`playerctl`), PulseAudio |
 | 7 | `desk.py`, `files.py`, `monitors.py`, `laptop.py`, `windows.py` | `open`, Finder trash, `NSScreen` | `.desktop` files, `gio trash`, `xrandr` |
 | 8 | `office.py`, `slides.py` | AppleScript for Office, Keynote | LibreOffice UNO |
+
+### File by file
+Everything is in `app/scripts`. "Same" means: only the common changes under the table.
+
+| File | What ties it to Windows | What to do |
+|---|---|---|
+| `screen.py` | user32, gdi32, SendInput, process names, the refusal at the top | step 1; `NO_HANDS` and `SECRET` need the program names of this system (Terminal, iTerm2, gnome-terminal, konsole, Keychain Access, Passwords, seahorse ...) before anything may click |
+| `lang.py` | `windows()` asks Windows for the language | read `AppleLocale` or `$LANG`; needed first, every file imports it |
+| `uia.py`, `direct.py`, `pointer.py` | UI Automation | step 2; keep `controls()` with name, type, box, enabled, password |
+| `fx.py`, `card.py`, `menu.py`, `dive.py`, `pet.py` | layered windows (`UpdateLayeredWindow`) | step 3: only `Layer` in `fx.py` and the places that call user32; the drawing with numpy stays |
+| `button.py`, `box.py`, `panel.py`, `monitors.py`, `system.py` | window styles, DPI, monitors | steps 3 and 5; Tk works on all three |
+| `devices.py`, `voice.py` (its `Ear`), `capture.py`, `booth.py` | FFmpeg with `dshow` and `gdigrab` | `avfoundation`, or `pulse` and `x11grab` |
+| `stage.py`, `meeting.py` | WASAPI loopback: the sound of the computer | macOS needs ScreenCaptureKit audio or a loopback device; Linux has the `.monitor` source of PulseAudio |
+| `duck.py`, `spot.py`, `watch.py` | Core Audio, media keys | step 6 |
+| `desk.py`, `files.py`, `laptop.py`, `windows.py` | Start menu, registry, recycle bin, brightness | step 7; `windows.py` is about Windows itself: answer in one sentence that it does not exist here |
+| `office.py`, `slides.py` | COM through PowerShell | step 8 |
+| `sight.py`, `play.py`, `eyes.py` | take pictures through `screen.py` and gdi32 | after step 1; keep `private()` and the limits of looks per minute as they are |
+| `coder.py`, `work.py`, `joined.py`, `remote.py`, `doctor.py` | a new console window, `.cmd` programs | open Terminal (`osascript`) or `$TERMINAL -e`; the orders for `claude` stay |
+| `update.py` | starts `install.ps1` | refuse with one sentence: an update would write the Windows files over the port |
+| `brain.py`, `skills.py`, `links.py`, `maker.py`, `dev.py`, `jobs.py`, `papers.py`, `phone.py` | only the common changes | same |
+
+Common changes, everywhere: `creationflags=0x08000000` (no console window) and `0x10` (new console) exist only on Windows; `os.startfile` becomes `open` or `xdg-open`; `ctypes.windll` must not be touched when a file is imported;
+names of programs come without `.exe`; fonts are looked for by path in `fx.py`; `Path.home() / "Desktop"` and the downloads can have other names (`xdg-user-dir`).
+In the texts for the model in `brain.py`, change what is about Windows (PowerShell 5.1, taskbar, `ms-settings:`), and `ctrl` to `cmd` on a Mac.
+`python3 app/scripts/selfcheck.py` finds writing mistakes only, not missing Windows parts: start each file once (`python3 -c "import screen"`).
+
+`/live`, `/meeting`, `/recipes`, `/mcp` and `/plugin` came with version 0.4.0. Their questions and limits are part of "Protections that must stay".
 
 Start with typing only (steps 1, 2, 3, 5). Speech comes after that. A part that cannot work here answers in one clear sentence, as `laptop.light()` does.
 

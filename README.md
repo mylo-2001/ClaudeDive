@@ -4,7 +4,7 @@
 
 **Say or type what you want. Your own Claude does it on your Windows PC.**
 
-<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/version-0.3.0-8250df" alt="Version 0.3.0"></a>
+<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v0.4.0"><img src="https://img.shields.io/badge/version-0.4.0-8250df" alt="Version 0.4.0"></a>
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-1f6feb" alt="Windows 10 | 11">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043" alt="MIT"></a>
 <a href="#known-limits"><img src="https://img.shields.io/badge/status-early-d29922" alt="Status: early"></a>
@@ -96,6 +96,14 @@ Type `/` in the field and choose, or say it. The names work in English, Greek, F
 
 | Command | What it does |
 |---|---|
+| `/live` | Watches the window in front while you work, tells you when something goes wrong, and guides you: `/live help me make a pivot table` |
+| `/tour` | Five small things to try in your own programs |
+| `/history` | What it did today, and puts back what can be put back |
+| `/recipes` | Makes a file of a job it learned, for a friend, and opens the ones friends send |
+| `/meeting` | Writes notes of a call: summary, decisions, who does what. Only when everybody agrees |
+| `/look` | Five sets of colours, three sizes, five creatures |
+| `/mcp` | Connects a service, like ElevenLabs, Notion, Figma or Canva. You sign in in your browser |
+| `/plugin` | Finds a plugin of Claude Code by name, and adds it or takes it out |
 | `/create` | Writes a new skill from what you tell it. You read it in Notepad, change it if you like, and it is saved after your yes |
 | `/download` | Brings skills from a GitHub link. It runs nothing, shows the licence, the files and what stands out, and asks |
 | `/install` | "npm install …" or the name of a program: shows what it is, then Claude Code installs it with you and teaches you to use it |
@@ -114,6 +122,11 @@ Type `/` in the field and choose, or say it. The names work in English, Greek, F
 
 **Before you use them**
 
+- **`/live`:** it compares pictures of the window on your computer, several times a second, and sends a few of them to Claude when something changed: at most 20 times a minute, for at most half an hour. That is quick looking, not real video, and it uses your plan. It does not watch password managers, terminals, or windows whose title speaks of mail, messages, banks or signing in. A title does not always tell, so close what is private.
+- **`/meeting`:** it hears the microphone and the sound of the computer, and turns it into words on your computer. No sound is saved. At the end the words go to Claude once, for the notes. In many countries everybody has to agree first: ask them. It mishears names and numbers, so read the notes.
+- **`/recipes`:** a recipe is only text. One from somebody else is shown whole before each run, and it cannot send mail, run code, change files or remember anything. It can still click and write in your windows, so read it.
+- **`/mcp`:** give only addresses that come from the service itself. ClaudeDive reads there freely, and asks each time before it makes, sends, changes or spends something. Pictures, voices and video use your credits at that service.
+- **`/plugin`:** a plugin can run programs on your computer. ClaudeDive shows where it comes from and does not examine it.
 - **`/download`:** the check finds known signs only. It does not prove that a skill is safe, so take them from people you trust.
 - **`/plan`, `/goal`, `/fix`:** each opens a Claude Code window after your yes, and Claude Code asks its own permissions there. `/goal` uses your plan while it works, and Claude Code counts the turns itself, so look in now and then. For `/fix` without a copied error, Claude Code gets a picture of that window.
 - **`/routine`:** the computer has to be on, with ClaudeDive open. When they come on up to three hours late, it does the job then. When you say it in free words, it shows the day, the hour and the job for your yes first. It can only read: it never sends, changes or deletes anything at a set time. Files go to `Desktop\ClaudeDive\Routines`.
@@ -132,7 +145,19 @@ A page or game is written in ClaudeDive's own workshop. Everything else, like a 
 
 It does not make the work faster. In one comparison the same page took 64 seconds with skills and 31 without, but the one with skills had a pot that visitors shape with the mouse. Say "without skills" to skip them once.
 
+## Your services
+
+What is connected to your Claude account on claude.ai, like Gmail or Google Drive, ClaudeDive can use already, when **Connections and search** is on. With `/mcp` you add more:
+
+1. Type `/mcp elevenlabs`, or say "connect ElevenLabs", and say yes.
+2. Sign in in the browser that opens. ClaudeDive never sees your password and takes no keys.
+3. Ask: "with ElevenLabs, make a warm voice that says welcome back". It shows you exactly what it will send, and waits for your yes.
+
+A connection that a plugin brought to Claude Code belongs to that plugin. To use the same service here, connect it once with `/mcp`.
+
 ## Install
+
+**With Claude Code:** open the downloaded folder in Claude Code and say "set this up". [`CLAUDE.md`](CLAUDE.md) tells it what to look at, what to fetch and what it must never do. Or do it yourself:
 
 **You need**
 
@@ -229,7 +254,7 @@ You accept the terms of each app yourself. In the permissions of ClaudeDive each
 
 ## Mac and Linux
 
-It does not run there yet. The parts that see and press windows are written for Windows. `sh install.sh` recognises the system and offers to give your own Claude Code the job of adapting it, following [PORTING.md](PORTING.md). Nobody has tried this to the end, so expect real work.
+It does not run there yet. The parts that see and press windows are written for Windows. `sh install.sh` recognises the system and offers to give your own Claude Code the job of adapting it, following [PORTING.md](PORTING.md), which says file by file what has to change. Nobody has tried this to the end, so expect real work.
 
 ## Help and contributing
 
@@ -242,6 +267,7 @@ It does not run there yet. The parts that see and press windows are written for 
 | [`app/scripts`](app/scripts) | The program |
 | [`app/references`](app/references) | Notes on testing, understanding speech and the phone page |
 | [`docs`](docs) | The website, with the game and the site from the film |
+| [`CLAUDE.md`](CLAUDE.md), [`setup-check.py`](setup-check.py) | For your Claude Code: what to look at on your computer, what is missing and what to do |
 | [`PORTING.md`](PORTING.md) | How to adapt it to macOS or Linux |
 
 ## The first film

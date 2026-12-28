@@ -30,6 +30,6 @@ command -v claude >/dev/null 2>&1 || { echo "$c"; exit 1; }
 printf '%s' "$b"
 read -r yes || exit 1
 case "$yes" in
-  y*|Y*|ν*|Ν*|o*|O*|j*|J*|s*|S*) cd "$here" && exec claude "Read PORTING.md in this folder and adapt ClaudeDive to this computer as it says. Speak my language (${LANG:-en})." ;;
+  y*|Y*|ν*|Ν*|o*|O*|j*|J*|s*|S*) cd "$here" && exec claude "Read CLAUDE.md and PORTING.md in this folder and adapt ClaudeDive to this computer as it says. Speak my language (${LANG:-en})." ;;
   *) exit 0 ;;
 esac

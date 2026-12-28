@@ -99,6 +99,10 @@ def options(live, which: str) -> list[list[str]]:
         return __import__("recipes").rows(live)
     if which == "look":
         return __import__("look").rows()
+    if which == "mcp":
+        return __import__("joined").rows(live)
+    if which == "plugin":
+        return __import__("joined").plugins()
     if which == "continue":
         return __import__("work").rows()
     if which == "language":

@@ -43,8 +43,10 @@ GUIDE = """they need the next step of what they want to do: {GOAL}
 Guide them to it one small step at a time, by the names that stand on the screen. Say the first step at the first look. When a step is done, say the next one. When they went another way, say how to come back. When it is finished, say so and add "end": true."""
 
 
-def private(h: int) -> bool:
-    return not h or s.exe(h) in s.SECRET or bool(PRIVATE.search(s.plain(s.title(h))))
+def private(h: int, code: bool = False) -> bool:
+    """code: the person allowed the code editors. Terminals and system tools can show keys, so they are never watched."""
+    exe = s.exe(h) if h else ""
+    return not exe or exe in s.SECRET or exe in s.NO_HANDS - s.BROWSERS - ({"code", "cursor", "windsurf"} if code else set()) or bool(PRIVATE.search(s.plain(s.title(h))))
 
 
 def jpeg(a: np.ndarray, quality: int) -> bytes:
@@ -177,7 +179,7 @@ class Sight(threading.Thread):
                     mind, spare = spare, None
                     sent = None
                 h = self.window()
-                if self.live.busy or not h or private(h):  # while it works it looks by itself
+                if self.live.busy or not h or private(h, self.live.allowed("code")):  # while it works it looks by itself
                     last = None
                     time.sleep(0.25)
                     continue
@@ -203,7 +205,7 @@ class Sight(threading.Thread):
                     sharp = self.grab(h, size, True)
                     k = size[0] / max(1, s.rect(h)[2])
                     new = self.fresh(h) if rest > 0.35 else []
-                    if self.window() != h or private(h):  # it changed while the picture was taken
+                    if self.window() != h or private(h, self.live.allowed("code")):  # it changed while the picture was taken
                         continue
                     text = f"App: {s.exe(h)}, window: {s.title(h)[:90]}\n" + (f"New on it: {'; '.join(new)}\n" if new else "") \
                         + (f"Before that:\n{self.before(90)}\n" if mind.n < 1 and self.log else "") + (f"You said {now - self.told_at:.0f} s ago: \"{self.told}\". They heard it: while it still waits to be done, \"say\" is empty.\n" if self.told else "") + ("It is still moving." if rest <= 0.35 else "It is calm now.")

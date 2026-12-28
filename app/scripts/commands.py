@@ -23,7 +23,7 @@ from screen import plain
 
 say = lang.say
 # name: what people type or say for it (plain letters, also Greek written with Latin ones), the word in the list, what it does, what is still missing
-CHOICES = ("model", "effort", "language", "continue", "history", "recipes", "look")  # commands with a list of their own in the field
+CHOICES = ("model", "effort", "language", "continue", "history", "recipes", "look", "mcp", "plugin")  # commands with a list of their own in the field
 ALL = {
     "live": ("live watch ζωντανα ζωντανη zontana zwntana zvntana direct direkt envivo diretta aovivo", "ζωντανά", say("Κοιτάω την οθόνη όσο δουλεύεις και σε καθοδηγώ", "I watch the screen while you work and guide you"), ""),
     "tour": ("tour ξεναγηση xenagisi ksenagisi ksenaghsh visite rundgang recorrido giro", "ξενάγηση", say("Πέντε πράγματα να δοκιμάσεις στα προγράμματά σου", "Five things to try in your own programs"), ""),
@@ -38,6 +38,8 @@ ALL = {
     "install": ("install npm npx εγκατασταση εγκαταστησε egkatastasi egatastasi installer installieren instalar installa", "εγκατάσταση",
                 say("Το Claude Code το εγκαθιστά και σου μαθαίνει να το χρησιμοποιείς", "Claude Code installs it and teaches you to use it"),
                 say("Γράψε ένα πρόγραμμα ή npm install και το όνομα", "Write a program, or npm install and the name")),
+    "mcp": ("mcp connect connections συνδεση συνδεσεισ sindesi syndesi sundesi connexion verbindung conexion connessione conexao", "mcp", say("Συνδέω υπηρεσίες: ElevenLabs, Notion, Figma…", "Connect services: ElevenLabs, Notion, Figma…"), say("Διάλεξε ή βάλε τη διεύθυνση https", "Choose, or paste the https address")),
+    "plugin": ("plugin plugins πλαγκιν προσθετα", "plugin", say("Plugins για το Claude Code", "Plugins for Claude Code"), say("Γράψε το όνομα ενός plugin", "Write the name of a plugin")),
     "plan": ("plan πλανο σχεδιο plano sxedio planen planifier piano", "πλάνο", say("Πρώτα το σχέδιο, το εγκρίνεις, μετά η δουλειά", "The plan first, you approve it, then the work"), say("Γράψε τη δουλειά που θέλεις να σχεδιάσει", "Write the job it should plan")),
     "goal": ("goal στοχοσ stoxos stohos ziel objectif objetivo obiettivo", "στόχος", say("Συνεχίζει μέχρι να πετύχει κάτι, με όριο", "Goes on until something is reached, with a limit"), say("Γράψε πότε έχει τελειώσει, π.χ. να περνάνε όλα τα τεστ εδώ", "Write when it is done, like: all tests here pass")),
     "continue": ("continue resume συνεχεια συνεχισε sinexeia synexeia continuer fortsetzen continuar continua", "συνέχεια", say("Ανοίγει ξανά μια παλιά συνομιλία του Claude Code", "Opens an earlier Claude Code conversation again"), say("Κοιτάω τις συνομιλίες σου", "Looking at your conversations")),
@@ -123,6 +125,8 @@ def parse(raw: str) -> tuple[str, str] | None:
         return "live", cut(m, "a")
     if re.fullmatch(r"(?:claude,? )?(?:σταματα|μην?|stop|κλεισε)(?: (?:να|με|το))* (?:κοιτασ(?: την οθονη)?|κοιταζεισ|ζωντανα|live|looking|watching)", t):
         return "live", "off"
+    if m := re.fullmatch(rf"(?:claude,? )?(?:(?P<off>αποσυνδεσε|disconnect)|συνδεσε|συνδεσου|κανε συνδεση|connect|sindese|syndese|sundese)(?: (?:μου|με|το|τη|την|στο|me|to|with|the|my|mou|me|to))* (?P<a>{'|'.join(__import__('joined').KNOWN)}|eleven labs?)(?: (?:mcp|λογαριασμο|account))?", t):
+        return "mcp", ("remove " if m["off"] else "") + ("elevenlabs" if m["a"].startswith("eleven") else m["a"])
     if re.fullmatch(r"(?:claude,? )?(?:κανε|δειξε|ξεκινα|θελω|give|start|show)(?: (?:μου|μια|την|me|a|the))* (?:ξεναγηση|tour)", t):
         return "tour", ""
     if re.fullmatch(r"(?:claude,? )?(?:δειξε|show)(?: (?:μου|το|me|the|your))* (?:ιστορικο(?: σου)?|history)", t):
@@ -622,6 +626,10 @@ def do(live, name: str, text: str, turn: int) -> None:
         return __import__("recipes").do(live, text.strip(), turn)
     if name == "look":
         return __import__("look").do(live, text)
+    if name == "mcp":
+        return __import__("joined").connect(live, text.strip(), turn)
+    if name == "plugin":
+        return __import__("joined").plugin(live, text.strip())
     if name in ("plan", "goal", "continue", "fix"):
         import work
         return work.do(live, name, text.strip(), turn)

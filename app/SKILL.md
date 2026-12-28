@@ -125,6 +125,8 @@ python ~/.claude/skills/screen-copilot/scripts/voice.py live --button | [--brain
   `menu.py`: "/" in the field opens the list. Greek words and Greek keys find English names; Enter on nothing lets Claude search.
 - `commands.py`: the commands of `/`, also in plain words. Download reads a GitHub archive in memory, never runs it, and asks; a check for known signs is not proof. Nothing of the person's is replaced, removed skills go to `~/.claude/skills-removed`.
   `work.py`: /plan, /goal (always with a limit of turns), /continue and /fix; each opens a Claude Code window that asks its own permissions.
+  `sight.py`: /live, looks at the window in front (never at `private()` ones). `meeting.py`: /meeting, only after everybody agreed. `recipes.py`: /recipes, `OPEN` are the only steps for one from somebody else.
+  `look.py`: /look. `tour.py`: /tour. `today.py`: /history. `joined.py`: /mcp and /plugin; no keys, sign-in in the browser, `links.py` decides what needs a yes.
   `daily.py` + `papers.py`: jobs at a set time and their file. They get a `Links` of their own with `alone = True`: only reading, never a question. `engines.py`: models, effort and limits from Claude Code itself. `remote.py`: Claude Code's Remote Control after a yes; it ends only a `claude.exe` with exactly its own order. `update.py`: the new version, checked before it is copied.
   A release needs the same number in `system.py` (VERSION), both READMEs and the tag; new packages go in `install.ps1` and `system.py` (PACKAGES).
 - `duck.py`: other programs play lower while the microphone is open.
