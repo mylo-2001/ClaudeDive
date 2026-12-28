@@ -99,6 +99,11 @@ def options(live, which: str) -> list[list[str]]:
         return __import__("recipes").rows(live)
     if which == "look":
         return __import__("look").rows()
+    if which == "mode":
+        return __import__("modes").rows(live)
+    if which == "speed":
+        now = live.keep.get("speed", 3.0)
+        return [[n, here(abs(now - v) < .1) + about, code] for n, about, code, v in ((say("Αργά", "Slow"), say("Βλέπεις κάθε κίνηση", "You see every move"), "slow", 1.2), (say("Κανονικά", "Normal"), say("Όπως συνήθως", "As usual"), "normal", 3.0), ("Turbo", say("Όσο πιο γρήγορα γίνεται", "As fast as it goes"), "turbo", 6.0))]
     if which == "mcp":
         return __import__("joined").rows(live)
     if which == "plugin":

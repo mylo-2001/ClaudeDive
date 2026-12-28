@@ -89,9 +89,11 @@ def docx(f: Path, title: str, rows: list[list[str]]) -> None:
 
 def xlsx(f: Path, title: str, rows: list[list[str]]) -> None:
     n = max((len(r) for r in rows), default=1)
+    cell = lambda at, look, v: f'<c r="{at}" s="{look}"><v>{v!r}</v></c>' if isinstance(v, (int, float)) and abs(v) < 1e15 else \
+        f'<c r="{at}" s="{look}" t="inlineStr"><is><t xml:space="preserve">{html.escape(str(v)[:32000])}</t></is></c>'
     column = lambda c: chr(65 + c) if c < 26 else "A" + chr(65 + c - 26)
-    lines = "".join(f'<row r="{i}">' + "".join(f'<c r="{column(c)}{i}" s="{1 if i == 1 and len(r) > 1 else 2}" t="inlineStr"><is><t xml:space="preserve">{html.escape(v[:32000])}</t></is></c>' for c, v in enumerate(r[:50])) + "</row>" for i, r in enumerate(rows, 1))
-    wide = "".join(f'<col min="{c + 1}" max="{c + 1}" width="{min(60, max(12, max((len(r[c]) for r in rows if len(r) > max(c, 1)), default=40) + 2))}" customWidth="1"/>' for c in range(min(n, 50)))
+    lines = "".join(f'<row r="{i}">' + "".join(cell(f"{column(c)}{i}", 1 if i == 1 and len(r) > 1 else 2, v) for c, v in enumerate(r[:50])) + "</row>" for i, r in enumerate(rows, 1))
+    wide = "".join(f'<col min="{c + 1}" max="{c + 1}" width="{min(60, max(12, max((len(str(r[c])) for r in rows if len(r) > max(c, 1)), default=40) + 2))}" customWidth="1"/>' for c in range(min(n, 50)))
     main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
     pack(f, "xl/workbook.xml", "spreadsheetml.sheet", {
         "xl/workbook.xml": f'<workbook xmlns="{main}" xmlns:r="{REL}"><sheets><sheet name="ClaudeDive" sheetId="1" r:id="r1"/></sheets></workbook>',

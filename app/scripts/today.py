@@ -47,19 +47,22 @@ def brief(live) -> str:
 
 def note(live, kind: str, text: str, how: str = "") -> None:
     """After a request that was carried out."""
-    job = live.brain.job if kind == "ask" and live.brain else []
+    job = live.brain.job if kind == "ask" and live.brain else live.way or []
     text = text.split("\n")[0].strip()[:80]
     if (kind in TALK and not job) or kind == "dev" and how.split("|")[0] not in ("free", "tests", "commit", "open") or not live.allowed("memory") or not text or SECRET.search(s.plain(text)):
         return
     day = time.strftime("%Y-%m-%d")
     rows = [x for x in live.keep.get("did", []) if x["day"] == day][-59:]
     n = rows[-1]["n"] + 1 if rows else 1
-    live.keep["did"] = [*rows, {"n": n, "day": day, "at": time.strftime("%H:%M"), "text": text}]
+    live.keep["did"] = [*rows, {"n": n, "day": day, "at": time.strftime("%H:%M"), "text": text, "size": __import__("once").size(kind)}]
     if any(way for _, way in job):
         live.past[n] = job
         for old in list(live.past)[:-20]:
             del live.past[old]
     live.save()
+
+
+SIZES = {"free": say("δωρεάν", "free"), "light": say("ελαφρύ", "light"), "heavy": say("βαρύ", "heavy")}  # what a request took from the plan
 
 
 def table(live) -> str:
@@ -81,7 +84,7 @@ def rows(live) -> list[list[str]]:
     out = []
     for x in reversed([x for x in live.keep.get("did", []) if x["day"] == time.strftime("%Y-%m-%d")]):
         n = len(live.past.get(x["n"], []))
-        out.append([f"{x['n']}. {x['text'][:52]}", x["at"] + " · " + (say("γύρισε πίσω", "put back") if x.get("back") else say(f"{n} αλλαγές, Enter για να τις δεις", f"{n} changes, Enter shows them") if n else say("δεν γυρίζει από εμένα", "I can not put it back")), str(x["n"])])
+        out.append([f"{x['n']}. {x['text'][:52]}", x["at"] + " · " + (SIZES[x["size"]] + " · " if x.get("size") in SIZES else "") + (say("γύρισε πίσω", "put back") if x.get("back") else say(f"{n} αλλαγές, Enter για να τις δεις", f"{n} changes, Enter shows them") if n else say("δεν γυρίζει από εμένα", "I can not put it back")), str(x["n"])])
     return out or [[say("Σήμερα δεν έκανα κάτι ακόμα", "I did nothing yet today"), " ", ""]]
 
 

@@ -61,8 +61,13 @@ def parse(raw: str) -> str | None:
     return "|".join([how, *(str(seconds(x)) for x in (part[1], part[2])), name] if part else [how, "", "", name])
 
 
+GIVEN = None  # a film that was dropped on the creature
+
+
 def source(name: str) -> Path:
     import files
+    if GIVEN:
+        return GIVEN
     if name:
         got = [f for f in files.find(name, False) if f.suffix.lower() in KINDS]
         if not got:

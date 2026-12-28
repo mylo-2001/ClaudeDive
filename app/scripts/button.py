@@ -75,6 +75,8 @@ class Face:
         self.w, self.h = round(max(self.W, 35.5 + words + 30) * self.k), round(self.H * self.k)  # the word and the dots side by side, in every language
         self.layer = fx.Layer(self.w, self.h)
         self.layer.clicks = True
+        __import__("given").ready(self.layer.win)
+        self.files = []
         u.GetWindowLongW.restype = ctypes.c_long
         ex = u.GetWindowLongW(self.layer.win, -20)
         u.SetWindowLongW(self.layer.win, -20, ex & ~0x20)  # this one takes clicks, but never the keyboard
@@ -228,6 +230,8 @@ class Face:
                 hit, self.down = True, now
             elif msg.message == 0x0205:
                 self.quit = True
+            elif msg.message == 0x233:  # files were dropped on it
+                self.files = __import__("given").names(msg.wParam)
             u.DispatchMessageW(ctypes.byref(msg))
         if not self.at:
             if self.layer.shown:

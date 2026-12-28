@@ -23,11 +23,18 @@ from screen import plain
 
 say = lang.say
 # name: what people type or say for it (plain letters, also Greek written with Latin ones), the word in the list, what it does, what is still missing
-CHOICES = ("model", "effort", "language", "continue", "history", "recipes", "look", "mcp", "plugin")  # commands with a list of their own in the field
+CHOICES = ("model", "effort", "language", "continue", "history", "recipes", "look", "mcp", "plugin", "mode", "speed")  # commands with a list of their own in the field
 ALL = {
     "permissions": ("permissions permission premission premissions permision permisions perms rights settings αδειεσ αδεια δικαιωματα ρυθμισεισ adeies adies adeia rythmiseis autorisations berechtigungen permisos permessi permissoes", "άδειες", say("Διακόπτες για οθόνη, μικρόφωνο, αρχεία και τα άλλα", "Switches for screen, microphone, files and the rest"), ""),
     "live": ("live watch ζωντανα ζωντανη zontana zwntana zvntana direct direkt envivo diretta aovivo", "ζωντανά", say("Κοιτάω την οθόνη όσο δουλεύεις και σε καθοδηγώ", "I watch the screen while you work and guide you"), ""),
     "tour": ("tour ξεναγηση xenagisi ksenagisi ksenaghsh visite rundgang recorrido giro", "ξενάγηση", say("Πέντε πράγματα να δοκιμάσεις στα προγράμματά σου", "Five things to try in your own programs"), ""),
+    "text": ("text selection κειμενο keimeno texte texto testo", "κείμενο", say("Μάρκαρε κείμενο και πάτα Ctrl+Alt+W: μετάφραση, πιο ευγενικό, εξήγηση", "Mark a text and press Ctrl+Alt+W: translate, more polite, explain"), say("Τι να κάνω με το μαρκαρισμένο;", "What shall I do with the marked text?")),
+    "tidy": ("tidy sort organize organise τακτοποιηση τακτοποιησε taktopoihsh taktopoiisi ranger aufraumen ordenar riordina arrumar", "τακτοποίηση", say("Τακτοποιώ έναν φάκελο, αφού δεις το «πριν → μετά»", "Sort a folder, after you see “before → after”"), say("Ποιον φάκελο; Π.χ. Λήψεις", "Which folder? For example Downloads")),
+    "table": ("table grab ocr πινακασ πινακα pinakas tableau tabelle tabla tabella tabela", "πίνακας", say("Διαβάζω τον πίνακα από την οθόνη και τον βάζω στο Excel", "Read the table on the screen and put it in Excel"), ""),
+    "mode": ("mode modes focus gaming λειτουργια λειτουργιεσ leitourgia modus modo modalita", "λειτουργία", say("Focus, gaming ή χαλαρά, με ό,τι θες να ανοίγει", "Focus, gaming or chill, with what you want opened"), say("Διάλεξε", "Choose")),
+    "missed": ("missed away afk εχασα απουσια exasa apousia manque verpasst perdido perso", "έχασα", say("Τι έγινε όσο έλειπες", "What happened while you were away"), ""),
+    "seen": ("seen recall screen ειδα θυμασαι eida vu gesehen visto", "είδα", say("Βρίσκω κάτι που έβλεπες τις τελευταίες 2 ώρες", "Find what you saw in the last 2 hours"), say("Τι έβλεπες; Π.χ. το άρθρο για…", "What did you see? For example the article about…")),
+    "speed": ("speed ταχυτητα taxitita taxythta vitesse tempo velocidad velocita velocidade", "ταχύτητα", say("Πόσο γρήγορα κινώ το ποντίκι", "How fast I move the mouse"), say("Διάλεξε", "Choose")),
     "history": ("history ιστορικο istoriko historique verlauf historial cronologia historico", "ιστορικό", say("Τι έκανα σήμερα, και τι γυρίζει πίσω", "What I did today, and what can be put back"), say("Σήμερα δεν έκανα κάτι ακόμα", "I did nothing yet today")),
     "meeting": ("meeting notes συσκεψη σημειωσεισ syskepsi suskepsi siskepsi reunion besprechung riunione reuniao", "σύσκεψη", say("Σημειώσεις από μια κλήση, αν συμφωνούν όλοι", "Notes of a call, when everybody agrees"), ""),
     "recipes": ("recipes recipe συνταγεσ συνταγη syntages sintages recettes rezepte recetas ricette receitas", "συνταγές", say("Μια δουλειά που έμαθα γίνεται αρχείο για φίλο", "A job I learned becomes a file for a friend"), say("Δεν έχεις ακόμα συνταγές", "You have no recipes yet")),
@@ -145,6 +152,9 @@ def parse(raw: str) -> tuple[str, str] | None:
         return "fix", ""
     if m := re.fullmatch(r"(?:claude,? )?(?P<v>ανοιξε|βαλε|ενεργοποιησε|ξεκινα|κλεισε|σταματα|απενεργοποιησε|open|start|turn on|enable|close|stop|turn off|disable|anoikse|kleise)(?: (?:το|the|to))? remote(?: control)?(?: (?P<w>on|off))?|remote control(?: (?P<z>on|off))?", t):
         return "remote", "off" if re.match(r"κλεισε|σταματα|απεν|close|stop|turn off|disable|kleise", m["v"] or "") or "off" in (m["w"], m["z"]) else ""
+    for part in ("picked", "point", "tidy", "modes", "recall"):
+        if how := __import__(part).parse(raw):
+            return how
     import daily
     if daily.near(raw):
         return "routine", raw
@@ -616,6 +626,37 @@ def do(live, name: str, text: str, turn: int) -> None:
         return live.act("lang", code)
     if name == "live":
         return __import__("sight").do(live, text)
+    if name == "text":
+        if not text.strip():
+            live.show(say("Γράψε τι να κάνω με το κείμενο", "Type what to do with the text"), "listen")
+            return None
+        if "\n" not in text:
+            how = __import__("picked").parse(text) or __import__("picked").parse(text + " " + say("αυτό", "this"))
+            if not how:
+                return live.brain.ask(text, turn)
+            text = how[1]
+        return __import__("picked").do(live, text, turn)
+    if name in ("point", "grab"):
+        return getattr(__import__("point"), name)(live, text, turn)
+    if name == "table":
+        return __import__("point").grab(live, "βάλε αυτόν τον πίνακα στο excel " + text, turn)
+    if name == "tidy":
+        if "\n" not in text:  # typed after the slash
+            text = (__import__("tidy").parse("sort folder " + text) or ("", text + "\n"))[1] if text.strip() else "\n"
+        return __import__("tidy").do(live, text, turn)
+    if name == "mode":
+        return __import__("modes").do(live, text or "off", turn)
+    if name == "missed":
+        return __import__("recall").missed(live, turn)
+    if name in ("recall", "seen"):
+        return __import__("recall").find(live, text, turn)
+    if name == "speed":
+        pace = {"slow": 1.2, "normal": 3.0, "turbo": 6.0}.get(plain(text).strip())
+        if not pace:
+            raise Stop(say("Πες slow, normal ή turbo", "Say slow, normal or turbo"))
+        live.speed = live.keep["speed"] = pace
+        live.save()
+        return live.show(say("Εντάξει, έτσι θα κινούμαι", "All right, that is my pace"), "done")
     if name == "tour":
         return __import__("tour").do(live, text)
     if name == "history":

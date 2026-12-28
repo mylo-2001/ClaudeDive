@@ -1147,6 +1147,40 @@ class Live:
                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", creationflags=QUIET))
 
     sight = meeting = tour = None  # /live, /meeting and /tour while they are on
+    marked, clip, pointed = (0.0, 0, "", False), (0, 0.0), None  # words caught by the keys; the clipboard's number and when it changed; where the mouse last rested
+    given, way, watch, ptt = (0.0, []), None, None, 0.0  # dropped files; the way back of a command; the quiet thread; until when the words come from keys that were held
+
+    def nudge(self, words: str) -> None:
+        """A reminder nobody asked for: one card, no sound, never over work."""
+        if not self.busy and self.face:
+            self.deck.add(words, at=(lambda r: (r[0] + max(20, r[2] // 2 - 220), r[1] + 70))(s.rect(s.u.GetForegroundWindow())), start=self.face.dot(), hold=9)
+
+    def dropped(self, paths: list) -> None:
+        threading.Thread(target=self.take, args=(paths,), daemon=True).start()
+
+    def take(self, paths: list) -> None:
+        try:
+            __import__("given").take(self, paths)
+        except (s.Stop, OSError) as e:
+            self.show(human(str(e)), "stop")
+
+    def catch(self) -> None:
+        """Ctrl+Alt+W: the marked words are read while their window still has the keyboard, then the field opens."""
+        import picked
+        h = s.u.GetForegroundWindow() or 0
+        try:
+            words, write = picked.marked(self, h) if self.keep.get("agreed") else ("", False)
+        except (s.Stop, OSError) as e:
+            words, write = "", False
+            self.show(human(str(e)), "stop")
+        self.marked = (time.time(), h, words, write)
+        self.switch(True)
+        self.to_box(focus=1)
+        if words.strip():
+            n = len(words.split())
+            self.answer(say(f"Κρατάω {n} λέξεις που μάρκαρες. Τι να κάνω;\nΜετάφρασέ το · κάν' το πιο ευγενικό · πιο σύντομο · εξήγησέ το · απάντησέ του", f"I hold {n} words that you marked. What shall I do?\nTranslate it · make it more polite · shorter · explain it · reply to it"), hold=14)
+        else:
+            self.show(say("Δεν βρήκα μαρκαρισμένο κείμενο", "I found no marked text"), "stop")
     wish = None  # a command that waits for its words: (name, when)
 
     def agreed(self, have: dict) -> None:
@@ -1229,6 +1263,7 @@ class Live:
         try:
             s.run(h, [step], self.speed, False, False)
         except s.Ask as e:
+            self.edge(h, step)
             for left in (2, 1, 0):  # the yes is for what they saw: when the text or the receiver changed meanwhile, it is asked again
                 before = self.written(h)
                 if not self.may(e, h):
@@ -1240,6 +1275,20 @@ class Live:
                     raise s.Stop(say("Αλλάζει συνέχεια, δεν το πάτησα", "It keeps changing, not pressed"))
                 self.show(say("Άλλαξε κάτι, σε ξαναρωτάω", "Something changed, I ask again"), "yours")
             s.run(h, [{**step, "approved": e.what}], self.speed, False, False)
+
+    def edge(self, h: int, step: dict) -> None:
+        """A frame around the button that the question is about, so the person sees where it would press."""
+        at = next((step[x] for x in ("click", "double", "right") if x in step), None)
+        if at is None or not self.button:
+            return
+        try:
+            r, c = s.locate(at, s.controls(h))
+            r = c["rect"] if c else r
+            x, y, _, _ = s.rect(h)
+            if r[2] > 3 and r[3] > 3:
+                threading.Thread(target=draw, args=([{"kind": "box", "at": [r[0] + x, r[1] + y, *r[2:]], "text": say("Αυτό εδώ;", "This one?")}], 7), daemon=True).start()
+        except (s.Stop, OSError):
+            pass
 
     def told(self, text: str) -> None:
         self.answer(text) if len(text) > 34 or "\n" in text else self.show(text, "done")
@@ -2026,6 +2075,13 @@ class Live:
             self.drop.hide(self.face and self.face.dot())
         out("LISTENING" if on else "CLOSED")
 
+    def deaf(self, ears) -> None:
+        if self.ears is ears:
+            self.ears.p.kill()
+            self.ears = None
+            self.to_box(ear=False)
+            self.quiet(False)
+
     def quiet(self, on: bool) -> None:
         """The music goes down while the microphone is open, and back up after."""
         try:
@@ -2252,6 +2308,25 @@ class Live:
         """It was only a breath: the person went on, and a longer piece of the same sentence has come."""
         return self.newest > i and i not in self.ended
 
+    LEAD = re.compile(r"(?:claude,? )?(?:ανοιξε|μπεσ|πηγαινε|open|go to)(?: μου)?(?: (?:το|τη|την|στο|στη|στην|the))? (.{2,24}?) (?:και|να|and|to)\b")
+
+    def lead(self, text: str) -> None:
+        """'Άνοιξε το Excel και…': the program comes to the front at the first breath, while the rest is still being said. Only a program that is installed, and only that."""
+        m = self.LEAD.match(s.plain(text))
+        if not m or self.busy or self.far or not self.on or time.time() < self.noise or self.moment() or time.time() - self.__dict__.get("led", 0.0) < 8:
+            return
+        want = s.plain(app(m[1].strip()))
+        if any(s.plain(a["Name"]) == want for a in desk.fitting(want)[:3]):
+            self.led = time.time()
+            threading.Thread(target=self.ahead, args=(want,), daemon=True).start()
+
+    @staticmethod
+    def ahead(name: str) -> None:
+        try:
+            desk.open_app(name)
+        except (s.Stop, OSError):
+            pass  # the whole sentence comes in a moment and does it again
+
     def words_of(self, i: int, pcm: bytes) -> str:
         end = time.time() + 0.9  # the exact model starts when the pause is longer than one inside a sentence, so no work piles up
         while time.time() < end and i not in self.ended and not self.passed(i) and not (self.ears and self.ears.id == i and self.ears.still >= 45):
@@ -2264,6 +2339,7 @@ class Live:
         t0 = time.time()
         text = self.quick[i] = heard(self.small.ask(pcm))
         self.quick.pop(i - 20, None)
+        self.lead(text)
         kind, rest = meaning(text)
         if kind in ("ask", "song") and (guess := misheard(text)):
             kind, rest = guess, text
@@ -3048,6 +3124,9 @@ class Live:
             return
         s.HALT.clear()
         self.by_hand = typed
+        typed = typed or time.time() < self.ptt  # the keys were held while it was said: that is meant for ClaudeDive, but it is still not typed
+        self.way = None
+        __import__("once").USED.clear()
         self.hand_at = time.time() if typed else self.hand_at
         if self.pen and (time.time() - self.pen_at > 120 or kind in FIXED - {"ask", "type", "look"}):
             self.pen = False
@@ -3102,6 +3181,7 @@ class Live:
                 self.aim = next((h for h in s.windows() if s.exe(h) == "msedge" and "netflix" in s.plain(s.title(h))), 0)
         if self.tour and __import__("tour").reply(self, text):
             return
+        given = self.given[1] and (kind in ("ask", "cuts", "files", "pal", "explain") or kind == "command" and rest.startswith("text\n") or kind in ("open", "show") and s.plain(rest).strip() in ("το", "τα", "it", "them"))  # other commands are not about the file
         if self.wish and kind != "command":  # "/create" and then, in a sentence of its own, what for
             if time.time() - self.wish[1] < 90 and kind in ("ask", "make", "skills", "pal", "code", "web"):
                 kind, rest = "command", f"{self.wish[0]}\n{text}"
@@ -3162,6 +3242,9 @@ class Live:
                     return out(f"ASK: {text}")
             if self.call(text):
                 return
+            if given and __import__("given").handle(self, text.split("\n")[0], turn):
+                __import__("today").note(self, "command", text, rest)
+                return tally("given", time.time() - spoke)
             wish = text
             for left in (2, 1, 0):
                 h = self.target() if kind in ("ask", "click", "type", "down", "up", *KEYS) else 0
@@ -3260,6 +3343,12 @@ class Live:
         if lang.OTHER:  # texts that nobody translated yet: once, in the background
             threading.Thread(target=lang.build, args=(lang.CODE,), daemon=True).start()
         self.quiet(False)  # if it was closed by force the last time
+        if self.button:
+            self.watch = __import__("recall").Watch(self)
+            self.watch.start()
+            if __import__("modes").now(self) == "gaming":
+                self.drop.hush = time.time() + 12 * 3600
+        catch, down, rest = False, 0.0, (0, 0, 0.0)
         while time.time() < self.until or self.button:
             kind, x = "", None
             try:
@@ -3302,6 +3391,27 @@ class Live:
                 if self.drop.guest:  # it was only working for the other program: now the person calls it
                     self.switch(False)
                 self.switch(not self.on)
+                if keys and self.on:
+                    down = time.time()
+                    self.to_box(focus=1)  # typing works at once, like in a search field
+            if down and not keys:
+                if time.time() - down > .7 and self.on and self.ears:  # held while speaking: the microphone closes with the keys
+                    self.ptt = time.time() + 9
+                    threading.Timer(1.3, self.deaf, args=(self.ears,)).start()
+                down = 0.0
+            words_ = all(s.u.GetAsyncKeyState(k) & 0x8000 for k in (0x11, 0x12, 0x57))  # Ctrl+Alt+W: the marked words
+            if self.button and catch and not words_ and not any(s.u.GetAsyncKeyState(k) & 0x8000 for k in (0x11, 0x12, 0x57)):  # when the keys are up again, or Ctrl+C would arrive as Ctrl+Alt+C
+                catch = False
+                self.hand.submit(self.catch)
+            catch = catch or words_
+            if (n := s.u.GetClipboardSequenceNumber()) != self.clip[0]:
+                self.clip = (n, time.time() if self.clip[0] else 0.0)
+            p_ = s.w.POINT()
+            s.u.GetCursorPos(ctypes.byref(p_))
+            if (p_.x, p_.y) != rest[:2]:
+                rest = (p_.x, p_.y, time.time())
+            elif self.button and .4 < time.time() - rest[2] < .6 and s.exe(__import__("point").under(p_.x, p_.y)) not in ("python", "pythonw", ""):
+                self.pointed = (p_.x, p_.y, time.time())
             held = keys
             while not self.typed.empty():
                 m = self.typed.get()
@@ -3366,7 +3476,7 @@ class Live:
             if self.button and time.time() > look_at:  # its own files changed: the new version takes over in a quiet moment
                 look_at = time.time() + 5
                 self.due()
-                if self.on and not self.busy and time.time() - self.keep.get("update_looked", 0) > 86_400:
+                if self.on and not self.busy and time.time() - self.keep.get("update_looked", 0) > 86_400 and __import__("modes").now(self) != "gaming":
                     self.keep["update_looked"] = time.time()  # first, so that it is asked once and not every few minutes
                     self.save()
                     threading.Thread(target=__import__("update").look, args=(self,), daemon=True).start()
@@ -3388,6 +3498,8 @@ class Live:
         return not (self.on or self.busy or self.sight or self.meeting or self.tour or self.board and self.board.on or self.maker and self.maker.on or self.lesson or self.stage and self.stage.on or self.panel and self.panel.poll() is None or any(x.is_alive() for x in self.lookers)) and time.time() - self.last > 20
 
     def close(self) -> None:
+        if self.watch:
+            self.watch.off = True
         if self.sight:
             self.sight.off, self.sight.goal = True, ""
         if self.meeting:

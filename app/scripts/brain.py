@@ -283,6 +283,7 @@ class Brain:
             self.early = None
 
     def send(self, text: str, h: int) -> float:
+        __import__("once").use(self.model)
         early, self.early = self.early, None
         pic, rows, k = early[2] if early and early[0] == h and time.time() - early[1] < 2.5 else self.see(h)
         tips = self.live.keep.get("apps", {}).get(s.exe(h), [])

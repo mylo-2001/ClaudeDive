@@ -20,7 +20,7 @@ LONG, MOST = 300, 60
 def parse(raw: str) -> tuple[str, str]:
     """('on', name), ('off', name) or ('', '')."""
     t = s.plain(raw).strip(" .!;")
-    if m := re.match(r"(?:κοιτα|δεσ|παρακολουθησε|koita|des|watch)(?: με)? (?:πωσ|τι|pos|pvs|how|what) (?:το |to )?(?:κανω|kanv|kano|i do)(?: (?:it|this))?(?: (?:για να μαθεισ|και μαθε το))?(?: (?:το|την|τον|ωσ|as|called) (.{2,40}))?$", t):
+    if m := re.match(r"(?:κοιτα|δεσ|παρακολουθησε|μαθε|koita|des|mathe|watch|learn)(?: με| απο εμενα| from me)? (?:πωσ|τι|pos|pvs|how|what) (?:το |to )?(?:κανω|kanv|kano|i do)(?: (?:it|this))?(?: (?:για να μαθεισ|και μαθε το))?(?: (?:το|την|τον|ωσ|as|called) (.{2,40}))?$", t):
         return "on", m[1] or ""
     m = re.match(r"(?:αυτο ηταν|τελοσ μαθηματοσ|τελειωσα|το ειδεσ|εμαθεσ|auto htan|auto itan|teleivsa|teleiosa|that.?s it|i.?m done)(?:[, ]+(?:πεσ το|ονομασε το|το λεμε|call it) (.{2,40}))?$", t)
     return ("off", m[1] or "") if m else ("", "")

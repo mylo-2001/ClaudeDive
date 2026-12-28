@@ -158,6 +158,8 @@ class Box:
             if "skills" in m:
                 self.barred = m["skills"] is False
                 self.menu.fill(commands.rows() + (m["skills"] or []))
+            if m.get("focus"):
+                self.eager = now + 1.5
             if "options" in m and m["options"] == self.choice[0]:
                 self.choice = (self.choice[0], m["rows"])
             if "found" in m:
@@ -230,6 +232,23 @@ class Box:
         if show != self.shown:
             self.shown = show
             self.root.attributes("-alpha", 1.0 if show else 0.0)
+        if show and now < self.eager:  # opened with the keys: typing works at once
+            self.eager = 0.0
+            self.front()
+
+    eager = 0.0
+
+    def front(self) -> None:
+        """The keyboard goes to the field. Windows gives it only to a thread that shares its input with the window in front."""
+        h, me = ctypes.c_void_p(u.GetForegroundWindow()), ctypes.windll.kernel32.GetCurrentThreadId()
+        other = u.GetWindowThreadProcessId(h, None) if h else 0
+        tied = other and other != me and u.AttachThreadInput(me, other, True)
+        try:
+            u.SetForegroundWindow(ctypes.c_void_p(u.GetAncestor(ctypes.c_void_p(self.root.winfo_id()), 2)))
+            self.entry.focus_force()
+        finally:
+            if tied:
+                u.AttachThreadInput(me, other, False)
 
     def paint(self, wide: float, grow: float, now: float, left: int, top: int) -> None:
         state = (tuple(fx.tone.chosen()), round(wide), round(grow, 2), round(self.warm, 2), self.busy, self.ear, left, top, round(now * 30) if self.ear and not self.still else round(self.seen, 2))

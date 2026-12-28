@@ -49,6 +49,9 @@ PARTS = [
          "I read Gmail, Calendar, Drive, GitHub and whatever else is connected to your Claude, and search the web. Before I send or change anything I show it and ask.")),
     ("memory", say("Μνήμη", "Memory"),
      say("Κρατάω όσα μου λες με «θυμήσου», σε ένα αρχείο σε αυτό το PC.", "I keep what you tell me to remember, in one file on this PC.")),
+    ("recall", say("Μνήμη οθόνης", "Memory of the screen"),
+     say("Θυμάμαι για 2 ώρες τίτλους και κείμενο από τα παράθυρα, για να ρωτάς «ποιο ήταν αυτό που έβλεπα». Μένουν στη μνήμη του PC και σβήνουν όταν κλείσω. Στο Claude πάνε μόνο λίγα, όταν ρωτήσεις.",
+         "For 2 hours I remember titles and words of windows, so you can ask “what was that page I saw”. They stay in the memory of this PC and are gone when I close. Only a few go to Claude, when you ask.")),
     ("obsidian", say("Μνήμη στο Obsidian", "Memory in Obsidian"),
      say("Όταν το ζητήσεις, γράφω όσα μαθαίνω για σένα και όσα συζητάμε, μόνο στον φάκελο ClaudeDive του vault σου. Τα βλέπεις, τα αλλάζεις, τα σβήνεις.",
          "When you ask for it, I write what I learn about you and what we talk about, only in the folder ClaudeDive of your vault. You see it, change it, delete it.")),
@@ -67,7 +70,7 @@ NOTES = [
 ]
 
 
-WHOLE, ROWS = ("claude", "command", "skill", "away", "update", "routine", "live", "meeting", "recipe", "share", "undo", "mcp", "plugin"), 15  # questions that show all of their text, and the lines of one page
+WHOLE, ROWS = ("claude", "command", "skill", "away", "update", "routine", "live", "meeting", "recipe", "share", "undo", "mcp", "plugin", "tidy"), 15  # questions that show all of their text, and the lines of one page
 
 
 class Panel:
@@ -171,7 +174,7 @@ class Panel:
             what = "" if self.o["what"] == "?" else f"«{self.o['what'].strip(chr(39))[:60]}»"
             kind = self.o.get("kind")
             y = put({"delete": say(f"Να σβήσω {what};", f"Delete {what}?"), "run": say(f"Να ανοίξω το πρόγραμμα {what};", f"Start the program {what}?"),
-                          "claude": say("Να το ξεκινήσω στο Claude Code;", "Start this in Claude Code?"), "command": say("Να τρέξω αυτή την εντολή;", "Run this command?"), "link": say("Να το κάνω;", "Shall I do this?"), "routine": say("Να το προγραμματίσω;", "Schedule this?"), "live": say("Να κοιτάω ζωντανά;", "Shall I watch live?"), "meeting": say("Να κρατήσω σημειώσεις;", "Shall I take notes?"), "recipe": say("Συνταγή από άλλον", "A recipe from somebody else"), "share": say("Να γίνει αρχείο για άλλους;", "Make a file for others?"), "undo": say("Να το γυρίσω πίσω;", "Put this back?"), "mcp": say("Να το συνδέσω;", "Connect this?"), "plugin": say("Να το κάνω στα plugins;", "Do this to your plugins?"), "skill": say("Να το βάλω στα skills σου;", "Add this to your skills?"), "update": say("Να βάλω τη νέα έκδοση;", "Install the new version?"), "away": say("Να το βγάλω από τα skills σου;", "Take this out of your skills?")}.get(
+                          "claude": say("Να το ξεκινήσω στο Claude Code;", "Start this in Claude Code?"), "command": say("Να τρέξω αυτή την εντολή;", "Run this command?"), "link": say("Να το κάνω;", "Shall I do this?"), "routine": say("Να το προγραμματίσω;", "Schedule this?"), "tidy": say("Να τα τακτοποιήσω έτσι;", "Sort them like this?"), "live": say("Να κοιτάω ζωντανά;", "Shall I watch live?"), "meeting": say("Να κρατήσω σημειώσεις;", "Shall I take notes?"), "recipe": say("Συνταγή από άλλον", "A recipe from somebody else"), "share": say("Να γίνει αρχείο για άλλους;", "Make a file for others?"), "undo": say("Να το γυρίσω πίσω;", "Put this back?"), "mcp": say("Να το συνδέσω;", "Connect this?"), "plugin": say("Να το κάνω στα plugins;", "Do this to your plugins?"), "skill": say("Να το βάλω στα skills σου;", "Add this to your skills?"), "update": say("Να βάλω τη νέα έκδοση;", "Install the new version?"), "away": say("Να το βγάλω από τα skills σου;", "Take this out of your skills?")}.get(
                 kind, say(f"Να πατήσω {what or 'αυτό το κουμπί χωρίς όνομα'};", f"Press {what or 'this button without a name'}?")), 78, 18, 17, INK, 296, True)
             if kind in WHOLE:  # all of it, so the yes is for what is really written here
                 y = self.whole(put, y + 3) + 4
@@ -225,8 +228,7 @@ class Panel:
         if name in self.on:
             self.on[name] = not self.on[name]
         elif name == "all":
-            self.on = dict.fromkeys(self.on, not all(self.on.values()))
-            self.on["screen"] = True
+            self.on = {**dict.fromkeys(self.on, not all(v for n, v in self.on.items() if n != "recall")), "recall": self.on["recall"], "screen": True}  # the memory of the screen is only ever turned on by itself
         elif name == "yes" and self.page < self.pages - 1:
             self.page += 1
             self.born = time.time()  # a double click must not also press the yes that comes now
@@ -298,8 +300,8 @@ class Panel:
                 if focus == name or self.warm.get(name, 0) > 0.05:
                     d.rounded_rectangle((0, 0, W - 1, H - 1), H / 2, outline=INK if focus == name else mix(PAPER, TEAL, self.warm[name]), width=round(1.3 * z))
             piece(x + wide - 64, y + tall / 2 - 15, 50, 30, switch)
-        labels = {"no": say("Όχι", "No") if self.ask else say("Όχι τώρα", "Not now"), "yes": {"delete": say("Ναι, σβήσ’ το", "Yes, delete it"), "run": say("Ναι, άνοιξέ το", "Yes, start it"), "claude": say("Ναι, ξεκίνα", "Yes, start"), "routine": say("Ναι", "Yes"), "live": say("Ναι, κοίτα", "Yes, watch"), "meeting": say("Ναι, συμφωνούν όλοι", "Yes, all agree"), "recipe": say("Ναι", "Yes"), "share": say("Ναι", "Yes"), "undo": say("Ναι, γύρισέ το", "Yes, put it back"), "skill": say("Ναι, βάλ' το", "Yes, add it"), "update": say("Ναι, βάλ' τη", "Yes, install it"), "away": say("Ναι, βγάλ' το", "Yes, take it out"), "command": say("Ναι, τρέξ’ την", "Yes, run it"), "link": say("Ναι, κάν’ το", "Yes, do it")}.get(self.o.get("kind"), say("Ναι, πάτα το", "Yes, press it")) if self.ask else say("Συμφωνώ", "I agree"),
-                  "all": say("Κλείσ’ τα όλα", "All off") if all(self.on.values()) else say("Άνοιξέ τα όλα", "Turn all on")}
+        labels = {"no": say("Όχι", "No") if self.ask else say("Όχι τώρα", "Not now"), "yes": {"delete": say("Ναι, σβήσ’ το", "Yes, delete it"), "run": say("Ναι, άνοιξέ το", "Yes, start it"), "claude": say("Ναι, ξεκίνα", "Yes, start"), "routine": say("Ναι", "Yes"), "tidy": say("Ναι, εφαρμογή", "Yes, do it"), "live": say("Ναι, κοίτα", "Yes, watch"), "meeting": say("Ναι, συμφωνούν όλοι", "Yes, all agree"), "recipe": say("Ναι", "Yes"), "share": say("Ναι", "Yes"), "undo": say("Ναι, γύρισέ το", "Yes, put it back"), "skill": say("Ναι, βάλ' το", "Yes, add it"), "update": say("Ναι, βάλ' τη", "Yes, install it"), "away": say("Ναι, βγάλ' το", "Yes, take it out"), "command": say("Ναι, τρέξ’ την", "Yes, run it"), "link": say("Ναι, κάν’ το", "Yes, do it")}.get(self.o.get("kind"), say("Ναι, πάτα το", "Yes, press it")) if self.ask else say("Συμφωνώ", "I agree"),
+                  "all": say("Κλείσ’ τα όλα", "All off") if all(v for n, v in self.on.items() if n != "recall") else say("Άνοιξέ τα όλα", "Turn all on")}
         if self.page < self.pages - 1:
             labels["yes"] = say(f"Συνέχεια {self.page + 1}/{self.pages}", f"Go on {self.page + 1}/{self.pages}")
         for name, text in labels.items():

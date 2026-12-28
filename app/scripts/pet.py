@@ -163,6 +163,7 @@ class Pet:
         self.k, self.w, self.h = k, round(self.W * k), round(self.H * k)
         self.layer = fx.Layer(self.w, self.h)
         self.layer.clicks = True
+        __import__("given").ready(self.layer.win)
         ex = u.GetWindowLongW(self.layer.win, -20)
         u.SetWindowLongW(self.layer.win, -20, ex & ~0x20)
         u.SetWindowLongW(self.layer.win, -16, u.GetWindowLongW(self.layer.win, -16) | 0x100)
@@ -228,6 +229,7 @@ class Pet:
 
     words = lang.say("Να το γράψω εγώ για σένα;", "Shall I write it for you?")
 
+    files: list = []  # dropped on it
     asked_for = ""  # chosen in its menu: "today" or "away"
 
     def menu(self) -> None:
@@ -317,6 +319,8 @@ class Pet:
                 self.far = False
             elif msg.message == 0x0205:
                 self.menu()
+            elif msg.message == 0x233:  # files were dropped on it
+                self.files, self.loved = __import__("given").names(msg.wParam), now + 1.6
             u.DispatchMessageW(ctypes.byref(msg))
         if self.grab:  # the mouse holds it: it follows, and sits where it is left; without a move it was a click
             p = w.POINT()
@@ -469,6 +473,10 @@ class One:
             p.go()
         mine = mine and not self.inside
         hit = p.step(on, mine)
+        for x in (p, self.button):
+            if x.files:
+                live.dropped(x.files)
+                x.files = []
         if hit:
             if asked and not on and live.allowed("code"):
                 live.pen, live.pen_at = True, time.time()
