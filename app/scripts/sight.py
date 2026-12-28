@@ -48,7 +48,7 @@ Guide them to it one small step at a time, by the names that stand on the screen
 # what is refused also when the person asks for a look
 SHUT = re.compile(r"\bbank|τραπεζ|e-?banking|winbank|alpha ?web|paypal|stripe|checkout|πληρωμ|payment|revolut|\bwise\b|password|passwor|κωδικ[οω]\w* προσβ|kennwort|mot de passe|contrasena|\bsenha\b|\blog ?in\b|\bsign[ -]?(?:in|up)\b|συνδεσ|anmeld|se connecter|iniciar sesion|accedi|taxis|aade|incognito|inprivate|"
                   r"ανωνυμ\w* περιηγ|private browsing|ιδιωτικ\w* περιηγ\w*|navigation privee|privater (?:tab|modus)|navigazione anonima|navegacao priva(?:da|tiva)|privenavigatie|privates fenster|navegacion privada|navegacao anonima|sparkasse|banque|banco|\bbanca\b|authenticator|one.?time code|\b2fa\b", re.I)
-HIDDEN = re.compile(r"(?:\w+ )?(?:incognito|inprivate|inkognito\w*)(?: ?[(:].{0,40})?|(?:incognito|inprivate) (?:mode|window)|ανωνυμη περιηγηση(?: ?[(:].{0,40})?|private?|ιδιωτικ\w|privates? (?:fenster|surfen)|private browsing|ιδιωτικη περιηγηση|navigation privee|navigazione (?:in incognito|anonima)|modo incognito|navegacion privada|navegacao (?:anonima|privada)|janela anonima", re.I)
+HIDDEN = re.compile(r"(?:\w+ )?(?:incognito|inprivate|inkognito\w*)(?: ?[(:.,-].{0,60}| (?:mode|window|browsing|tab)\b.{0,60}| \d.{0,40})?|ανωνυμη περιηγηση(?: ?[(:.,-].{0,60}| \d.{0,40})?|private?(?: ?[(:.,-].{0,60}| (?:window|browsing|mode|tab|mit|avec|with)\b.{0,60})?|ιδιωτικ\w|privates? (?:fenster|surfen)|private browsing|ιδιωτικη περιηγηση|navigation privee|navigazione (?:in incognito|anonima)|modo incognito|navegacion privada|navegacao (?:anonima|privada)|janela anonima", re.I)
 FOX = re.compile(r"(?:.*[-\u2010-\u2015] )?(?:mozilla firefox|firefox (?:developer edition|nightly|esr)|firefox)", re.S)  # a private window has more words around the name, in every language
 
 
@@ -71,7 +71,7 @@ def closed(h: int, items: list[dict] | None = None) -> bool:
     # what stands before the page belongs to the browser itself; a page can not put anything there
     page = next((i for i, c in enumerate(items) if c["type"] == "Document"), len(items))
     bar = items[:page]
-    if any(HIDDEN.fullmatch(s.plain(c["name"] or "")) for c in bar if c["type"] in ("Button", "MenuItem", "Image", "SplitButton", "Text")):
+    if any(HIDDEN.fullmatch(s.plain(c["name"] or "")) for c in bar if not re.match(r"(?:open|new|ανοιγμα|νεο|neues|nouvelle|nueva|nuova|nova)\b", s.plain(c["name"] or "")) and c["type"] in ("Button", "MenuItem", "Image", "SplitButton", "Text")):
         KNOWN[key] = True
         return True
     if not any(c["type"] == "Edit" for c in bar) or sum(c["type"] == "Button" for c in bar) < 5:

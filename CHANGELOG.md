@@ -1,5 +1,10 @@
 # Changes
 
+## 0.5.1
+
+- Dropped files: more kinds of lists with passwords are refused, and more lines that look like passwords are left out.
+- More names of private browser windows are recognised.
+
 ## 0.5.0
 
 **New**

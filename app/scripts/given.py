@@ -182,16 +182,20 @@ def tidy_up(text: str) -> str:
     """Without the lines that look like a password. A bank number stays: people ask for it, and it is no secret."""
     secret = lambda x: s.hush(re.sub(r"(?i)iban", "", x))
     rows, out, beside = text.split("\n"), [], False
+    full = [x for x in rows[:200] if x.strip() and not re.fullmatch(r"sep=.", x.strip())][:3]
+    cut = r"[,;|\t]"
+    if len(full) > 1 and re.search(cut, full[0]) and secret(full[0][:4000]) and any(re.search(cut, y) for y in full[1:]):  # the first line of a list
+        raise s.Stop(say("Έχει στήλη με κωδικούς, δεν το διαβάζω", "It has a column of passwords, I do not read it"))
     for i, x in enumerate(rows):
         cells = [c.strip(" \"'") for c in re.split(r"[,;|\t]", x[:2000])]
-        if 1 < len(cells) < 60 and any(0 < len(c) <= 30 and not re.search(r"[:=]", c) and secret(c) for c in cells) and any(len(re.split(r"[,;|\t]", y[:2000])) >= len(cells) - 1 for y in rows[i + 1:i + 3] if y.strip()):
+        if len(cells) > 1 and any(0 < len(c) <= 60 and not re.search(r"[:=]\s*\S", c) and secret(c) for c in cells) and any(len(re.split(r"[,;|\t]", y[:2000])) >= max(2, len(cells) - 1) for y in rows[i + 1:i + 3] if y.strip()):
             raise s.Stop(say("Έχει στήλη με κωδικούς, δεν το διαβάζω", "It has a column of passwords, I do not read it"))
         bad = secret(x[:4000])
         if beside and x.strip():
             out.append(LEFT)
             beside = False
             continue
-        if TOKEN.search(x) or bad and (re.search(r"[:=]\s*\S", x) or len(x) <= 60):
+        if TOKEN.search(x) or bad and (re.search(r"[:=|;\t]\s*\S|,\S", x) or len(x) <= 60):
             out.append(LEFT)
         else:
             out.append(x)
