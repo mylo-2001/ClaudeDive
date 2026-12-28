@@ -14,7 +14,7 @@ import screen as s
 say = lang.say
 DROP, LONG = 0x233, 300
 PICTURE, TEXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}, {".txt", ".md", ".csv", ".log", ".json", ".xml", ".html", ".css", ".js", ".ts", ".tsx", ".py", ".sql", ".yaml", ".yml", ".ini", ".srt", ".java", ".c", ".cpp", ".cs", ".php", ".rb", ".go"}
-SECRET = re.compile(r"(?i)^\.env|\.env$|\benv\.(?:local|prod\w*|dev\w*)$|^\.(?:npmrc|pypirc|netrc|pgpass|htpasswd|git-credentials|dockercfg)|id_(?:rsa|dsa|ecdsa|ed25519)|\.(?:pem|key|pfx|p12|p8|jks|keystore|kdbx?|ppk|ovpn|asc|gpg)$|service[-_ ]?account|wallet\.|seed[-_ ]?phrase|mnemonic|^pass(?:es)?\.(?:txt|csv|docx?|xlsx?|md|json|rtf)$|κλειδι[αά]?\b")
+SECRET = re.compile(r"(?i)^\.env|\.env$|\benv\.(?:local|prod\w*|dev\w*)$|^\.(?:npmrc|pypirc|netrc|pgpass|htpasswd|git-credentials|dockercfg)|id_(?:rsa|dsa|ecdsa|ed25519)|\.(?:pem|key|pfx|p12|p8|jks|keystore|kdbx?|ppk|ovpn|asc|gpg)$|service[-_ ]?account|wallet\.|seed[-_ ]?phrase|mnemonic|^pass(?:es)?[-_ (]*\d*\)?\.(?!png$|jpe?g$|webp$|pdf$|pkpass$)\w+$|^(?:my|all|old|new|web|site)[-_ ]?pass(?:es)?\b|^pass(?:es)?[-_ ](?:list|word|old|new|web|site|bank|mail|work|home)|κλειδι[αά]?\b")
 INSIDE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|\"private_key\"\s*:")
 MOST = 120_000
 
@@ -61,7 +61,7 @@ class Full(Exception):
     """Enough was read."""
 
 
-def parts_of(o, limit: int, start, end, text) -> None:
+def parts_of(o, left: list[int], going, start, end, text) -> None:
     """Goes through one XML part piece by piece. Own entities, which can make a small file huge, end it."""
     from xml.parsers import expat
     p = expat.ParserCreate()
@@ -72,7 +72,8 @@ def parts_of(o, limit: int, start, end, text) -> None:
 
     def into(n, a) -> None:
         deep[0] += 1
-        if deep[0] > 256:  # no real document is like this
+        left[1] -= 1
+        if deep[0] > 256 or left[1] < 0:  # no real document is like this
             raise Full
         start(n, a)
 
@@ -81,14 +82,15 @@ def parts_of(o, limit: int, start, end, text) -> None:
         end(n)
     p.EntityDeclHandler, p.StartElementHandler, p.EndElementHandler, p.CharacterDataHandler = no, into, out_of, text
     try:
-        while limit > 0 and (b := o.read(min(65_536, limit))):
-            limit -= len(b)
+        while left[0] > 0 and going() and (b := o.read(min(65_536, left[0]))):
+            left[0] -= len(b)  # one budget for all parts together
             p.Parse(b)
     except (Full, expat.ExpatError):
         pass
 
 
-def office(f: Path) -> str:
+def office(f: Path, going=lambda: True) -> str:
+    left = [25_000_000, 800_000]  # bytes and marks
     kind, out, size, shared = f.suffix.lower(), [], [0], []
     rule = {".docx": r"word/document\.xml", ".pptx": r"ppt/slides/slide\d+\.xml", ".xlsx": r"xl/worksheets/sheet\d+\.xml"}[kind]
     now = {"cell": "", "in": False, "kind": "", "row": [], "size": 0}
@@ -142,19 +144,19 @@ def office(f: Path) -> str:
     with zipfile.ZipFile(f) as z:
         if kind == ".xlsx" and "xl/sharedStrings.xml" in z.namelist():
             with z.open("xl/sharedStrings.xml") as o:
-                parts_of(o, 12_000_000, open_, shut_si, text)
+                parts_of(o, left, going, open_, shut_si, text)
             size[0], now["cell"], now["in"] = 0, "", False
         for i in sorted((i for i in z.infolist() if re.fullmatch(rule, i.filename)), key=lambda i: (len(i.filename), i.filename))[:200]:
-            if size[0] > MOST:
+            if size[0] > MOST or min(left) <= 0 or not going():
                 break
             with z.open(i) as o:
-                parts_of(o, 12_000_000, open_, shut, text)
+                parts_of(o, left, going, open_, shut, text)
             now.update(cell="", row=[], size=0)
             now["in"] = False
     return "\n".join(out)[:MOST]
 
 
-def words(f: Path) -> str:
+def words(f: Path, going=lambda: True) -> str:
     """The text of a document, without its program and without anything in it being run."""
     kind = f.suffix.lower()
     if kind in TEXT:
@@ -165,7 +167,7 @@ def words(f: Path) -> str:
                 return codecs.getincrementaldecoder(code)().decode(raw, len(raw) < MOST * 4)[:MOST]  # the last letter may be cut in the middle
             except UnicodeDecodeError:
                 continue
-    return office(f) if kind in (".docx", ".pptx", ".xlsx") else ""
+    return office(f, going) if kind in (".docx", ".pptx", ".xlsx") else ""
 
 
 def handle(live, text: str, turn: int) -> bool:
@@ -251,13 +253,17 @@ def handle(live, text: str, turn: int) -> bool:
             body.append(f"PDF: {p.name}")
         else:
             try:
-                got = words(p)
+                got = words(p, going)
             except (OSError, zipfile.BadZipFile, ValueError):
                 got = ""
             if not got.strip():
                 raise s.Stop(say(f"Δεν ξέρω να διαβάσω «{p.name[:30]}». Μπορώ να το βάλω σε φάκελο ή να το μετονομάσω", f"I cannot read “{p.name[:30]}”. I can put it in a folder or rename it"))
             if INSIDE.search(got):
                 raise s.Stop(say("Μέσα έχει κλειδί, δεν το διαβάζω", "There is a key in it, I do not read it"))
+            rows = got.split("\n")
+            if s.hush(rows[0]) and len(re.findall(r"[,;|\t]", rows[0])) and len(rows) > 1:  # a list with a column of passwords
+                raise s.Stop(say("Έχει στήλη με κωδικούς, δεν το διαβάζω", "It has a column of passwords, I do not read it"))
+            got = "\n".join("[left out here: looks like a password]" if s.hush(x) and re.search(r"[:=|]\s*\S", x) else x for x in rows)
             body.append(f"--- {p.name}\n{got}")
     live.show(say("Το διαβάζω", "Reading it"), "work")
     used()

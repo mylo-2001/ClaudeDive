@@ -94,7 +94,7 @@ def window(live, h: int, most: int = 1500, around: tuple[int, int] | None = None
     import io
     from PIL import Image, ImageDraw
     if h and __import__("sight").shut(h):
-        raise s.Stop(say("Αυτό μοιάζει με τράπεζα, σύνδεση ή ιδιωτικό παράθυρο, δεν το κοιτάω", "That looks like a bank, a sign-in or a private window, I do not look at it"))
+        raise s.Stop(say("Μοιάζει με τράπεζα, σύνδεση ή ιδιωτικό παράθυρο, ή δεν βλέπω αν είναι. Δεν το κοιτάω", "It looks like a bank, a sign-in or a private window, or I cannot tell. I do not look at it"))
     if not h or live.private(s.exe(h)):
         raise s.Stop(say("Αυτό το πρόγραμμα δεν το κοιτάω. Άλλαξέ το στις /άδειες, αν είναι browser", "I do not look at this program. For a browser you can change that in /permissions"))
     f = s.STATE / f"part-{time.time_ns()}.png"
