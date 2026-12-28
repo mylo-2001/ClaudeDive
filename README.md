@@ -347,15 +347,18 @@ You accept the terms of each app yourself. In the permissions of ClaudeDive each
 
 <div align="center"><img src="media/icons.png" width="600" alt="The icons of ClaudeDive for Windows, Mac and Linux, each with the same creature"></div>
 
+**✅** works and was tried · **🟡** is there, not tried yet · **⏳** is not made yet
+
 | | Windows 10 and 11 | Linux | Mac |
 |---|---|---|---|
-| **State** | Runs. Built and tested on Windows 11 | New. Tested on Debian with X11, in a container. Not yet on Wayland or on many real computers | Written, **not yet tried on a Mac** |
+| **State** | Runs. Built and tested on Windows 11 | New. Tested on Debian with X11, in a container. Not yet on Wayland or on many real computers | New. Installer and command were tried on a Mac of GitHub, with a stand-in for Claude. Nobody has used it on a Mac of their own yet |
 | **Look** | On your desktop: button, drop, creature | A terminal window, and the `claudedive` command | A window of water and glass |
-| **Questions, web jobs, sites, video** | Yes | Yes | Written |
-| **Routines, `/battle`, dive, drop, creature** | Yes | Yes | Written |
-| **Looks at a window you choose** | Yes | Yes, one picture when you ask | Written |
-| **Listens to your voice** | Yes | Not yet, you type | Not yet, you type |
-| **Presses and types in your programs** | Yes | No | No |
+| **Questions, sites, files, video** | ✅ | ✅ | ✅ |
+| **Step by step jobs on web pages** | ✅ | ✅ | 🟡 |
+| **Routines, `/battle`, dive, drop, creature** | ✅ | ✅ | 🟡 |
+| **Looks at a window you choose** | ✅ | ✅ one picture when you ask | 🟡 one picture when you ask |
+| **Listens to your voice** | ✅ | ⏳ next, for now you type | ⏳ next, for now you type |
+| **Presses and types in your programs** | ✅ | ⏳ after the voice | ⏳ after the voice |
 | **Camera program** | Photo Booth Pro | Snapshot or Cheese | Photo Booth |
 
 **Whichever system you download it on, it looks first at what your computer needs.** The check only reads:
