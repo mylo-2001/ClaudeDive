@@ -398,6 +398,7 @@ class Ear(threading.Thread):
                     ok(call(cap, 3, ref(data), ref(n), ref(flags), None, None), "read")
                     if n.value:
                         x = np.zeros(n.value, np.float32) if flags.value & 2 else np.frombuffer(ctypes.string_at(data, n.value * ch * 4), np.float32).reshape(-1, ch).mean(1)
+                        self.raw(x, rate)
                         ring = np.concatenate((ring, x))[-N:]
                         heard = time.time()
                     call(cap, 4, n)
@@ -422,6 +423,9 @@ class Ear(threading.Thread):
                 if x:
                     call(x, 2)
             ole.CoTaskMemFree(fmt)
+
+    def raw(self, x, rate: int) -> None:
+        """For meeting.py; here the sound itself is not used."""
 
     last_look = 0.0
 

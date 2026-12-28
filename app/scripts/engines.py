@@ -93,6 +93,12 @@ def find(text: str, models: list[dict]) -> dict | None:
 def options(live, which: str) -> list[list[str]]:
     """The rows of the list in the field: what is shown, a word about it, what is sent."""
     here = lambda yes: say("Τώρα · ", "Now · ") if yes else ""
+    if which == "history":
+        return __import__("today").rows(live)
+    if which == "recipes":
+        return __import__("recipes").rows(live)
+    if which == "look":
+        return __import__("look").rows()
     if which == "continue":
         return __import__("work").rows()
     if which == "language":

@@ -17,7 +17,9 @@ import screen as s
 
 u = ctypes.windll.user32
 CLAY, DEEP = (217, 119, 87), (186, 82, 50)  # the creature and the edge; the colour that rises under the mouse
-ON, ON_DEEP = (28, 122, 168), (16, 88, 128)  # while it listens, and under the mouse
+import look
+
+ON, ON_DEEP = look.PANEL[6] if look.NOW["set"] != "night" else (92, 82, 196), look.PANEL[5] if look.NOW["set"] not in ("ocean", "night") else (62, 54, 150) if look.NOW["set"] == "night" else (16, 88, 128)  # while it listens, and under the mouse
 WHITE = (255, 255, 255, 255)
 HAND = 32649
 GREEK = lang.GREEK
@@ -61,7 +63,7 @@ class Face:
         self.down, self.look_at, self.still = 0.0, 0.0, fx.calm()
         self.flood, self.warm, self.rise, self.then = 0.0, 0.0, 0.0, time.time()
         self.claude, self.search, self.away = 0, 0.0, None
-        self.build(u.GetDpiForSystem() / 96)
+        self.build(u.GetDpiForSystem() / 96 * look.ZOOM)
 
     def build(self, k: float) -> None:
         """The window in the size of the monitor it is on."""
@@ -161,7 +163,7 @@ class Face:
             return
         if not self.away:
             h = u.GetForegroundWindow()
-            if (k := (u.GetDpiForWindow(ctypes.c_void_p(h)) or 96) / 96) != self.k:
+            if (k := (u.GetDpiForWindow(ctypes.c_void_p(h)) or 96) / 96 * look.ZOOM) != self.k:
                 self.build(k)
             a = w.RECT()
             u.GetWindowRect(ctypes.c_void_p(h), ctypes.byref(a))
@@ -184,7 +186,7 @@ class Face:
         h = self.claude
         if not h or u.IsIconic(ctypes.c_void_p(h)):
             return
-        if (k := u.GetDpiForWindow(ctypes.c_void_p(h)) / 96) != self.k:
+        if (k := u.GetDpiForWindow(ctypes.c_void_p(h)) / 96 * look.ZOOM) != self.k:
             self.build(k)
         left, top, right, _ = self.frame(h)
         if right - left > 800 * self.k:

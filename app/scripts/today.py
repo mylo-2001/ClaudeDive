@@ -74,6 +74,38 @@ def table(live) -> str:
     return "\n".join(out)
 
 
+def rows(live) -> list[list[str]]:
+    """For the list in the field, the newest first."""
+    if not live.allowed("memory"):
+        return [[say("Η μνήμη είναι κλειστή", "Memory is off"), say("Enter ανοίγει τις άδειες", "Enter opens the permissions"), ""]]
+    out = []
+    for x in reversed([x for x in live.keep.get("did", []) if x["day"] == time.strftime("%Y-%m-%d")]):
+        n = len(live.past.get(x["n"], []))
+        out.append([f"{x['n']}. {x['text'][:52]}", x["at"] + " · " + (say("γύρισε πίσω", "put back") if x.get("back") else say(f"{n} αλλαγές, Enter για να τις δεις", f"{n} changes, Enter shows them") if n else say("δεν γυρίζει από εμένα", "I can not put it back")), str(x["n"])])
+    return out or [[say("Σήμερα δεν έκανα κάτι ακόμα", "I did nothing yet today"), " ", ""]]
+
+
+def history(live, text: str) -> None:
+    """/history: the list of today; with a number the steps of that job, and the question whether to put it back."""
+    if not live.allowed("memory"):
+        live.permit()
+        raise s.Stop(say("Για το ιστορικό άνοιξε τη «Μνήμη» στις άδειες. Μένει σε αυτό το PC", "For the history turn on “Memory” in the permissions. It stays on this PC"))
+    m = re.search(r"\d{1,2}", text)
+    if not m:
+        return live.answer(table(live), hold=24)
+    n = int(m[0])
+    x = next((x for x in live.keep.get("did", []) if x["n"] == n and x["day"] == time.strftime("%Y-%m-%d")), None)
+    if not x:
+        raise s.Stop(say(f"Σήμερα δεν έχω κάνει κάτι με τον αριθμό {n}", f"I did nothing with the number {n} today"))
+    job = live.past.get(n)
+    if not job:
+        return live.answer(f"{x['at']} {x['text']}\n" + (say("Έχει γυρίσει πίσω.", "It was put back.") if x.get("back") else say("Αυτό δεν γυρίζει από εμένα. Αν μπορείς, κάνε Ctrl+Z στο πρόγραμμα.", "I can not put this back. If you can, press Ctrl+Z in the program.")), hold=14)
+    what = "\n".join("- " + str(label) + ("" if way else say(" (δεν γυρίζει μόνο του)", " (does not go back by itself)")) for label, way in job)
+    if not live.sure("undo", f"{x['at']} {x['text']}\n{what}", "ClaudeDive"):
+        raise s.Stop(say("Εντάξει, έμεινε όπως είναι", "All right, it stays as it is"))
+    undo(live, n)
+
+
 def undo(live, n: int) -> None:
     job = live.past.pop(n, None)
     if not job:

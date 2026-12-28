@@ -25,7 +25,9 @@ import commands
 import menu
 
 u = ctypes.windll.user32
-DARK, EDGE = (30, 30, 34), (28, 122, 168)
+import look
+
+DARK, EDGE = look.DARK, look.HIGH
 el = button.GREEK
 
 
@@ -47,11 +49,11 @@ class Box:
         r.title("screen-copilot")
         r.overrideredirect(True)
         r.attributes("-topmost", True, "-alpha", 0.0)
-        r.configure(bg="#1e1e22")
+        r.configure(bg=look.hexa(DARK))
         self.text = tk.StringVar()
-        self.entry = tk.Entry(r, textvariable=self.text, bd=0, highlightthickness=0, bg="#1e1e22", fg="white",
-                              insertbackground="#d97757", selectbackground="#1c7aa8", font=("Segoe UI", -round(15 * self.k)))
-        self.hint = tk.Label(r, bd=0, bg="#1e1e22", fg="#a9a9b2", anchor="w", cursor="xterm", font=("Segoe UI", -round(15 * self.k)))
+        self.entry = tk.Entry(r, textvariable=self.text, bd=0, highlightthickness=0, bg=look.hexa(DARK), fg=look.hexa(look.INK),
+                              insertbackground="#d97757", selectbackground=look.hexa(look.HIGH), selectforeground=look.hexa(look.LIT), font=("Segoe UI", -round(15 * self.k)))
+        self.hint = tk.Label(r, bd=0, bg=look.hexa(DARK), fg=look.hexa(look.SOFT), anchor="w", cursor="xterm", font=("Segoe UI", -round(15 * self.k)))
         self.entry.pack(fill="both", expand=True)
         self.entry.bind("<Return>", self.enter)
         self.entry.bind("<Up>", lambda e: self.move(-1) if self.menu.rows and self.menu.on else self.old and self.text.set(self.old[-1]))
@@ -111,7 +113,7 @@ class Box:
             return self.menu.show("", lang.say("Κλειστά στις άδειες. Enter για να τα ανοίξεις", "Off in the permissions. Enter opens them"))
         if m:
             return self.menu.show(m[1])
-        if (m := re.match(r"/(\S+)\s(.*)$", t)) and (which := commands.called(m[1])) in ("model", "effort", "language", "continue"):
+        if (m := re.match(r"/(\S+)\s(.*)$", t)) and (which := commands.called(m[1])) in commands.CHOICES:
             if self.choice[0] != which:
                 self.choice = (which, None)
                 self.tell(options=which)
@@ -241,14 +243,14 @@ class Box:
         z = k * n
         tall = H * (0.35 + 0.65 * grow)
         x1, y2 = W - wide * n * (0.4 + 0.6 * grow), tall - 2 * z
-        d.rounded_rectangle((x1 + z, z, W - z, y2), (y2 - z) / 2, fill=(*DARK, 255), outline=(*((fx.tint("listen", now)[1] if fx.tone.chosen() else EDGE) if self.ear else (90, 90, 98)), 255), width=round(1.4 * z))
+        d.rounded_rectangle((x1 + z, z, W - z, y2), (y2 - z) / 2, fill=(*DARK, 255), outline=(*((fx.tint("listen", now)[1] if fx.tone.chosen() else EDGE) if self.ear else look.FAINT), 255), width=round(1.4 * z))
         if grow > 0.9:
             mid = H / 2 - z / 2
             button.creature(d, x1 + 23 * z, mid, 10 * z / 12, (*(fx.tint("listen", now)[0] if fx.tone.chosen() else button.CLAY), 255), DARK, self.ear, now, 0, self.seen, self.still)
             if self.ear:
-                button.dots(d, W - 49 * z, mid, z, self.seen, now, self.still, (165, 240, 232, 255)) if self.open > 0.6 else None
+                button.dots(d, W - 49 * z, mid, z, self.seen, now, self.still, (*((165, 240, 232) if sum(DARK) < 380 else look.HIGH), 255)) if self.open > 0.6 else None
             cx, r = W - 20 * z, 11 * z
-            base = [round(a + (b - a) * self.warm) for a, b in zip((62, 62, 70), button.DEEP)]
+            base = [round(a + (b - a) * self.warm) for a, b in zip((62, 62, 70) if sum(DARK) < 380 else (112, 110, 104), button.DEEP)]
             d.ellipse((cx - r, mid - r, cx + r, mid + r), fill=(*base, 255))
             if self.busy:
                 q = 3.4 * z

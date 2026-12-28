@@ -17,8 +17,7 @@ from screen import plain
 
 u = ctypes.windll.user32
 say = lang.say
-DARK, LINE, INK, SOFT, FAINT = (30, 30, 34), (52, 52, 60), (246, 245, 240), (176, 175, 184), (140, 139, 150)
-LOW, HIGH = (20, 84, 118), (28, 122, 168)
+from look import DARK, FAINT, HIGH, INK, LINE, LIT, LOW, SOFT
 FONTS = {False: "segoeui.ttf", True: "seguisb.ttf"}
 
 
@@ -268,8 +267,8 @@ class Menu:
                 continue
             x = 44
             wide = (self.W - x - 20) * k
-            soft = tuple(round(p + (q - p) * lit) for p, q in zip(SOFT, (232, 243, 249)))
-            a.text((x * k, (y + 16) * k), self.cut(self.rows[i][0], head, wide), font=head, fill=mix(INK, late), anchor="lm")
+            soft = tuple(round(p + (q - p) * lit) for p, q in zip(SOFT, LIT))
+            a.text((x * k, (y + 16) * k), self.cut(self.rows[i][0], head, wide), font=head, fill=mix(tuple(round(p + (q - p) * lit) for p, q in zip(INK, LIT)), late), anchor="lm")
             a.text((x * k, (y + 34) * k), self.cut(self.rows[i][1] or " ", about, wide), font=about, fill=mix(soft, late), anchor="lm")
             if lit < 0.5:
                 a.text((26 * k, (y + 23) * k), "›" if len(self.rows[i]) > 2 else "/", font=head, fill=mix(FAINT, late), anchor="mm")

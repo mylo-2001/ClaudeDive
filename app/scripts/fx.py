@@ -201,7 +201,7 @@ class Companion:
             self.over_(rgb, a, (0, 0, 0), np.exp(-np.maximum(np.hypot(np.maximum(qx, 0), dy - 5) - hh, 0)
                                                  / 7) * 0.22 * (d > -1))
             inside = np.clip(0.5 - d, 0, 1)
-            self.over_(rgb, a, (30, 30, 34), inside * 0.9)
+            self.over_(rgb, a, __import__("look").BUBBLE, inside * 0.9)
             self.over_(rgb, a, WHITE, np.clip(1 - np.abs(d + 0.8), 0, 1) * 0.22 * np.clip(1 - dy / hh, 0.2, 1))
             k = 1.0 if self.still else min(1, (time.time() - self.changed) / 0.28)
             for s, o, rise in ((self.old, 1 - k * 2, -7 * k), (self.say, k * 2 - 1 if self.old else k, 7 * (1 - ease(k)))):

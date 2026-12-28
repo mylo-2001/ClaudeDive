@@ -23,7 +23,14 @@ from screen import plain
 
 say = lang.say
 # name: what people type or say for it (plain letters, also Greek written with Latin ones), the word in the list, what it does, what is still missing
+CHOICES = ("model", "effort", "language", "continue", "history", "recipes", "look")  # commands with a list of their own in the field
 ALL = {
+    "live": ("live watch ζωντανα ζωντανη zontana zwntana zvntana direct direkt envivo diretta aovivo", "ζωντανά", say("Κοιτάω την οθόνη όσο δουλεύεις και σε καθοδηγώ", "I watch the screen while you work and guide you"), ""),
+    "tour": ("tour ξεναγηση xenagisi ksenagisi ksenaghsh visite rundgang recorrido giro", "ξενάγηση", say("Πέντε πράγματα να δοκιμάσεις στα προγράμματά σου", "Five things to try in your own programs"), ""),
+    "history": ("history ιστορικο istoriko historique verlauf historial cronologia historico", "ιστορικό", say("Τι έκανα σήμερα, και τι γυρίζει πίσω", "What I did today, and what can be put back"), say("Σήμερα δεν έκανα κάτι ακόμα", "I did nothing yet today")),
+    "meeting": ("meeting notes συσκεψη σημειωσεισ syskepsi suskepsi siskepsi reunion besprechung riunione reuniao", "σύσκεψη", say("Σημειώσεις από μια κλήση, αν συμφωνούν όλοι", "Notes of a call, when everybody agrees"), ""),
+    "recipes": ("recipes recipe συνταγεσ συνταγη syntages sintages recettes rezepte recetas ricette receitas", "συνταγές", say("Μια δουλειά που έμαθα γίνεται αρχείο για φίλο", "A job I learned becomes a file for a friend"), say("Δεν έχεις ακόμα συνταγές", "You have no recipes yet")),
+    "look": ("look theme skin εμφανιση θεμα emfanisi emfanish thema apparence aussehen aspecto aspetto aparencia", "εμφάνιση", say("Χρώματα, μέγεθος και ζωάκι", "Colours, size and creature"), say("Κοιτάω τι υπάρχει", "Looking what there is")),
     "create": ("create new-skill δημιουργια δημιουργησε νεο-skill dimiourgia dhmiourgia dhmioyrgia dimioyrgia creer erstellen crear crea criar", "δημιουργία",
                say("Γράφω ένα νέο skill μαζί σου", "Write a new skill with you"), say("Γράψε ή πες τι θέλεις να κάνει το skill", "Write or say what the skill should do")),
     "download": ("download get ληψη κατεβασε κατεβασμα lipsi lhpsh katevase telecharger herunterladen descargar scarica baixar", "λήψη",
@@ -110,6 +117,24 @@ def parse(raw: str) -> tuple[str, str] | None:
         return "effort", "high" if re.search("πολυ|περισ|more", m[0]) else "low"
     if re.fullmatch(r"(?:claude,? )?(?:(?:δειξε|πεσ|δεσ|ποια ειναι|ποσα|τι|show|what are|check)(?: (?:μου|me|τα|the|my))* (?:ορια|usage|usage limits|limits)(?: (?:μου|χρησησ|εχω|μου μενουν|στο claude|του claude|limits))*|usage(?: limits)?|ποσο (?:claude )?(?:εχω χρησιμοποιησει|μου μενει)(?: (?:το|στο|απο το) (?:claude|πλανο)(?: μου)?)?)", t):
         return "usage", ""
+    if m := re.fullmatch(r"(?:claude,? )?(?:κοιτα(?:ξε)?|δεσ|βλεπε|watch|look|koita)(?: (?:με|the|my|me|μου|την|τι κανω|οθονη|screen))* (?:ζωντανα|live|zontana)(?: (?:και|and) (?:βοηθησε με|καθοδηγησε με|help me|guide me)(?: (?:να|to|with|με|στο|στη|στην))? ?(?P<a>.*))?", t):
+        return "live", cut(m, "a")
+    if m := re.fullmatch(r"(?:claude,? )?(?:καθοδηγησε με|δειξε μου βημα βημα|guide me|walk me through)(?: (?:βημα βημα|step by step))?(?: (?:να|πωσ να|στο|στη|στην|to|through|with))? (?P<a>.{4,})", t):
+        return "live", cut(m, "a")
+    if re.fullmatch(r"(?:claude,? )?(?:σταματα|μην?|stop|κλεισε)(?: (?:να|με|το))* (?:κοιτασ(?: την οθονη)?|κοιταζεισ|ζωντανα|live|looking|watching)", t):
+        return "live", "off"
+    if re.fullmatch(r"(?:claude,? )?(?:κανε|δειξε|ξεκινα|θελω|give|start|show)(?: (?:μου|μια|την|me|a|the))* (?:ξεναγηση|tour)", t):
+        return "tour", ""
+    if re.fullmatch(r"(?:claude,? )?(?:δειξε|show)(?: (?:μου|το|me|the|your))* (?:ιστορικο(?: σου)?|history)", t):
+        return "history", ""
+    if re.fullmatch(r"(?:claude,? )?(?:κρατα|ξεκινα|παρε|take|start|keep)(?: (?:μου|τισ|τη|με|the|some|me))* (?:(?:σημειωσεισ|notes)(?: (?:απο|για|στη|στην|τη|of|from|for|in|the|this|αυτη))+ (?:συσκεψη|κληση|meeting|call|reunion)|(?:συσκεψη|meeting))", t):
+        return "meeting", ""
+    if re.fullmatch(r"(?:claude,? )?(?:τελειωσε|τελοσ|κλεισε|σταματα|end|stop|finish)(?: (?:η|τη|την|the))? (?:συσκεψη|meeting|κληση)", t):
+        return "meeting", "off"
+    if re.fullmatch(r"(?:claude,? )?(?:δειξε|show|ποιεσ|which)(?: (?:μου|τισ|me|my|the))* (?:συνταγεσ (?:μου|του claudedive)|recipes of claudedive)", t):
+        return "recipes", ""
+    if m := re.fullmatch(r"(?:claude,? )?(?:αλλαξε|βαλε|change|set|κανε)(?: (?:την|τη|στην|στη|your|σου|the|to))* (?:εμφανιση|look)(?: σου)?(?: (?:σε|to|με|with))?(?P<a> .+)?", t):
+        return "look", cut(m, "a")
     if m := re.fullmatch(rf"(?:claude,? )?(?:κανε|φτιαξε|γραψε|make|write)(?: (?:μου|me|πρωτα|first|a|ενα|το))* (?:πλανο|σχεδιο|plan) (?:στο|με το|in|with) (?:{__import__('coder').NAME})(?: (?:για|να|for|to))? (?P<a>.{{4,}})", t):
         return "plan", cut(m, "a")
     if re.fullmatch(r"(?:claude,? )?(?:διορθωσε|φτιαξε|λυσε|fix|repair|solve)(?: (?:μου|αυτο|το|τα|this|the|that))* (?:σφαλμα|error|λαθοσ στον κωδικα|bug)(?: (?:στην οθονη|που βλεπεισ|που βγαζει|που αντεγραψα|on the screen|i copied))?", t):
@@ -585,6 +610,18 @@ def do(live, name: str, text: str, turn: int) -> None:
         if not code:
             raise Stop(say("Δεν κατάλαβα τη γλώσσα", "I did not understand the language"))
         return live.act("lang", code)
+    if name == "live":
+        return __import__("sight").do(live, text)
+    if name == "tour":
+        return __import__("tour").do(live, text)
+    if name == "history":
+        return __import__("today").history(live, text)
+    if name == "meeting":
+        return __import__("meeting").do(live, text, turn)
+    if name == "recipes":
+        return __import__("recipes").do(live, text.strip(), turn)
+    if name == "look":
+        return __import__("look").do(live, text)
     if name in ("plan", "goal", "continue", "fix"):
         import work
         return work.do(live, name, text.strip(), turn)

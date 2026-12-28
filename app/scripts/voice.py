@@ -1146,6 +1146,7 @@ class Live:
         return s.tie(subprocess.Popen([sys.executable, str(Path(__file__).with_name("panel.py")), json.dumps(o)], stdin=subprocess.DEVNULL,
                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", creationflags=QUIET))
 
+    sight = meeting = tour = None  # /live, /meeting and /tour while they are on
     wish = None  # a command that waits for its words: (name, when)
 
     def agreed(self, have: dict) -> None:
@@ -1154,6 +1155,8 @@ class Live:
         self.rights(have)
         if self.maker and self.maker.skills and not have.get("skills"):
             self.maker.forget()
+        if have.get("screen"):
+            threading.Timer(6, lambda: self.on and not self.busy and __import__("tour").offer(self)).start()
         if not self.on:
             return self.switch(True)
         if not have["mic"] and self.ears:
@@ -1409,7 +1412,7 @@ class Live:
 
     def choices(self, which: str) -> list:
         try:
-            return __import__("engines").options(self, which) if which in ("model", "effort", "language") or which == "continue" and self.allowed("code") else []
+            return __import__("engines").options(self, which) if which in __import__("commands").CHOICES and (which != "continue" or self.allowed("code")) else []
         except (s.Stop, OSError):
             return []
 
@@ -3088,6 +3091,8 @@ class Live:
             if kind == "ask" and not self.film:
                 text, typed = rest, True
                 self.aim = next((h for h in s.windows() if s.exe(h) == "msedge" and "netflix" in s.plain(s.title(h))), 0)
+        if self.tour and __import__("tour").reply(self, text):
+            return
         if self.wish and kind != "command":  # "/create" and then, in a sentence of its own, what for
             if time.time() - self.wish[1] < 90 and kind in ("ask", "make", "skills", "pal", "code", "web"):
                 kind, rest = "command", f"{self.wish[0]}\n{text}"
@@ -3172,6 +3177,8 @@ class Live:
             if kind not in ("stop", "close", "recall", "remember", "forget", "rights"):
                 self.lately(text)
                 __import__("today").note(self, kind, text, rest)
+                if self.tour and rest.split("\n")[0] != "tour":
+                    __import__("tour").after(self)
                 tally(kind, time.time() - spoke)
                 if kind not in ("pal", "ask") and (offer := __import__("pal").often(self, kind, text)):
                     self.answer(offer, hold=14)
@@ -3369,9 +3376,13 @@ class Live:
 
     def idle(self) -> bool:
         """Nothing is open, running or waited for."""
-        return not (self.on or self.busy or self.board and self.board.on or self.maker and self.maker.on or self.lesson or self.stage and self.stage.on or self.panel and self.panel.poll() is None or any(x.is_alive() for x in self.lookers)) and time.time() - self.last > 20
+        return not (self.on or self.busy or self.sight or self.meeting or self.tour or self.board and self.board.on or self.maker and self.maker.on or self.lesson or self.stage and self.stage.on or self.panel and self.panel.poll() is None or any(x.is_alive() for x in self.lookers)) and time.time() - self.last > 20
 
     def close(self) -> None:
+        if self.sight:
+            self.sight.off, self.sight.goal = True, ""
+        if self.meeting:
+            self.meeting.stop()
         if self.pal:
             self.pal.close()
         if self.maker:

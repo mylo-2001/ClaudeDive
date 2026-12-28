@@ -55,7 +55,7 @@ def header(raw: str) -> dict[str, str]:
         if a := re.match(r"([A-Za-z][\w-]*):\s*(.*)$", line):
             key = a[1].lower()
             out[key] = "" if re.fullmatch(r"[>|][+-]?", a[2].strip()) else a[2].strip()
-        elif key and (line[:1] in " \t" or line.startswith("- ")):
+        elif key and (line[:1] in " \t" or re.match(r"-\s", line)):
             out[key] = f"{out[key]} {line.strip()}".strip()
     return {a: b[1:-1] if len(b) > 1 and b[0] == b[-1] and b[0] in "\"'" else b for a, b in out.items()}
 

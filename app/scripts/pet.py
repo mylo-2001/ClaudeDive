@@ -16,6 +16,7 @@ import fx
 import monitors
 import screen as s
 import tone
+import look
 from button import CLAY, GREEK, HAND
 
 u = ctypes.windll.user32
@@ -84,6 +85,22 @@ def figure(d, cx: float, cy: float, z: float, skin: tuple, face: str, walking: b
     wave = 1.8 * math.sin(t * 6) if face == "listen" else 0
     box(0, 10.95 - lift - wave, 3.1, 14.05 - lift - wave)
     box(20.9, 10.95 - (4 if face == "think" else lift) + wave, 24, 14.05 - (4 if face == "think" else lift) + wave)
+    if look.PET == "cat":  # pointed ears and a tail that sways
+        for i in range(3):
+            box(3 + i * 0.9, 4 - i * 1.1, 8 - i * 1.2, 5.2 - i * 1.1), box(16 + i * 1.2, 4 - i * 1.1, 21 - i * 0.9, 5.2 - i * 1.1)
+        sway = 0.8 * math.sin(t * 3)
+        box(21, 14.6, 23.4, 16.4), box(22.2 + sway, 6.4, 24 + sway, 9.6)
+    elif look.PET == "bunny":  # long ears, one of them bends
+        bend = 0.7 * math.sin(t * 2.4)
+        box(5.4, -1.8, 8.6, 5.2), box(15.4, 0.2, 18.6, 5.2), box(16.4 + bend, -1.8, 19.6 + bend, 0.4)
+        box(6.4, -0.6, 7.6, 4, (*(round(c + (255 - c) * 0.5) for c in skin[:3]), 255))
+    elif look.PET == "robot":  # an aerial with a light, and a plate
+        box(11.4, 1.6, 12.6, 5), box(10.6, 0, 13.4, 2, (255, 214, 120, 255) if still or int(t * 2) % 2 else (240, 120, 60, 255))
+        box(1.8, 7, 3.2, 10), box(20.8, 7, 22.2, 10)
+    elif look.PET == "octopus":  # a round head and more arms
+        box(5, 3, 19, 5.2), box(8, 1.6, 16, 3.2)
+        for i, x in enumerate((9.6, 12.9)):
+            box(x, 17, x + 1.5, 20.4 - 1.2 * max(0, math.sin(t * 5 + i * 2)))
     box(3, 5, 21, 17.1)
     for x in (1.6, 6.2, 14.6, 19.2) if sits else ():  # sitting: the feet point forward
         box(x, 16.4, x + 3.2, 18, up=max(0, hop - 0.4))  # in a jump they come along
@@ -158,7 +175,7 @@ class Pet:
         h = u.GetForegroundWindow()
         at = monitors.areas()
         x0, y0, x1, y1 = at[monitors.on(h, at)] if h else at[0]
-        k = (u.GetDpiForWindow(ctypes.c_void_p(h)) or 96) / 96
+        k = (u.GetDpiForWindow(ctypes.c_void_p(h)) or 96) / 96 * look.ZOOM
         if k != self.k:
             self.build(k)
         self.text = text or self.words
@@ -178,7 +195,7 @@ class Pet:
             return [round(self.x), self.y]
         h, at = u.GetForegroundWindow(), monitors.areas()
         x0, y0, x1, y1 = at[monitors.on(h, at)] if h else at[0]
-        k = (u.GetDpiForWindow(ctypes.c_void_p(h)) or 96) / 96
+        k = (u.GetDpiForWindow(ctypes.c_void_p(h)) or 96) / 96 * look.ZOOM
         wide, high = round(self.W * k), round(self.H * k)
         return [x0 - round(60 * k) if "left" in where else x1 - wide + round(60 * k), y0 - round(50 * k) if "top" in where else y1 - high]
 
@@ -199,7 +216,7 @@ class Pet:
         """Appears on its place, moved back inside when that monitor is gone."""
         at = monitors.areas()
         if not self.k:
-            self.build(u.GetDpiForSystem() / 96)
+            self.build(u.GetDpiForSystem() / 96 * look.ZOOM)
         x, y = self.sit
         mx, my = x + self.w // 2, y + self.h - round(20 * self.k)
         if not any(a <= mx < c and b <= my < d for a, b, c, d in at):

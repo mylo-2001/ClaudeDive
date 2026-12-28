@@ -20,7 +20,10 @@ import fx
 
 u = ctypes.windll.user32
 el = button.GREEK
-PAPER, INK, SOFT, LINE, CLAY, DEEP, TEAL = (250, 249, 245), (28, 27, 26), (94, 92, 86), (225, 222, 212), (217, 119, 87), (176, 74, 44), (28, 122, 168)
+import look
+
+PAPER, INK, SOFT, LINE, CLAY, DEEP, TEAL = look.PANEL
+GREY = tuple((a + b) // 2 for a, b in zip(SOFT, LINE)) if look.NOW["set"] != "ocean" else (150, 147, 138)
 say = lang.say
 PARTS = [
     ("screen", say("Οθόνη, ποντίκι και πληκτρολόγιο", "Screen, mouse and keyboard"),
@@ -64,7 +67,7 @@ NOTES = [
 ]
 
 
-WHOLE, ROWS = ("claude", "command", "skill", "away", "update", "routine"), 15  # questions that show all of their text, and the lines of one page
+WHOLE, ROWS = ("claude", "command", "skill", "away", "update", "routine", "live", "meeting", "recipe", "share", "undo"), 15  # questions that show all of their text, and the lines of one page
 
 
 class Panel:
@@ -79,7 +82,7 @@ class Panel:
         u.MonitorFromPoint.restype = ctypes.c_void_p
         dx, dy = w.UINT(96), w.UINT(96)
         ctypes.windll.shcore.GetDpiForMonitor(ctypes.c_void_p(u.MonitorFromPoint(w.POINT(int(at[0]), int(at[1])), 2)), 0, ctypes.byref(dx), ctypes.byref(dy))
-        self.k = min(dx.value / 96, (y2 - y1 - 30) / (860 if self.ask else 845))
+        self.k = min(dx.value / 96 * look.ZOOM, (y2 - y1 - 30) / (860 if self.ask else 845))
         self.fonts = {}
         self.page, self.pages = 0, 1
         self.on = {n: bool(o.get("have", {}).get(n)) for n, _, _ in PARTS} | {"screen": True}
@@ -168,7 +171,7 @@ class Panel:
             what = "" if self.o["what"] == "?" else f"«{self.o['what'].strip(chr(39))[:60]}»"
             kind = self.o.get("kind")
             y = put({"delete": say(f"Να σβήσω {what};", f"Delete {what}?"), "run": say(f"Να ανοίξω το πρόγραμμα {what};", f"Start the program {what}?"),
-                          "claude": say("Να το ξεκινήσω στο Claude Code;", "Start this in Claude Code?"), "command": say("Να τρέξω αυτή την εντολή;", "Run this command?"), "link": say("Να το κάνω;", "Shall I do this?"), "routine": say("Να το προγραμματίσω;", "Schedule this?"), "skill": say("Να το βάλω στα skills σου;", "Add this to your skills?"), "update": say("Να βάλω τη νέα έκδοση;", "Install the new version?"), "away": say("Να το βγάλω από τα skills σου;", "Take this out of your skills?")}.get(
+                          "claude": say("Να το ξεκινήσω στο Claude Code;", "Start this in Claude Code?"), "command": say("Να τρέξω αυτή την εντολή;", "Run this command?"), "link": say("Να το κάνω;", "Shall I do this?"), "routine": say("Να το προγραμματίσω;", "Schedule this?"), "live": say("Να κοιτάω ζωντανά;", "Shall I watch live?"), "meeting": say("Να κρατήσω σημειώσεις;", "Shall I take notes?"), "recipe": say("Συνταγή από άλλον", "A recipe from somebody else"), "share": say("Να γίνει αρχείο για άλλους;", "Make a file for others?"), "undo": say("Να το γυρίσω πίσω;", "Put this back?"), "skill": say("Να το βάλω στα skills σου;", "Add this to your skills?"), "update": say("Να βάλω τη νέα έκδοση;", "Install the new version?"), "away": say("Να το βγάλω από τα skills σου;", "Take this out of your skills?")}.get(
                 kind, say(f"Να πατήσω {what or 'αυτό το κουμπί χωρίς όνομα'};", f"Press {what or 'this button without a name'}?")), 78, 18, 17, INK, 296, True)
             if kind in WHOLE:  # all of it, so the yes is for what is really written here
                 y = self.whole(put, y + 3) + 4
@@ -288,14 +291,14 @@ class Panel:
 
             def switch(d, W, H, t=t, name=name):
                 locked = name == "screen"
-                d.rounded_rectangle((2 * z, 2 * z, W - 2 * z, H - 2 * z), (H - 4 * z) / 2, fill=mix((150, 147, 138), (133, 160, 172) if locked else TEAL, t))
+                d.rounded_rectangle((2 * z, 2 * z, W - 2 * z, H - 2 * z), (H - 4 * z) / 2, fill=mix(GREY, (133, 160, 172) if locked else TEAL, t))
                 r, pull = H / 2 - 5 * z, math.sin(math.pi * min(1, max(0, t))) * 4 * z
                 cx = 2 * z + (H - 4 * z) / 2 + t * (W - H)
                 d.rounded_rectangle((cx - r - pull, H / 2 - r, cx + r + pull, H / 2 + r), r, fill=(255, 255, 255))
                 if focus == name or self.warm.get(name, 0) > 0.05:
                     d.rounded_rectangle((0, 0, W - 1, H - 1), H / 2, outline=INK if focus == name else mix(PAPER, TEAL, self.warm[name]), width=round(1.3 * z))
             piece(x + wide - 64, y + tall / 2 - 15, 50, 30, switch)
-        labels = {"no": say("Όχι", "No") if self.ask else say("Όχι τώρα", "Not now"), "yes": {"delete": say("Ναι, σβήσ’ το", "Yes, delete it"), "run": say("Ναι, άνοιξέ το", "Yes, start it"), "claude": say("Ναι, ξεκίνα", "Yes, start"), "routine": say("Ναι", "Yes"), "skill": say("Ναι, βάλ' το", "Yes, add it"), "update": say("Ναι, βάλ' τη", "Yes, install it"), "away": say("Ναι, βγάλ' το", "Yes, take it out"), "command": say("Ναι, τρέξ’ την", "Yes, run it"), "link": say("Ναι, κάν’ το", "Yes, do it")}.get(self.o.get("kind"), say("Ναι, πάτα το", "Yes, press it")) if self.ask else say("Συμφωνώ", "I agree"),
+        labels = {"no": say("Όχι", "No") if self.ask else say("Όχι τώρα", "Not now"), "yes": {"delete": say("Ναι, σβήσ’ το", "Yes, delete it"), "run": say("Ναι, άνοιξέ το", "Yes, start it"), "claude": say("Ναι, ξεκίνα", "Yes, start"), "routine": say("Ναι", "Yes"), "live": say("Ναι, κοίτα", "Yes, watch"), "meeting": say("Ναι, συμφωνούν όλοι", "Yes, all agree"), "recipe": say("Ναι", "Yes"), "share": say("Ναι", "Yes"), "undo": say("Ναι, γύρισέ το", "Yes, put it back"), "skill": say("Ναι, βάλ' το", "Yes, add it"), "update": say("Ναι, βάλ' τη", "Yes, install it"), "away": say("Ναι, βγάλ' το", "Yes, take it out"), "command": say("Ναι, τρέξ’ την", "Yes, run it"), "link": say("Ναι, κάν’ το", "Yes, do it")}.get(self.o.get("kind"), say("Ναι, πάτα το", "Yes, press it")) if self.ask else say("Συμφωνώ", "I agree"),
                   "all": say("Κλείσ’ τα όλα", "All off") if all(self.on.values()) else say("Άνοιξέ τα όλα", "Turn all on")}
         if self.page < self.pages - 1:
             labels["yes"] = say(f"Συνέχεια {self.page + 1}/{self.pages}", f"Go on {self.page + 1}/{self.pages}")
@@ -304,7 +307,7 @@ class Panel:
                 continue
             x, y, wide, tall = self.spots[name]
             t, main = self.warm.get(name, 0), name == "yes"
-            low, high = (DEEP, (28, 100, 134)) if main else (PAPER, (236, 232, 221))
+            low, high = (DEEP, (28, 100, 134) if look.NOW["set"] == "ocean" else mix(DEEP, (0, 0, 0), 0.28)) if main else (PAPER, mix(PAPER, LINE, 0.62))
 
             def plate(d, W, H, t=t, main=main, low=low, high=high, name=name):  # the other colour rises like water, as on the button
                 box, r = (2 * z, 2 * z, W - 2 * z, H - 2 * z), 11 * z
@@ -318,7 +321,7 @@ class Panel:
                     f.polygon([(0, H), *((X, top + wave * math.sin(X / (9 * z) + now * 7)) for X in range(0, W + 1, 6)), (W, H)], fill=high)
                 d._image.paste(fill, (0, 0), mask)
                 if not main and name != "all":
-                    d.rounded_rectangle(box, r, outline=(150, 147, 138), width=round(1.2 * z))
+                    d.rounded_rectangle(box, r, outline=GREY, width=round(1.2 * z))
                 if focus == name:
                     d.rounded_rectangle((0, 0, W - 1, H - 1), r + 2 * z, outline=INK, width=round(1.4 * z))
             piece(x, y, wide, tall, plate)
