@@ -133,6 +133,12 @@ To remove everything, double click **Remove ClaudeDive**. It asks separately whe
 - Subtitles are heard by a speech model on your PC, so a word may be wrong. With music under the voice it finds no pauses to cut.
 - Hand signs need extra files that this package does not include.
 
+## The first film
+
+<a href="media/claudedive.mp4"><img src="media/first-film.webp" width="420" alt="The first film: the creature dives and fills in a form, makes a table, turns up the music and opens the visualizer"></a>
+
+Made before the one at the top. Its windows are drawn and the test result in it is staged, not a real run. [Watch it with sound](media/claudedive.mp4)
+
 ## Thanks
 
 [whisper.cpp](https://github.com/ggml-org/whisper.cpp) for speech, [FFmpeg](https://ffmpeg.org) for sound, and [auto-backlight-for-thinkpad](https://github.com/pspatel321/auto-backlight-for-thinkpad) and [kb_light](https://github.com/valinet/kb_light) for how ThinkPad keyboard lights are reached.
