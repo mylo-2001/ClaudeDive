@@ -104,7 +104,7 @@ if MAC:
                 self.win.orderOut_(None)
                 self.win.close()
                 self.win = None
-else:
+elif os.name != "nt":  # Windows draws its own; there this file only has to load
     from Xlib import X, Xatom, display
     from Xlib.ext import randr, shape
 
@@ -225,7 +225,8 @@ def put(self, rgb: np.ndarray, alpha: np.ndarray, x: int, y: int, opacity: float
     self.raw(out.tobytes(), int(x), int(y), opacity)
 
 
-Layer.put = put
+if os.name != "nt":
+    Layer.put = put
 
 
 def screen() -> tuple[int, int, int, int]:

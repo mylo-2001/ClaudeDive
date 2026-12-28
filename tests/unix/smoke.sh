@@ -25,9 +25,11 @@ else:
     import backends.linux.x11
 assert b.protected("electron", ("Bitwarden",)) and b.protected("com.apple.keychainaccess") and not b.protected("xclock", ("XClock",))
 print("PARTS OK", chrome.where())' 2>&1)" 'PARTS OK'
+want 'the window shows what it should' "$("$py" "$here/tests/unix/window.py" "$out" 2>&1 | tee "$out/seen.txt")" ' RIGHT'
+sleep 2; pkill -f 'claudedive-data/page|ClaudeDive/page' ; sleep 2
 # the window: it must open, stay, and leave nothing behind
 claudedive > "$out/window.txt" 2>&1 & w=$!
-sleep 12
+sleep 25
 if [ "$(uname)" = Darwin ]; then screencapture -x "$out/window.png" 2>/dev/null; elif command -v import > /dev/null; then import -window root "$out/window.png"; fi
 if kill -0 $w 2>/dev/null; then echo "ok    window stays open"; else echo "WRONG window ended: $(tail -5 "$out/window.txt")"; bad=$((bad+1)); fi
 want 'second start is refused or wakes the first' "$(claudedive 2>&1; echo "code $?")" 'code'

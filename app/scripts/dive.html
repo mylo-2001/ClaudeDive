@@ -3,6 +3,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data:">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 -7 30 30'%3E%3Cpath fill='%23d97757' d='M3 0h18v6h3v3h-3v3h-1.5v3H18v-3h-1.5v3H15v-3H9v3H7.5v-3H6v3H4.5v-3H3V9H0V6h3z'/%3E%3Cpath d='M6 3h1.9v3H6zM16.1 3H18v3h-1.9z'/%3E%3C/svg%3E">
 <style>
+.wait{background:#0d1719}.wait>*{visibility:hidden}  /* nothing half-made is seen before the first message */
 :root{--crab:#d97757;--teal:#5cc8c4;--spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1.004 83.8%,1);--soft:cubic-bezier(.32,.72,0,1)}
 *{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}[hidden]{display:none!important}
 .eyes{transform-origin:50% 4.5px;animation:blink 5.2s infinite}@keyframes blink{0%,95.5%,100%{transform:none}97.5%{transform:scaleY(.1)}}
@@ -77,7 +78,7 @@ textarea{resize:none;background:none;border:0;outline:0;width:100%;display:block
 @media (max-width:760px){.mac #island.on{width:calc(100vw - 28px);margin-left:calc(50vw*-1 + 14px)}.tux #hint{display:none}.tux #dock button{padding:2px 7px}.mac #feed{padding:104px 16px 16px}}
 @media (max-width:500px){.mac #low{padding:0 14px 14px}.mac #dock{gap:4px;padding:6px 7px;border-radius:20px}.mac #dock button,.mac #dock button svg{width:min(42px,calc((100vw - 74px)/8));height:min(42px,calc((100vw - 74px)/8))}}
 </style></head>
-<body><main id="main">
+<body class="wait"><main id="main">
 <div id="sea" aria-hidden="true"><i></i><i></i></div>
 <button id="island" type="button"><svg class="pal" viewBox="0 0 24 15.500" aria-hidden="true"><path class="leg" fill="#d97757" d="M4.500 9H6v6H4.500zM15 9h1.500v6H15z"/><path class="leg b" fill="#d97757" d="M7.500 9H9v6H7.500zM18 9h1.500v6H18z"/><path fill="#d97757" d="M3 0h18v6h3v3h-3v3H3V9H0V6h3z"/><path class="eyes" fill="#1c1512" d="M6 3h1.900v3H6zM16.100 3H18v3h-1.900z"/></svg><div class="in"><b id="ib">ClaudeDive</b><span id="is"></span></div><svg class="ring" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="12.500"/><circle cx="15" cy="15" r="12.500"/></svg></button>
 <section id="feed" tabindex="-1"><div>

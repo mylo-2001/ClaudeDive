@@ -27,13 +27,19 @@ sys.path[:0] = [str(HERE), str(HERE.parent.parent / "server")]
 import battle  # noqa: E402
 import chrome  # noqa: E402
 import lang  # noqa: E402
-import server  # noqa: E402
+try:
+    import server  # noqa: E402
+except ModuleNotFoundError:
+    if os.name != "nt":
+        raise
+    from types import SimpleNamespace
+    server = SimpleNamespace(KINDS=(), DO={})  # Windows never runs this file; an update there only loads it, and has no server folder
 import surf  # noqa: E402
 import waves  # noqa: E402
 from rules import PRIVATE, SHUT, Stop, hush, plain  # noqa: E402
 
 say = lang.say
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 SHOWN = {".html", ".htm", ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".txt", ".md", ".csv", ".json", ".mp4", ".mov", ".webm", ".mkv", ".mp3", ".wav", ".docx", ".xlsx", ".pptx", ".odt", ".ods"}  # what one press may open
 SORT = """You get one wish of a person to an assistant on their computer. Answer ONLY one line of JSON, nothing else:
 {"kind": "ask", "text": "the wish, complete, in the words of the person"}
@@ -478,7 +484,7 @@ def window() -> int:
     except chrome.Trouble:
         print(say("Χρειάζομαι Chrome, Edge ή Chromium για το παράθυρό μου.", "I need Chrome, Edge or Chromium for my window."))
         return 1
-    if not app.win.ready():
+    if not app.win.ready(75):  # the very first start of Chrome on a computer can take long
         print(say("Δεν άνοιξε το παράθυρο.", "The window did not open."))
         return 1
     for _ in range(2):

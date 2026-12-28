@@ -310,7 +310,7 @@ def window(o: dict) -> None:
         place, calm = (wide, high, x1 / k + ((x2 - x1) / k - wide) / 2, y1 / k + ((y2 - y1) / k - high) / 2), fx.calm()
     game = Game(lambda x: win.tell(x), battle_crown.signer())
     win = chrome.Page(page, SAVE.parent / "battle-window", lambda x: game.q.put(("page", x)), "G", place)
-    if not win.ready():
+    if not win.ready(75):
         raise SystemExit(1)
     game.begin(o.get("go", ""), o.get("take"), calm)
     try:

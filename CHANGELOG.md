@@ -1,5 +1,13 @@
 # Changes
 
+## 1.0.1
+
+**Corrected**
+- `/update` from 0.8.0 stopped at 1.0.0 without changing anything. It goes from 0.8.0 to 1.0.1.
+- On Linux and Mac the window showed an unfinished page while Chrome started for the first time on that computer. Now it shows nothing until it is ready, and it waits longer for a slow start.
+
+**Tests:** every change is now installed and used on a fresh Linux and a fresh Mac computer of GitHub, with a stand-in for Claude.
+
 ## 1.0.0
 
 **New**
