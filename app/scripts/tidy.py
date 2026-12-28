@@ -1,8 +1,8 @@
 """Sorting a folder: first a list of what would go where, then the yes, then the moves. Nothing is deleted, renamed or overwritten, and all of it goes back."""
 from __future__ import annotations
 
+import os
 import re
-import shutil
 import time
 from pathlib import Path
 
@@ -23,11 +23,15 @@ SORTS = (
     (say("Εγκαταστάσεις", "Installers"), {".exe", ".msi", ".msix", ".appx"}),
     (say("Κώδικας", "Code"), {".py", ".js", ".ts", ".tsx", ".jsx", ".html", ".css", ".json", ".xml", ".sql", ".sh", ".ps1", ".bat", ".java", ".c", ".cpp", ".cs", ".php", ".yml", ".yaml"}),
 )
+NO = re.compile(r"(?i)(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?")
+WORK = {".git", ".svn", ".hg", "package.json", "pyproject.toml", "requirements.txt", "cargo.toml", "go.mod", "pom.xml", "build.gradle", "composer.json", "gemfile", "makefile", "cmakelists.txt", "dockerfile", "node_modules", ".venv", "venv"}
 VERB = r"(?:τακτοποιησ\w*|οργανωσ\w*|συμμαζεψ\w*|ταξινομησ\w*|taktopoihse|taktopoiise|tidy(?: up)?|organi[sz]e|sort|clean up)"
 RULE = re.compile(rf"(?:claude,? )?(?:μπορεισ να |can you |please )?{VERB}(?: (?:μου|me|my|the|τα|τισ|την|το|τον|αρχεια|files|φακελο|folder|στα|στισ|στην|στον|in|of|αυτον|this))*(?: (?P<f>.+?))?(?: (?:φακελο|folder))?(?: (?:ανα|κατα|με βαση|συμφωνα με|σε φακελουσ|by|into|per) (?P<by>.+))?")
 
 
 def parse(raw: str) -> tuple[str, str] | None:
+    if len(raw) > 240:
+        return None
     t = re.sub(r"\s+", " ", s.plain(raw)).strip(" .!;,·?")
     if not (m := RULE.fullmatch(t)) or re.search(r"(?:mails?|email|inbox|εισερχομεν|καρτελ|tabs?\b|παραθυρ|window|ημερολογ|calendar|κωδικα|code\b|excel|στηλ|λιστα|list|σημειωσ|notes|και )", t):
         return None
@@ -66,7 +70,7 @@ def plan(folder: Path, by: str, going) -> dict[str, list[Path]]:
     for name, nums in got.items():
         name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', " ", str(name)).strip(" .")[:50]
         for i in nums if isinstance(nums, list) else ():
-            if name and isinstance(i, int) and 0 <= i < len(rows) and i not in used:
+            if name and not NO.fullmatch(name) and isinstance(i, int) and 0 <= i < len(rows) and i not in used:
                 used.add(i)
                 out.setdefault(name, []).append(rows[i])
     return out
@@ -82,6 +86,27 @@ def shown(folder: Path, parts: dict[str, list[Path]], stay: int) -> str:
     return "\n".join(rows)
 
 
+def works(folder: Path) -> bool:
+    """A project or a program that runs from here: it needs its files where they are."""
+    names = {x.name.lower() for x in folder.iterdir()}
+    ends = {Path(n).suffix for n in names}
+    return bool(names & WORK) or ".sln" in ends or ".csproj" in ends or ".exe" in ends and ".dll" in ends
+
+
+def goals(folder: Path, parts: dict[str, list[Path]]) -> dict[str, Path]:
+    """The folder for each group, all checked before the question: nothing can fail in the middle for that."""
+    import files
+    out = {}
+    for name in parts:
+        to = files.own(folder / name)
+        if to.is_file():
+            to = files.own(folder / f"{name} 2")
+        if to.is_file() or os.path.lexists(to) and Path(os.path.realpath(to)).parent != Path(os.path.realpath(folder)):  # a link to somewhere else
+            raise s.Stop(say(f"Το «{name}» δείχνει αλλού, δεν βάζω αρχεία εκεί", f"“{name}” leads somewhere else, I put no files there"))
+        out[name] = to
+    return out
+
+
 def do(live, text: str, turn: int) -> None:
     import files
     live.need_files()
@@ -89,52 +114,57 @@ def do(live, text: str, turn: int) -> None:
     going = lambda: turn == live.turn and not s.HALT.is_set()
     folder = files.one(where, True)[0] if where else files.explorer()[0] or files.place("downloads")
     folder = files.own(folder)
-    if not folder.is_dir() or folder == Path.home() or folder == Path(folder.anchor) or (folder / ".git").exists() or (folder / "package.json").exists():
+    if not folder.is_dir() or folder == Path.home() or folder == Path(folder.anchor) or works(folder):
         raise s.Stop(say("Αυτόν τον φάκελο δεν τον τακτοποιώ, κάτι μπορεί να χαλάσει", "I do not sort this folder, something could break"))
     live.show(say("Φτιάχνω το πλάνο", "Making the plan"), "work")
     parts = plan(folder, by, going)
     n = sum(map(len, parts.values()))
     if not n:
         raise s.Stop(say(f"Δεν βρήκα κάτι να τακτοποιήσω στο «{folder.name}»", f"I found nothing to sort in “{folder.name}”"))
+    targets = goals(folder, parts)
     stay = sum(f.is_file() for f in folder.iterdir()) - n
     if not live.sure("tidy", shown(folder, parts, stay), str(folder)):
         raise s.Stop(say("Εντάξει, δεν πείραξα τίποτα", "All right, I touched nothing"))
     done, made, missed = [], [], 0
-    for name, fs in parts.items():
-        to = files.own(folder / name)
-        if to.is_file():
-            to = folder / f"{name} 2"
-        if not to.exists():
-            to.mkdir()
-            made.append(to)
-        for f in fs:
-            if not going():
-                break
-            goal = files.free(to / f.name)
-            try:
-                shutil.move(str(f), str(goal))
-                done.append((goal, f))
-            except OSError:  # open in a program
-                missed += 1
 
     def back() -> bool:
-        good = True
-        for now, was in reversed(done):
+        for x in reversed(done[:]):
+            now, was = x
             try:
-                if not now.exists():
-                    good = False
-                    continue
-                shutil.move(str(now), str(files.free(was)))
+                os.rename(now, files.free(was))  # in the same folder, so it is one step: it goes whole or not at all
+                done.remove(x)
             except OSError:
-                good = False
+                pass  # open in a program: it stays on the list for the next time
         for d in made:
             try:
                 d.rmdir()  # only an empty one goes
             except OSError:
                 pass
-        return good
-    job = [(say(f"{len(done)} αρχεία στο «{folder.name}»", f"{len(done)} files in “{folder.name}”"), back)]
-    live.did, live.did_now, live.way = job, True, job
+        if done:
+            live.did, live.did_now = job, True
+        return not done
+    job = [(say(f"αρχεία στο «{folder.name}»", f"files in “{folder.name}”"), back)]
+    live.did, live.did_now, live.way = job, True, job  # before the first one moves
+    for name, fs in parts.items():
+        if not going():
+            break
+        to = targets[name]
+        try:
+            if not to.exists():
+                to.mkdir()
+                made.append(to)
+        except OSError:
+            missed += len(fs)
+            continue
+        for f in fs:
+            if not going():
+                break
+            goal = files.free(to / f.name)
+            try:
+                os.rename(f, goal)
+                done.append((goal, f))
+            except OSError:  # open in a program
+                missed += 1
     files.SEEN["at"] = 0
     live.answer(say(f"Τακτοποίησα {len(done)} αρχεία σε {len(parts)} φακέλους.", f"Sorted {len(done)} files into {len(parts)} folders.") + (say(f" {missed} ήταν ανοιχτά και έμειναν.", f" {missed} were open and stayed.") if missed else "")
                 + say("\nΠες «γύρνα το πίσω» για να γίνει όπως πριν.", "\nSay “put it back” to have it as before."), hold=14)

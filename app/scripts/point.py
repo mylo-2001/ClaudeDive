@@ -20,6 +20,8 @@ TABLE = re.compile(r"(?:claude,? )?(?:βαλ\w*|παρ\w*|αντ[εi]γραψ\w*
 
 
 def parse(raw: str) -> tuple[str, str] | None:
+    if len(raw) > 240:
+        return None
     t = re.sub(r"\s+", " ", re.sub(r"['’`]", " ", s.plain(raw))).strip(" .!;,·?")
     if ASK.fullmatch(t):
         return "point", raw
@@ -38,8 +40,9 @@ def point(live, text: str, turn: int) -> None:
     """The place where the mouse last rested outside of ClaudeDive's own windows."""
     if live.eyes and live.eyes.on or not live.pointed or time.time() - live.pointed[2] > 60:
         return live.brain.ask(text, turn)  # they show something to the camera, or the mouse was nowhere
-    x, y, _ = live.pointed
-    h = under(x, y)
+    x, y, _, h = live.pointed
+    if not h or under(x, y) != h:
+        raise s.Stop(say("Άλλαξε το παράθυρο εκεί. Δείξε το ξανά με το ποντίκι", "The window there changed. Point at it again"))
     import uia
     try:
         c = uia.at(x, y) or {}
@@ -59,7 +62,7 @@ def point(live, text: str, turn: int) -> None:
 def grab(live, text: str, turn: int) -> None:
     t = s.plain(text)
     words = bool(re.search(r"κειμενο|\btext\b|keimeno", t))
-    h = live.target()
+    h = live.front()
     live.show(say("Το διαβάζω από την εικόνα", "Reading it from the picture"), "work")
     pic = once.window(live, h, 2000)
     got = once.found(once.ask(
@@ -78,7 +81,6 @@ def grab(live, text: str, turn: int) -> None:
         raise s.Stop(say("Δεν βρήκα πίνακα εκεί", "I found no table there"))
     # a cell from a picture must not become a formula when it is pasted
     safe = lambda c: str(c).replace(".", ",") if isinstance(c, float) and lang.CODE != "en" else str(c) if not isinstance(c, str) else "'" + c if re.match(r"[=+\-@]", c) else c
-    once.copy("\r\n".join("\t".join(safe(c) for c in r) for r in rows))
     odd = sum(c == "?" for r in rows for c in r)
     tell = say(f"{len(rows)} γραμμές. Διαβάστηκαν από εικόνα, έλεγξε τα νούμερα", f"{len(rows)} rows. They were read from a picture, check the numbers") + (say(f". {odd} δεν διαβάζονταν", f". {odd} could not be read") if odd else "")
     if re.search(r"excel|εξελ|csv", t):
@@ -90,4 +92,5 @@ def grab(live, text: str, turn: int) -> None:
         papers.xlsx(f, "", rows)
         os.startfile(str(f))
         return live.answer(f"{f.name}\n{tell}", hold=14)
+    once.copy("\r\n".join("\t".join(safe(c) for c in r) for r in rows))
     live.answer(tell + say(". Τον αντέγραψα, κάνε Ctrl+V", ". Copied, press Ctrl+V"), hold=12)

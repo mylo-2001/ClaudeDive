@@ -19,15 +19,19 @@ import screen as s
 say = lang.say
 HOURS, MOST, REST = 2 * 3600, 500, 8 * 60
 CARD = re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)")
-KEYS = re.compile(r"\b(?:sk|pk|ghp|gho|xox[a-z]|AKIA|AIza)[-_A-Za-z0-9]{12,}|\beyJ[\w-]{20,}")
+KEYS = re.compile(r"\b(?:sk|pk|rk|gh[a-z]|github_pat|glpat|npm|hf|xox[a-z]|AKIA|ASIA|AIza|SG)[-_.A-Za-z0-9]{12,}|\beyJ[\w-]{20,}|\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b|://[^/\s:@]+:[^/\s@]+@"
+                  r"|(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[a-z])(?=[\w-]*[A-Z])[\w-]{24,}|(?<![\w-])(?=[a-f0-9-]*\d)[a-f0-9-]{32,}(?![\w-])|BEGIN [A-Z ]*PRIVATE KEY")
 
 
 def clean(rows) -> str:
-    out = []
+    out, beside = [], 0
     for x in rows:
+        beside -= 1
         x = " ".join("".join(c for c in str(x) if c.isprintable()).split())[:240]
-        if len(x) > 2 and not s.hush(x) and not CARD.search(x) and not KEYS.search(x) and x not in out:
+        if len(x) > 2 and not (secret := s.hush(x)) and beside < 0 and not CARD.search(x) and not KEYS.search(x) and x not in out:
             out.append(x)
+        elif len(x) <= 60 and s.hush(x):
+            beside = 2  # the value stands next to its name
     return " · ".join(out)[:2500]
 
 
@@ -41,7 +45,11 @@ def address(h: int) -> str:
         return ""
     t = t if "://" in t else "https://" + t
     m = re.fullmatch(r"(https?://(?:[\w-]+\.)+[a-z]{2,}(?::\d+)?(?:/[^\s?#]*)?)(\?v=[\w-]{6,20})?.*", t, re.I)  # the number of a video is needed to find it again
-    return m[1] + (m[2] or "") if m else ""
+    if not m or __import__("sight").PRIVATE.search(s.plain(m[1])) or s.hush(m[1]):
+        return ""
+    if KEYS.search(m[1]) or any(len(p) > 18 and re.search(r"\d", p) and "-" not in p for p in m[1].split("/")[3:]):  # a link that is itself a key
+        return "/".join(m[1].split("/")[:3])
+    return m[1] + (m[2] or "")
 
 
 class Watch(threading.Thread):
@@ -56,8 +64,8 @@ class Watch(threading.Thread):
         while not self.off:
             try:
                 self.look(time.time())
-            except (s.Stop, OSError, ValueError, RuntimeError):
-                pass  # a window went away while it was read
+            except Exception:  # a window went away while it was read; the thread has to live, it also clears the memory
+                pass
             time.sleep(3)
 
     @staticmethod
@@ -66,28 +74,39 @@ class Watch(threading.Thread):
 
     def look(self, t: float) -> None:
         import sight
+        have = self.live.keep.get("agreed") or {}
+        if not have.get("recall"):
+            self.rows.clear()  # first of all, whatever happens below
+        while self.rows and t - self.rows[0]["at"] > HOURS:
+            self.rows.popleft()
+        if not have:
+            return None  # nobody agreed to anything yet
         h, calm = s.u.GetForegroundWindow() or 0, self.still()
         title = s.title(h) if h else ""
         if words := self.drift.look(self.live, h, title, t):
             self.live.nudge(words)
         self.away(t, calm)
-        while self.rows and t - self.rows[0]["at"] > HOURS:
-            self.rows.popleft()
-        if not self.live.keep.get("agreed", {}).get("recall"):
-            return self.rows.clear()
+        if not have.get("recall"):
+            return None
         if modes.now(self.live) == "gaming" or calm > 120 or not h or s.exe(h) in ("python", "pythonw", "explorer", "lockapp", "searchhost") or sight.private(h, self.live.allowed("code")) \
                 or s.exe(h) in s.BROWSERS and not self.live.allowed("browsers"):
             return None
         if (h, title) == self.last[:2] and t - self.last[2] < 30:
             return None
         self.last = (h, title, t)
-        cs = [c for c in s.controls(h)[:500] if not c["password"] and c["name"] and c["type"] in ("Text", "Document", "Hyperlink", "ListItem", "DataItem", "TabItem", "Header", "Edit", "Custom", "Group")]
-        text = clean(c["name"] for c in cs)
+        items = s.controls(h)
+        if sight.closed(h, items):
+            return None
+        cs = [c for c in items[:500] if not c["password"] and c["name"] and c["type"] in ("Text", "Document", "Hyperlink", "ListItem", "DataItem", "TabItem", "Header", "Edit", "Custom", "Group")]
+        text, url = clean(c["name"] for c in cs), address(h) if s.exe(h) in s.BROWSERS else ""
+        if s.title(h) != title or sight.private(h, self.live.allowed("code")) or not (self.live.keep.get("agreed") or {}).get("recall"):  # another page came while it was read
+            self.last = (0, "", 0.0)
+            return None
         if self.rows and self.rows[-1]["title"] == title and self.rows[-1]["app"] == s.exe(h):
             old = self.rows[-1]
             old["to"], old["text"] = t, clean([*old["text"].split(" · "), *text.split(" · ")])
             return None
-        self.rows.append({"at": t, "to": t, "app": s.exe(h), "title": clean([title]), "text": text, "url": address(h) if s.exe(h) in s.BROWSERS else ""})
+        self.rows.append({"at": t, "to": t, "app": s.exe(h), "title": clean([title]), "text": text, "url": url})
 
     # --- while nobody was here
     def windows(self) -> dict[int, str]:
@@ -111,8 +130,10 @@ class Watch(threading.Thread):
                 if h not in self.before or title != self.before[h] and re.search(r"error|σφαλμα|failed|απετυχ|complete|finished|ολοκληρ|done|100 ?%", s.plain(title)):
                     self.new.setdefault(h, (t, title, s.exe(h)))
         elif self.gone:
-            self.report = {"from": self.gone, "to": t, "windows": list(self.new.values()), "files": self.files(self.gone)}
-            self.gone = 0.0
+            since, self.gone = self.gone, 0.0
+            self.report = {"from": since, "to": t, "windows": list(self.new.values()), "files": []}
+            if self.live.allowed("files"):
+                self.report["files"] = self.files(since)
 
 
 AGO = re.compile(r"πριν (?:απο )?(?:(?P<h>μια|1|δυο|2)? ?ωρ\w+|(?P<half>μιση) ωρα|(?P<m>\d{1,3}|πεντε|δεκα|εικοσι|λιγο|λιγα)(?: λεπτα)?)|(?:(?P<e>\d{1,3}|an?|half an|two) (?P<u>minutes?|hours?) ago)")
@@ -122,6 +143,8 @@ LOST = re.compile(r"(?:claude,? )?(?:τι (?:εχασα|εγινε οσο ελε
 
 
 def parse(raw: str) -> tuple[str, str] | None:
+    if len(raw) > 240:
+        return None
     t = re.sub(r"\s+", " ", s.plain(raw)).strip(" .!;,·?")
     if LOST.fullmatch(t):
         return "missed", ""

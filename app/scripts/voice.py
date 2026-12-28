@@ -1143,11 +1143,19 @@ class Live:
 
     @staticmethod
     def window(**o) -> subprocess.Popen:
-        return s.tie(subprocess.Popen([sys.executable, str(Path(__file__).with_name("panel.py")), json.dumps(o)], stdin=subprocess.DEVNULL,
-                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", creationflags=QUIET))
+        p = s.tie(subprocess.Popen([sys.executable, str(Path(__file__).with_name("panel.py")), "-"], stdin=subprocess.PIPE,
+                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", creationflags=QUIET))
+        try:
+            p.stdin.write(json.dumps(o))
+            p.stdin.close()
+        except OSError:
+            pass  # it ended at once: the answer is no
+        p.stdin = None
+        return p
 
     sight = meeting = tour = None  # /live, /meeting and /tour while they are on
     marked, clip, pointed = (0.0, 0, "", False), (0, 0.0), None  # words caught by the keys; the clipboard's number and when it changed; where the mouse last rested
+    fore = 0  # the last window of the person that was in front, not one of ClaudeDive's own
     given, way, watch, ptt = (0.0, []), None, None, 0.0  # dropped files; the way back of a command; the quiet thread; until when the words come from keys that were held
 
     def nudge(self, words: str) -> None:
@@ -1164,13 +1172,21 @@ class Live:
         except (s.Stop, OSError) as e:
             self.show(human(str(e)), "stop")
 
-    def catch(self) -> None:
+    def front(self) -> int:
+        """The window the person is in, and no other: never the next one when this may not be read."""
+        h = s.u.GetForegroundWindow() or 0
+        if not h or s.exe(h) in ("python", "pythonw") or s.title(h) == "screen-copilot":
+            h = self.fore if self.fore and s.u.IsWindowVisible(ctypes.c_void_p(self.fore)) and not s.u.IsIconic(ctypes.c_void_p(self.fore)) else 0
+        return h
+
+    def catch(self, h: int) -> None:
         """Ctrl+Alt+W: the marked words are read while their window still has the keyboard, then the field opens."""
         import picked
-        h = s.u.GetForegroundWindow() or 0
+        if not self.on:
+            s.HALT.clear()  # left from when it was closed; nothing runs now
         try:
             words, write = picked.marked(self, h) if self.keep.get("agreed") else ("", False)
-        except (s.Stop, OSError) as e:
+        except Exception as e:  # whatever it was, they get an answer
             words, write = "", False
             self.show(human(str(e)), "stop")
         self.marked = (time.time(), h, words, write)
@@ -1185,6 +1201,8 @@ class Live:
 
     def agreed(self, have: dict) -> None:
         self.keep["agreed"] = {**have, "date": time.strftime("%Y-%m-%d")}
+        if self.watch and not have.get("recall"):
+            self.watch.rows.clear()
         self.save()
         self.rights(have)
         if self.maker and self.maker.skills and not have.get("skills"):
@@ -2076,7 +2094,7 @@ class Live:
         out("LISTENING" if on else "CLOSED")
 
     def deaf(self, ears) -> None:
-        if self.ears is ears:
+        if self.ears is ears and ears:
             self.ears.p.kill()
             self.ears = None
             self.to_box(ear=False)
@@ -2333,6 +2351,11 @@ class Live:
             time.sleep(0.02)
         return "" if self.passed(i) else self.turbo.ask(pcm)
 
+    def heard_out(self, i: int) -> None:
+        """This sentence is done with. The microphone may be closed by now, when the keys were let go."""
+        if ears := self.ears:
+            ears.used = i
+
     def understand(self, i: int, pcm: bytes, spoke: float):
         if self.passed(i):
             return None
@@ -2346,23 +2369,23 @@ class Live:
         trace(f"quick {time.time() - t0:.1f} s [{kind}] {text}")
         out(f"heard in {time.time() - t0:.2f} s: {kind}")
         if time.time() < self.noise and not called(text) and not (kind == "stop" and self.loudly(i, .8)):
-            self.ears.used = i
+            self.heard_out(i)
             self.stray(text)
             trace("loud room, without the name: left alone")
             return None
         if kind == "stop":
             self.halt()
             self.unwatch()
-            self.ears.used = i
+            self.heard_out(i)
             out("STOPPED by voice")
             self.show(say("Σταμάτησα", "Stopped"), "stop")
             return None
         if kind in ("faster", "slower"):
-            self.ears.used = i
+            self.heard_out(i)
             self.act(kind, rest)
             return None
         if kind in INSTANT:
-            self.ears.used = i
+            self.heard_out(i)
             self.level = self.loud.get(i, 0.0)
             self.hand.submit(self.do, self.turn, kind, rest, text, spoke)
             return None
@@ -3348,7 +3371,7 @@ class Live:
             self.watch.start()
             if __import__("modes").now(self) == "gaming":
                 self.drop.hush = time.time() + 12 * 3600
-        catch, down, rest = False, 0.0, (0, 0, 0.0)
+        catch, down, rest, quiet, seen = False, 0.0, (0, 0, 0.0), None, 0
         while time.time() < self.until or self.button:
             kind, x = "", None
             try:
@@ -3397,21 +3420,29 @@ class Live:
             if down and not keys:
                 if time.time() - down > .7 and self.on and self.ears:  # held while speaking: the microphone closes with the keys
                     self.ptt = time.time() + 9
-                    threading.Timer(1.3, self.deaf, args=(self.ears,)).start()
+                    quiet = (time.time() + 1.3, self.ears)
                 down = 0.0
+            if quiet and time.time() > quiet[0]:  # here and not in a thread of its own: the loop uses the microphone too
+                self.deaf(quiet[1])
+                quiet = None
             words_ = all(s.u.GetAsyncKeyState(k) & 0x8000 for k in (0x11, 0x12, 0x57))  # Ctrl+Alt+W: the marked words
             if self.button and catch and not words_ and not any(s.u.GetAsyncKeyState(k) & 0x8000 for k in (0x11, 0x12, 0x57)):  # when the keys are up again, or Ctrl+C would arrive as Ctrl+Alt+C
+                self.hand.submit(self.catch, catch)
                 catch = False
-                self.hand.submit(self.catch)
-            catch = catch or words_
+            if words_ and not catch and s.exe(at_ := s.u.GetForegroundWindow() or 0) not in ("photoshop", "illustrator", "indesign", "python", "pythonw"):  # there these keys close every file
+                catch = at_
+            if (at_ := s.u.GetForegroundWindow() or 0) != seen:
+                seen = at_
+                if at_ and s.exe(at_) not in ("python", "pythonw", "") and s.title(at_) != "screen-copilot":
+                    self.fore = at_
             if (n := s.u.GetClipboardSequenceNumber()) != self.clip[0]:
                 self.clip = (n, time.time() if self.clip[0] else 0.0)
             p_ = s.w.POINT()
             s.u.GetCursorPos(ctypes.byref(p_))
             if (p_.x, p_.y) != rest[:2]:
                 rest = (p_.x, p_.y, time.time())
-            elif self.button and .4 < time.time() - rest[2] < .6 and s.exe(__import__("point").under(p_.x, p_.y)) not in ("python", "pythonw", ""):
-                self.pointed = (p_.x, p_.y, time.time())
+            elif self.button and .4 < time.time() - rest[2] < .6 and s.exe(over := __import__("point").under(p_.x, p_.y)) not in ("python", "pythonw", ""):
+                self.pointed = (p_.x, p_.y, time.time(), over)
             held = keys
             while not self.typed.empty():
                 m = self.typed.get()

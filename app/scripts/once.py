@@ -49,8 +49,13 @@ def ask(rules: str, text: str, going, model: str = "haiku", pictures: list[bytes
         q.put(b"")
     threading.Thread(target=read, daemon=True).start()
     try:
-        p.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": [*parts, {"type": "text", "text": text}]}}).encode() + b"\n")
-        p.stdin.flush()
+        def give() -> None:  # a large file takes a while, and "stop" has to work meanwhile
+            try:
+                p.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": [*parts, {"type": "text", "text": text}]}}).encode() + b"\n")
+                p.stdin.flush()
+            except (OSError, ValueError):
+                pass
+        threading.Thread(target=give, daemon=True).start()
         while True:
             if not going() or time.time() > end:
                 raise s.Stop(say("Σταμάτησα", "Stopped") if not going() else say("Άργησε πολύ και το σταμάτησα", "It took too long, I stopped it"))
@@ -88,6 +93,8 @@ def window(live, h: int, most: int = 1500, around: tuple[int, int] | None = None
     """The picture of one window, never of what lies over it. around and side: only a square around a point of the screen, with a ring on the point."""
     import io
     from PIL import Image, ImageDraw
+    if h and __import__("sight").shut(h):
+        raise s.Stop(say("Αυτό μοιάζει με τράπεζα, σύνδεση ή ιδιωτικό παράθυρο, δεν το κοιτάω", "That looks like a bank, a sign-in or a private window, I do not look at it"))
     if not h or live.private(s.exe(h)):
         raise s.Stop(say("Αυτό το πρόγραμμα δεν το κοιτάω. Άλλαξέ το στις /άδειες, αν είναι browser", "I do not look at this program. For a browser you can change that in /permissions"))
     f = s.STATE / f"part-{time.time_ns()}.png"
@@ -122,6 +129,18 @@ def copy(text: str) -> None:
     try:
         c.EmptyClipboard()
         c.SetClipboardText(text, c.CF_UNICODETEXT)
+    finally:
+        c.CloseClipboard()
+
+
+def empty() -> None:
+    import win32clipboard as c
+    try:
+        c.OpenClipboard()
+    except Exception:
+        return
+    try:
+        c.EmptyClipboard()
     finally:
         c.CloseClipboard()
 

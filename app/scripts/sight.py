@@ -27,7 +27,7 @@ say = lang.say
 LONG, CALM, MOST, MINUTE = 1800, 480, 400, 20  # seconds in all, seconds without any change, looks in all, looks in one minute
 SMALL, MID = (96, 54), 512
 TINY = 4 / (96 * 54)  # four cells: a written word counts, a blinking cursor does not
-PRIVATE = re.compile(r"gmail|outlook|inbox|εισερχομενα|\bmail\b|bank|τραπεζ|paypal|stripe|checkout|πληρωμ|payment|messenger|whatsapp|viber|telegram|signal|password|κωδικ|\blog ?in\b|συνδεση|taxis|gov\.gr|incognito|inprivate|ανωνυμ\w* περιηγηση|private browsing|messages|μηνυμα|\bsign[ -]?(?:in|on|up)\b|συνδεσ|slack|discord|microsoft teams|skype|revolut|\bwise\b|alpha ?web|e-?banking|winbank|posteingang|nachrichten|anmeld|passwor|kennwort|boite de reception|messagerie|\bconnexion$|^connexion\b|se connecter|mot de passe|correo|bandeja|iniciar sesion|contrasena|accedi|posta in arrivo|messaggi|caixa de entrada|mensagens|\bentrar\b|\bsenha\b|sparkasse|banque|banco|\bbanca\b|navigation privee|privater tab|privates fenster|navegacion privada|navigazione in incognito|navegacao anonima|authenticator|one.?time code|\b2fa\b", re.I)
+PRIVATE = re.compile(r"gmail|outlook|inbox|εισερχομενα|\bmail\b|bank|τραπεζ|paypal|stripe|checkout|πληρωμ|payment|messenger|whatsapp|viber|telegram|signal|password|κωδικ|\blog ?in\b|συνδεση|taxis|aade|gov\.gr|incognito|inprivate|ανωνυμ\w* περιηγηση|private browsing|messages|μηνυμα|\bsign[ -]?(?:in|on|up)\b|συνδεσ|slack|discord|microsoft teams|skype|revolut|\bwise\b|alpha ?web|e-?banking|winbank|posteingang|nachrichten|anmeld|passwor|kennwort|boite de reception|messagerie|\bconnexion$|^connexion\b|se connecter|mot de passe|correo|bandeja|iniciar sesion|contrasena|accedi|posta in arrivo|messaggi|caixa de entrada|mensagens|\bentrar\b|\bsenha\b|sparkasse|banque|banco|\bbanca\b|navigation privee|privater tab|privates fenster|navegacion privada|navigazione in incognito|navegacao anonima|authenticator|one.?time code|\b2fa\b", re.I)
 # programs for mail and talk: their titles are often only the name of a person
 TALK = {"outlook", "olk", "hxoutlook", "thunderbird", "mailspring", "slack", "ms-teams", "teams", "discord", "whatsapp", "whatsapp.root", "signal", "viber", "telegram", "messenger", "skype", "zoom", "lync", "phoneexperiencehost", "wechat", "line"}
 
@@ -45,10 +45,40 @@ GUIDE = """they need the next step of what they want to do: {GOAL}
 Guide them to it one small step at a time, by the names that stand on the screen. Say the first step at the first look. When a step is done, say the next one. When they went another way, say how to come back. When it is finished, say so and add "end": true."""
 
 
+# what is refused also when the person asks for a look
+SHUT = re.compile(r"\bbank|τραπεζ|e-?banking|winbank|alpha ?web|paypal|stripe|checkout|πληρωμ|payment|revolut|\bwise\b|password|passwor|κωδικ[οω]\w* προσβ|kennwort|mot de passe|contrasena|\bsenha\b|\blog ?in\b|\bsign[ -]?(?:in|up)\b|συνδεσ|anmeld|se connecter|iniciar sesion|accedi|taxis|aade|incognito|inprivate|"
+                  r"ανωνυμ\w* περιηγ|private browsing|navigation privee|privater tab|privates fenster|navegacion privada|navegacao anonima|sparkasse|banque|banco|\bbanca\b|authenticator|one.?time code|\b2fa\b", re.I)
+HIDDEN = re.compile(r"(?:\w+ )?(?:incognito|inprivate|ανωνυμη περιηγηση|ανωνυμια|private browsing|navigation privee|inkognito\w*|privates? (?:fenster|surfen)|navigazione in incognito|(?:modo )?incognito|navegacion privada|navegacao anonima|janela anonima)(?:$|[ (:.,-].{0,60})", re.I)
+
+
+KNOWN: dict[tuple[int, int], bool] = {}
+
+
+def closed(h: int, items: list[dict] | None = None) -> bool:
+    """A private window of a browser. Its title does not always say it, the bar at the top does."""
+    if s.exe(h) not in s.BROWSERS:
+        return False
+    if (key := (h, s.pid_of(h))) in KNOWN:  # a window never changes from one to the other
+        return KNOWN[key]
+    try:
+        items = s.controls(h) if items is None else items
+    except (s.Stop, OSError):
+        return True  # what can not be asked is not looked at
+    bar = [c for c in items if c["type"] == "Button" and c["rect"][1] < 140 and c["name"]]
+    is_ = any(c["type"] in ("Button", "MenuItem", "Image", "Pane", "SplitButton") and c["rect"][1] < 140 and HIDDEN.fullmatch(s.plain(c["name"] or "")) for c in items)
+    if len(bar) > 5:  # the whole bar was there to be asked
+        KNOWN[key] = is_
+    return is_
+
+
+def shut(h: int) -> bool:
+    return s.exe(h) in s.SECRET or bool(SHUT.search(s.plain(s.title(h)))) or closed(h)
+
+
 def private(h: int, code: bool = False) -> bool:
     """code: the person allowed the code editors. Terminals and system tools can show keys, so they are never watched."""
     exe = s.exe(h) if h else ""
-    return not exe or exe in s.SECRET | TALK or exe in s.NO_HANDS - s.BROWSERS - ({"code", "cursor", "windsurf"} if code else set()) or bool(PRIVATE.search(s.plain(s.title(h))))
+    return not exe or exe in s.SECRET | TALK or exe in s.NO_HANDS - s.BROWSERS - ({"code", "cursor", "windsurf"} if code else set()) or bool(PRIVATE.search(s.plain(s.title(h)))) or closed(h)
 
 
 def jpeg(a: np.ndarray, quality: int) -> bytes:

@@ -335,4 +335,4 @@ class Panel:
 
 
 if __name__ == "__main__":
-    Panel(json.loads(sys.argv[1]))
+    Panel(json.loads(sys.argv[1] if sys.argv[1] != "-" else sys.stdin.buffer.read()))  # a long list does not fit in an order

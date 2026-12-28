@@ -53,7 +53,7 @@ k.CloseHandle.argtypes = [ctypes.c_void_p]
 
 FX = Path(__file__).resolve().parent / "fx.py"
 STATE = Path(tempfile.gettempdir()) / "screen-copilot"
-SECRET = {"1password", "bitwarden", "keepass", "keepassxc", "lastpass", "dashlane", "protonpass", "credentialuibroker"}
+SECRET = {"1password", "bitwarden", "keepass", "keepassxc", "lastpass", "dashlane", "protonpass", "proton pass", "credentialuibroker", "enpass", "nordpass", "roboform", "robotaskbaricon", "keeper", "keeperpasswordmanager", "authy", "authy desktop"}
 NO_HANDS = {  # can be looked at, never clicked or typed into
     "windowsterminal", "openconsole", "conhost", "cmd", "powershell", "pwsh", "wezterm-gui", "alacritty", "mintty",
     "code", "cursor", "windsurf", "devenv", "claude", "regedit", "taskmgr", "mmc", "sechealthui",
