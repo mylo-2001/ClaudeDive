@@ -1,7 +1,7 @@
 """The place to type to the helper, under the button of the Claude window. It grows out of the button, folds to a small pill
 when nobody uses it, and opens again under the mouse. Started by voice.py.
-  in:  {"at": [x, y, w, h, scale]}, {"level": 0-1}, {"heard": "..."}, {"busy": true}, {"ear": false}; end of input closes it
-  out: {"text": "..."}, {"halt": 1}, {"off": 1}"""
+  in:  {"at": [x, y, w, h, scale]}, {"level": 0-1}, {"heard": "..."}, {"busy": true}, {"ear": false}, {"skills": [[name, about], ...] or false}, {"find": "words", "found": [[name, about], ...]}; end of input closes it
+  out: {"text": "..."}, {"halt": 1}, {"off": 1}, {"skills": 1}: the person typed /, {"find": "words"}: Claude looks for a skill, {"rights": 1}: open the permissions"""
 from __future__ import annotations
 
 import lang
@@ -9,6 +9,7 @@ import ctypes
 import json
 import math
 import queue
+import re
 import sys
 import threading
 import time
@@ -20,6 +21,7 @@ from PIL import Image, ImageDraw
 
 import button
 import fx
+import menu
 
 u = ctypes.windll.user32
 DARK, EDGE = (30, 30, 34), (28, 122, 168)
@@ -38,6 +40,7 @@ class Box:
         self.open, self.out, self.level, self.seen, self.warm = 0.0, None, 0.0, 0.0, 0.0
         self.heard, self.heard_at, self.busy, self.ear, self.mouse, self.old = "", 0.0, False, True, True, []
         self.drawn = None
+        self.menu, self.closed, self.asked, self.barred = menu.Menu(self.k, self.still), "", 0.0, False
         r = self.root = tk.Tk()
         r.title("screen-copilot")
         r.overrideredirect(True)
@@ -49,7 +52,10 @@ class Box:
         self.hint = tk.Label(r, bd=0, bg="#1e1e22", fg="#a9a9b2", anchor="w", cursor="xterm", font=("Segoe UI", -round(15 * self.k)))
         self.entry.pack(fill="both", expand=True)
         self.entry.bind("<Return>", self.enter)
-        self.entry.bind("<Up>", lambda e: self.old and self.text.set(self.old[-1]))
+        self.entry.bind("<Up>", lambda e: self.move(-1) if self.menu.rows and self.menu.on else self.old and self.text.set(self.old[-1]))
+        self.entry.bind("<Down>", lambda e: self.move(1))
+        self.entry.bind("<Tab>", lambda e: self.take(self.menu.chosen()) or "break")
+        self.entry.bind("<Escape>", lambda e: setattr(self, "closed", self.text.get()))
         for x in (self.entry, self.hint):
             x.bind("<Button-1>", lambda e: self.entry.focus_force())
         self.shown = False
@@ -66,7 +72,50 @@ class Box:
     def tell(**m) -> None:
         print(json.dumps(m), flush=True)
 
+    # --- "/" and the skills
+    def move(self, way: int) -> str:
+        self.menu.step(way)
+        return "break"
+
+    def take(self, name: str) -> None:
+        if name:
+            self.text.set(f"/{name} ")
+            self.entry.icursor("end")
+            self.entry.focus_force()
+
+    def skills(self, now: float) -> None:
+        """Opens, filters and closes the list with what stands in the field."""
+        t = self.text.get()
+        if t != self.closed:
+            self.closed = ""
+        m = re.match(r"/(\S*)$", t)
+        if not t.startswith("/"):
+            self.asked = 0.0
+        elif m and not self.asked:  # read again for every new "/": a skill may be new, or the permission
+            self.asked, self.barred = now, False
+            self.tell(skills=1)
+        if self.closed or not self.shown:
+            return self.menu.show(None)
+        if m and self.barred:
+            return self.menu.show("", lang.say("Κλειστά στις άδειες. Enter για να τα ανοίξεις", "Off in the permissions. Enter opens them"))
+        if m:
+            return self.menu.show(m[1])
+        if (m := re.match(r"/(\S+)\s+$", t)) and any(x[0] == m[1] for x in self.menu.have or []):
+            return self.menu.show("", lang.say("Γράψε τώρα τι να κάνει", "Now type what it should do"))
+        self.menu.show(None)
+
     def enter(self, _=None) -> None:
+        if (t := self.text.get()).startswith("/") and not self.closed:
+            if self.barred and " " not in t:
+                self.text.set("")
+                return self.tell(rights=1)
+            if " " not in t and self.menu.chosen():
+                return self.take(self.menu.chosen())
+            if " " not in t and len(t) > 2 and self.menu.have and t[1:] not in self.menu.found and not self.menu.seeks:
+                self.menu.seeks = t[1:]
+                return self.tell(find=t[1:200])
+            if re.fullmatch(r"/\S*\s*", t):  # no job yet: the words stay
+                return
         if t := self.text.get().strip():
             self.old.append(t)
             self.text.set("")
@@ -83,6 +132,11 @@ class Box:
             self.at = m.get("at", self.at)
             self.level = m.get("level", self.level)
             self.busy, self.ear = m.get("busy", self.busy), m.get("ear", self.ear)
+            if "skills" in m:
+                self.barred = m["skills"] is False
+                self.menu.fill(m["skills"] or [])
+            if "found" in m:
+                self.menu.answer(m["find"], m["found"])
             if "heard" in m:
                 self.heard, self.heard_at = m["heard"], now
 
@@ -128,7 +182,9 @@ class Box:
         self.mouse = pressed
         self.paint(wide * k, grow, now, left, top)
         self.place(left, top, now)
-        self.root.after(16 if self.ear or over or 0 < self.open < 1 or grow < 1 else 40, self.tick)
+        self.skills(now)
+        self.take(self.menu.tick(left + self.w, top + self.h + 6 * k, top - 6 * k, area.bottom or 10 ** 6, (p.x, p.y)))
+        self.root.after(16 if self.menu.on or self.menu.grow else 16 if self.ear or over or 0 < self.open < 1 or grow < 1 else 40, self.tick)
 
     def place(self, left: int, top: int, now: float) -> None:
         """The real text field lies on the drawn pill, only when the pill is fully open."""

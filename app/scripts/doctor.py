@@ -94,16 +94,17 @@ def examine(say) -> list[tuple[str, str, str]]:
 
 
 def tell(found: list, say) -> str:
+    from system import VERSION
     bad = [x for x in found if x[0] != "ok"]
     if not bad:
-        return say("Είμαι μια χαρά", "I am fine") + "\n" + "\n".join(f"✓ {x[1]}" for x in found)
+        return say("Είμαι μια χαρά", "I am fine") + f" · ClaudeDive {VERSION}\n" + "\n".join(f"✓ {x[1]}" for x in found)
     return "\n".join(f"{ {'fixed': '✓', 'person': '→', 'bad': '✗'}[x[0]]} {x[1]}" for x in bad)
 
 
 def order(found: list, complaint: str) -> str:
     """What Claude Code is told. Also kept as doctor.md, to read before saying yes."""
     parts = "\n\n".join(f"## {x[1]} [{x[0]}]\n{x[2]}" for x in found if x[0] == "bad" or x[2]) or "The examination found nothing."
-    return f"""# ClaudeDive, findings of {time.strftime('%Y-%m-%d %H:%M')}
+    return f"""# ClaudeDive {__import__("system").VERSION}, findings of {time.strftime('%Y-%m-%d %H:%M')}
 
 Repair the program in this folder. Work with the person: say in their language what you found, then change as little as possible.
 What the person says is wrong: {complaint or '(nothing in particular)'}

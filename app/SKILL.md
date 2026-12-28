@@ -121,6 +121,8 @@ python ~/.claude/skills/screen-copilot/scripts/voice.py live --button | [--brain
   Updates of Windows, BIOS and Lenovo Vantage are looked up and reported; the person installs.
 - `files.py`: open, find, create, move, take out, copy, rename on every drive; nothing is overwritten. Delete asks every time, then Recycle Bin. Not in system folders.
 - `monitors.py`: "άλλαξε τις οθόνες" swaps all windows of two monitors, "πήγαινε το Chrome στην πρώτη οθόνη" moves one. Also minimise, bring back, full size, half, front and close a window; tabs, time, timer, shut down (after a click on yes).
+- `skills.py`: the skills of the person's own Claude Code, only with the permission "My skills". A new page gets at most two that a Haiku chose from names and descriptions, "με το skill X" the one they name; other jobs start Claude Code after a yes. Their text is guidance for the workshop, which has no tools: never give it to `brain.py`, it can press buttons.
+  `menu.py`: "/" in the field opens the list. Greek words and Greek keys find English names; Enter on nothing lets Claude search.
 - `duck.py`: other programs play lower while the microphone is open.
 - Sending: a clear "στείλε το email" is the yes and presses Send in the open mail window; otherwise a yes/no window, answered by click or voice. Deleting and commands need the click.
 - New work goes to `Desktop\ClaudeDive` in a new VS Code window. Claude Code's question about trust is answered by the person, once for that folder.

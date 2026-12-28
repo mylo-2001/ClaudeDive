@@ -24,6 +24,8 @@ $o=@('Word','Excel','PowerPoint' | Where-Object { Test-Path "Registry::HKEY_CLAS
 found: dict = {}
 lock = threading.Lock()
 
+VERSION = "0.2.0"  # the same as the release on GitHub
+
 
 def other() -> str:
     """The name of a system that is not Windows, or ''."""

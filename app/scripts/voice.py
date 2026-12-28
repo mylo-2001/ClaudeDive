@@ -625,6 +625,8 @@ def meaning(text: str) -> tuple[str, str]:
 
 def order(text: str) -> tuple[str, str]:
     """('click', 'Αποθήκευση') for a simple command, ('ask', text) for everything that needs thinking."""
+    if text.lstrip().startswith("/") and (how := __import__("skills").parse(text)):
+        return "skills", "\n".join(how)
     text = greek(text)
     if lang.OTHER:
         text = SPOKEN.get(s.plain(text).strip(" .!?"), text)
@@ -640,6 +642,8 @@ def order(text: str) -> tuple[str, str]:
         return "extras", how
     if how := __import__("vault").parse(text):
         return "vault", how
+    if (how := __import__("skills").parse(text)) and not __import__("jobs").parse(text) and not coder.parse(text):
+        return "skills", "\n".join(how)
     if how := __import__("board").parse(text):
         return "board", "|".join(how)
     if how := __import__("board").rule(text):
@@ -1018,7 +1022,7 @@ INSTANT = {"watch", "sound", "down", "up", "louder", "quieter", "mute", "play", 
 # What stays a fixed rule: the person's own yes, their memory, permissions and things that need the exact words.
 HARMLESS = {"stop", "ask", "close", "pause", "quieter", "mute", "resume", "next", "previous", "louder",
             "unwind", "revert", "pet", "tone", "stage", "dev", "today", "slides", "board", "claps", "capture", "booth"}  # said mostly while something plays, or words that no film says: never held back for that
-FIXED = INSTANT | {"artifact", "cuts", "game", "engine", "board", "claps", "capture", "booth", "pal", "vault", "extras", "lang", "doctor", "stop", "ask", "links", "crowd", "eyes", "digits", "jobs", "daily", "dev", "today", "slides", "make", "closed", "send", "remember", "forget", "recall", "rights", "revert", "camera", "look", "explain", "clock", "timer", "off", "key", "unwind",
+FIXED = INSTANT | {"skills", "artifact", "cuts", "game", "engine", "board", "claps", "capture", "booth", "pal", "vault", "extras", "lang", "doctor", "stop", "ask", "links", "crowd", "eyes", "digits", "jobs", "daily", "dev", "today", "slides", "make", "closed", "send", "remember", "forget", "recall", "rights", "revert", "camera", "look", "explain", "clock", "timer", "off", "key", "unwind",
                    "type", "tone", "pet", "phone", "wait", "teach", "save", "paste", "screens", "tab", "stage", "playlist"}
 REQUEST = re.compile(r"^(claude|κλοντ|κλωντ|κλωδ|κλοουντ)\b|^(?:ελα |ωραια |και |μπορεισ να |θελω να |τωρα |please |can you |could you )*"
                      r"(φτιαξε|δημιουργησε|ετοιμασε|συνοψισε|ελεγξε|συνεχισε|συγκρινε|μετρησε|βρεσ|κανε|δεσ|πεσ|διαβασε|γραψε|βαλε|βγαλε|αλλαξε|ανοιξε|κλεισε|στειλε|παιξε|παρε|πηγαινε|δειξε|"
@@ -1281,8 +1285,8 @@ class Live:
     eyes = None
     maker = None
 
-    def craft(self, how: str, text: str, turn: int) -> None:
-        """ClaudeDive writes code itself, in its workshop."""
+    def craft(self, how: str, text: str, turn: int, chosen: list | None = None) -> None:
+        """ClaudeDive writes code itself, in its workshop. chosen: the skills the person named."""
         import maker
         if how == "close":
             if self.maker:
@@ -1296,9 +1300,58 @@ class Live:
             return self.show(self.maker.undo(), "done")
         self.show(say("Το γράφω εγώ", "I write it myself"), "work")
         self.maker.open()
-        got = self.maker.make(text, how == "new" or not self.maker.code, lambda: turn == self.turn)
+        import skills
+        going, new = lambda: turn == self.turn, how == "new" or not self.maker.code
+        text, bare = skills.without(text)
+        choose = (lambda: chosen) if chosen else (lambda: skills.pick(text, skills.find(), going)) if new and not bare and self.allowed("skills") else None
+        got = self.maker.make(text, new, going, choose)
         self.stay = time.time() + 10
         self.answer(got, hold=9)
+
+    def skill(self, how: str, which: str, job: str, turn: int) -> None:
+        """A job with a skill of the person: a page here in the workshop, everything else in Claude Code after a yes."""
+        import maker
+        import skills
+        if not self.allowed("skills"):
+            self.permit()
+            raise s.Stop(say("Άνοιξε το «Τα skills μου» στις άδειες και πες το ξανά", "Turn on “My skills” in the permissions and say it again"))
+        have = skills.find()
+        if how == "list" or not have:
+            return self.answer(skills.table(have), hold=16)
+        going = lambda: turn == self.turn
+        plain = s.plain(job)
+        if not job:
+            raise s.Stop(say("Πες μου και τη δουλειά, όχι μόνο το skill", "Tell me the job too, not only the skill"))
+        same = bool(re.fullmatch(r"(?:καν\w*|φτιαξ\w*|αλλαξ\w*|διορθωσ\w*|do|make|redo|change|improve)['’]?(?: (?:το|τα|it|this|that|αυτο|ξανα|παλι|again))*", plain))
+        if same and not (self.maker and self.maker.on and self.maker.code):
+            raise s.Stop(say("Πες μου και τη δουλειά, όχι μόνο το skill", "Tell me the job too, not only the skill"))
+        page = same or (maker.parse(plain) or ("",))[0] == "new"
+        if not which or re.fullmatch(r"μου|my|mine", s.plain(which)):
+            if page:
+                return self.craft("change" if same else "new", job, turn, skills.pick(job, have, going) or None)
+            which = job
+        self.show(say("Κοιτάω τα skills σου", "Looking at your skills"), "work")
+        if how == "slash" and not any(x.name.lower() == which.lower() for x in have):  # "/" and then plain words
+            which = job = f"{which} {job}".strip()
+            page = (maker.parse(s.plain(job)) or ("",))[0] == "new"
+        x = skills.named(which, have) or next(iter(skills.pick(f"{job}\nThe skill they mean: {which}", have, going, 1, False)), None)
+        if not going():
+            return
+        if not x:
+            raise s.Stop(say(f"Δεν βρήκα skill για «{which[:40]}»", f"I found no skill for “{which[:40]}”"))
+        self.keep["skills_last"] = [x.name, *(n for n in self.keep.get("skills_last", []) if n != x.name)][:5]
+        self.save()
+        if page:
+            return self.craft("change" if same else "new", job, turn, [x])
+        if not self.allowed("code"):
+            self.permit()
+            raise s.Stop(say("Άνοιξε το «VS Code και Claude Code» και πες το ξανά", "Turn on “VS Code and Claude Code” and say it again"))
+        exe, words = __import__("jobs").exe(), " ".join(skills.order(x, job).split())
+        if not self.sure("claude", words, str(coder.home())):
+            raise s.Stop(say("Εντάξει, δεν το ξεκίνησα", "All right, not started"))
+        at = coder.fresh(job)
+        coder.window([exe, " ".join(coder.inside(at, words).split())], at)
+        self.answer(say(f"Ξεκίνησε με το skill {x.name}. Ό,τι σε ρωτήσει, το απαντάς εσύ.", f"Started with the skill {x.name}. What it asks, you answer."))
 
     def wallpaper(self, arg: str, turn: int) -> None:
         """Paints a wallpaper with the graphics of the live scene."""
@@ -1926,11 +1979,14 @@ class Live:
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", creationflags=QUIET))
         threading.Thread(target=lambda: [self.typed.put(json.loads(x)) for x in p.stdout], daemon=True).start()
 
+    one = threading.Lock()  # the list of skills comes from a thread of its own
+
     def to_box(self, **m) -> None:
         if p := self.box:
             try:
-                p.stdin.write(json.dumps(m) + "\n")
-                p.stdin.flush()
+                with self.one:
+                    p.stdin.write(json.dumps(m) + "\n")
+                    p.stdin.flush()
             except (OSError, ValueError):
                 self.box = None
 
@@ -1941,6 +1997,14 @@ class Live:
             return self.switch(False)
         if "agree" in m:
             return self.agreed(m["agree"])
+        if "skills" in m:  # "/" in the field: they are read only now, and only with the permission
+            read = lambda: self.to_box(skills=__import__("skills").short(self.keep.get("skills_last", [])) if self.allowed("skills") else False)
+            return threading.Thread(target=read, daemon=True).start()
+        if "find" in m:
+            seek = lambda: self.to_box(find=m["find"], found=__import__("skills").search(str(m["find"])[:200]) if self.allowed("skills") else [])
+            return threading.Thread(target=seek, daemon=True).start()
+        if "rights" in m:
+            return self.permit()
         if "text" not in m and "halt" not in m:
             return
         kind, rest = ("stop", "") if "halt" in m else meaning(m["text"])
@@ -2469,6 +2533,8 @@ class Live:
             return self.show(say(f"Χωρίς παράθυρο, τρέχει πίσω: {rest}", f"No window, runs behind: {rest}") if running(rest) else say(f"Είναι ήδη κλειστό: {rest}", f"Already closed: {rest}"), "done")
         elif kind == "make":
             return self.craft(*rest.split("|", 1), self.turn)
+        elif kind == "skills":
+            return self.skill(*rest.split("\n", 2), self.turn)
         elif kind == "dev":
             return self.coding(*rest.split("|", 1))
         elif kind == "today":
@@ -3007,7 +3073,7 @@ class Live:
                 h = self.target() if kind in ("ask", "click", "type", "down", "up", *KEYS) else 0
                 try:
                     self.last_h = h or self.last_h
-                    self.busy = kind in ("ask", "links", "eyes", "make")
+                    self.busy = kind in ("ask", "links", "eyes", "make", "skills")
                     self.brain.ask(wish, turn) if kind == "ask" else self.act(kind, rest)
                     if self.going:
                         self.going = False

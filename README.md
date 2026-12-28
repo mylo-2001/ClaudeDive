@@ -4,7 +4,7 @@
 
 **Say or type what you want. Your own Claude does it on your Windows PC.**
 
-<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/version-0.1.0-8250df" alt="Version 0.1.0"></a>
+<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v0.2.0"><img src="https://img.shields.io/badge/version-0.2.0-8250df" alt="Version 0.2.0"></a>
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-1f6feb" alt="Windows 10 | 11">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043" alt="MIT"></a>
 <a href="#known-limits"><img src="https://img.shields.io/badge/status-early-d29922" alt="Status: early"></a>
@@ -31,6 +31,7 @@ ClaudeDive is a free, open source assistant for Windows. It works in the program
 | **Development** | Shows what changed in the project open in VS Code, runs the tests, prepares a commit |
 | **Planning and answers** | Talks with you, searches the web when it needs facts of today, plans a trip with prices it found |
 | **Music and screen** | Controls Spotify, takes snips, records the screen, draws diagrams and scenes while you talk |
+| **Your own skills** | Uses the skills of your Claude Code: type `/` and choose, or name one |
 | **Undo** | Puts a whole job back, and names what cannot go back |
 
 <details>
@@ -58,6 +59,7 @@ ClaudeDive is a free, open source assistant for Windows. It works in the program
 | "show me three ideas on the screen, then do them" | puts a list there and ticks each one off |
 | "draw what we talk about" | turns your conversation into a diagram as it grows |
 | "why is the sky blue?", "tell me a joke", "I have exams and I am stressed" | talks with you about anything, remembers what you said before, and looks on the web when it needs facts of today |
+| "make a page for my workshop with my skills", "do it with the invoice skill", "which skills do I have?" | chooses one or two of your Claude Code skills that fit, and says which it used |
 | "I want to go to Paris", "help me buy a phone", "where can I go in Thessaloniki?" | asks one question first, then gives ideas with the weather, prices it found and a list to pack |
 
 **Music, video and pictures**
@@ -83,6 +85,20 @@ ClaudeDive is a free, open source assistant for Windows. It works in the program
 A small creature sits on your screen and shows whether it listens, thinks or works. Hide it for today, or until you call it.
 
 <div align="center"><img src="media/visualizer.webp" width="300" alt="The visualizer: a galaxy, a lake with northern lights, small figures playing with a ball, a dragon over a castle, fireworks"><br><sub>The visualizer. Waiting time is cut from this film, usually 1 to 4 seconds a sentence.</sub></div>
+
+## Your own skills
+
+<div align="center"><img src="media/skills-menu.webp" width="430" alt="Typing a slash opens a list of skills; the words filter it, a small creature rides on the chosen line, and Enter puts the skill in the field"></div>
+
+If you have skills in Claude Code, ClaudeDive can use them. Turn on **My skills** in the permissions, then:
+
+- **Say it:** "make a page for my pottery workshop with my skills", or "use the PDF skill to join these two files".
+- **Type `/`** in the field and choose. English names work whatever language you speak, and you can search in your own: Greek words find skills with English names. When nothing matches, Enter lets Claude look for one.
+- **Do nothing:** for a new page or game it chooses one or two skills by itself, and tells you which.
+
+A page or game is written in ClaudeDive's own workshop. Everything else, like a video or a PDF, starts in Claude Code with that skill, after you say yes to the whole order.
+
+It does not make the work faster. In one comparison the same page took 64 seconds with skills and 31 without, but the one with skills had a pot that visitors shape with the mouse. Say "without skills" to skip them once.
 
 ## Install
 
@@ -115,19 +131,18 @@ To remove everything, double click **Remove ClaudeDive**. It asks separately whe
 
 ## Privacy and permissions
 
-<img src="media/permissions.png" width="420" align="right" alt="The permissions window: a switch each for screen, microphone, camera, browsers, files, VS Code, connections and memory">
+<div align="center"><img src="media/permissions.png" width="680" alt="The permissions window: a switch each for screen, microphone, camera, browsers, files, VS Code, connections and memory"></div>
 
 Everything except the screen starts switched off.
 
 - **Sent to Anthropic, with your account:** a picture of the window you work in, the names of its buttons, and your request, when it has to think.
+- **With "My skills" on:** the names and descriptions of your skills, and the text of the ones it chooses, go there too.
 - **Stays on your PC:** the sound of your voice, and what you ask it to remember.
 - **Always asks first:** before it sends, publishes or deletes.
 - **Never does:** passwords, payments, accepting terms, signing in, installing programs.
 - **Stops** when you move the mouse.
 
 It uses your Claude plan's limits. There is no server of ours and no tracking.
-
-<br clear="both">
 
 ## Models and speed
 
@@ -176,6 +191,7 @@ You accept the terms of each app yourself. In the permissions of ClaudeDive each
 - Claps are tested with typed words and in code, not yet with real hands in a noisy room.
 - Playing is new and still a beginner. In two small games made for the test it jumped about half of the boxes, and in a 3D block world it found one tree in about 40 seconds, not every time. Minecraft itself is untested. It refuses work programs, mail, chat, shops and banks, never types into a text field, and stops at a button that sends, buys or deletes. It refuses games where you play against other people, because they can close your account for it.
 - Subtitles are heard by a speech model on your PC, so a word may be wrong. With music under the voice it finds no pauses to cut.
+- Skills written by others are only guidance for a page here, and cannot press or send anything. In Claude Code they work with its own tools and questions, so use skills you trust.
 - Hand signs need extra files that this package does not include.
 
 ## Mac and Linux

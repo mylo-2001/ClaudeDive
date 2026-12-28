@@ -38,6 +38,9 @@ PARTS = [
      say("Ανοίγω, φτιάχνω και μετακινώ αρχεία σε όλο το PC. Για να σβήσω κάτι ρωτάω κάθε φορά.", "I open, create and move files on the whole PC. Before I delete anything I ask, every time.")),
     ("code", say("VS Code και Claude Code", "VS Code and Claude Code"),
      say("Γράφω prompt, κώδικα και εντολές. Πριν ξεκινήσει κάτι, σου δείχνω τι ακριβώς και ρωτάω.", "I write prompts, code and commands. Before anything starts I show you exactly what, and ask.")),
+    ("skills", say("Τα skills μου", "My skills"),
+     say("Διαβάζω τα skills που έχεις στο Claude Code και διαλέγω ένα ή δύο όταν φτιάχνω σελίδες. Ονόματα, περιγραφές και όσα διαλέξω πάνε στο Claude σου.",
+         "I read the skills you have in Claude Code and choose one or two when I make pages. Names, descriptions and the ones I choose go to your Claude.")),
     ("links", say("Συνδέσεις και αναζήτηση", "Connections and search"),
      say("Διαβάζω Gmail, Ημερολόγιο, Drive, GitHub και ό,τι άλλο έχεις συνδέσει στο Claude, και ψάχνω στο ίντερνετ. Πριν στείλω ή αλλάξω κάτι, σου το δείχνω και ρωτάω.",
          "I read Gmail, Calendar, Drive, GitHub and whatever else is connected to your Claude, and search the web. Before I send or change anything I show it and ask.")),
@@ -73,7 +76,7 @@ class Panel:
         u.MonitorFromPoint.restype = ctypes.c_void_p
         dx, dy = w.UINT(96), w.UINT(96)
         ctypes.windll.shcore.GetDpiForMonitor(ctypes.c_void_p(u.MonitorFromPoint(w.POINT(int(at[0]), int(at[1])), 2)), 0, ctypes.byref(dx), ctypes.byref(dy))
-        self.k = min(dx.value / 96, (y2 - y1 - 30) / (860 if self.ask else 740))
+        self.k = min(dx.value / 96, (y2 - y1 - 30) / (860 if self.ask else 845))
         self.fonts = {}
         self.on = {n: bool(o.get("have", {}).get(n)) for n, _, _ in PARTS} | {"screen": True}
         self.knob = {n: float(v) for n, v in self.on.items()}

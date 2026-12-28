@@ -115,8 +115,8 @@ Update-Paths
 
 function Find-Python {
   $try = @()
-  if (Get-Command py.exe -ErrorAction SilentlyContinue) { foreach ($v in '3.13', '3.14', '3.12', '3.11') { $try += , @('py.exe', "-$v") } }
-  foreach ($v in '313', '314', '312', '311') {
+  if (Get-Command py.exe -ErrorAction SilentlyContinue) { foreach ($v in '3.13', '3.14', '3.12') { $try += , @('py.exe', "-$v") } }
+  foreach ($v in '313', '314', '312') {
     $try += , @("$env:LOCALAPPDATA\Programs\Python\Python$v\python.exe")
     $try += , @("$env:ProgramFiles\Python$v\python.exe")
   }
@@ -125,7 +125,7 @@ function Find-Python {
   $need = if ($Offline) { 'import numpy,PIL,cv2,win32clipboard;' } else { '' }
   foreach ($c in $try) {
     if ($c[0] -like '*\*' -and -not (Test-Path -LiteralPath $c[0])) { continue }
-    $with = @($c | Select-Object -Skip 1) + @('-c', ($need + 'import sys,sysconfig,venv;print(sys.executable if sys.version_info[:2] in ((3,11),(3,12),(3,13),(3,14)) and sysconfig.get_platform()==''win-amd64'' else 0)'))
+    $with = @($c | Select-Object -Skip 1) + @('-c', ($need + 'import sys,sysconfig,venv;print(sys.executable if sys.version_info[:2] in ((3,12),(3,13),(3,14)) and sysconfig.get_platform()==''win-amd64'' else 0)'))
     $r = Run $c[0] $with
     $last = ($r.text -split "`n")[-1].Trim()
     if ($r.code -eq 0 -and $last -like '*.exe' -and (Test-Path -LiteralPath $last)) { return $last }
