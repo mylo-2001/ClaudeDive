@@ -25,6 +25,7 @@ say = lang.say
 # name: what people type or say for it (plain letters, also Greek written with Latin ones), the word in the list, what it does, what is still missing
 CHOICES = ("model", "effort", "language", "continue", "history", "recipes", "look", "mcp", "plugin")  # commands with a list of their own in the field
 ALL = {
+    "permissions": ("permissions permission premission premissions permision permisions perms rights settings αδειεσ αδεια δικαιωματα ρυθμισεισ adeies adies adeia rythmiseis autorisations berechtigungen permisos permessi permissoes", "άδειες", say("Διακόπτες για οθόνη, μικρόφωνο, αρχεία και τα άλλα", "Switches for screen, microphone, files and the rest"), ""),
     "live": ("live watch ζωντανα ζωντανη zontana zwntana zvntana direct direkt envivo diretta aovivo", "ζωντανά", say("Κοιτάω την οθόνη όσο δουλεύεις και σε καθοδηγώ", "I watch the screen while you work and guide you"), ""),
     "tour": ("tour ξεναγηση xenagisi ksenagisi ksenaghsh visite rundgang recorrido giro", "ξενάγηση", say("Πέντε πράγματα να δοκιμάσεις στα προγράμματά σου", "Five things to try in your own programs"), ""),
     "history": ("history ιστορικο istoriko historique verlauf historial cronologia historico", "ιστορικό", say("Τι έκανα σήμερα, και τι γυρίζει πίσω", "What I did today, and what can be put back"), say("Σήμερα δεν έκανα κάτι ακόμα", "I did nothing yet today")),
@@ -58,7 +59,6 @@ ALL = {
     "usage": ("usage limits plan account ορια οριο χρηση oria xrisi limites utilisation nutzung uso", "όρια", say("Πόσο από το πλάνο σου έχεις χρησιμοποιήσει", "How much of your plan is used"), ""),
     "language": ("language γλωσσα glossa glwssa langue sprache idioma lingua", "γλώσσα", say("Σε ποια γλώσσα μιλάμε", "Which language we speak"), say("Διάλεξε γλώσσα", "Choose a language")),
     "skills": ("skills list λιστα lista", "skills", say("Ποια skills έχεις", "Which skills you have"), ""),
-    "permissions": ("permissions rights αδειεσ adeies autorisations berechtigungen permisos permessi permissoes", "άδειες", say("Τι μπορώ να χρησιμοποιώ", "What I may use"), ""),
     "doctor": ("doctor check ελεγχοσ γιατροσ ντοκτορ elegxos giatros", "doctor", say("Εξετάζω το ClaudeDive. Γράψε δίπλα και τι δεν δουλεύει", "Examines ClaudeDive. Add what does not work"), ""),
     "help": ("help commands βοηθεια εντολεσ voithia voitheia boitheia entoles aide hilfe ayuda aiuto ajuda", "βοήθεια", say("Όλες οι εντολές", "All commands"), ""),
 }

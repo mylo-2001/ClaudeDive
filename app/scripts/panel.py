@@ -63,7 +63,7 @@ NOTES = [
         "με τον δικό σου λογαριασμό Claude.", "When it needs thinking, the picture of the window, the names of its buttons, your request and the photo go to Anthropic, on your own Claude account."),
     say("Πριν στείλω, δημοσιεύσω ή σβήσω κάτι, σε ρωτάω. Κωδικούς, πληρωμές, εγκαταστάσεις και αποδοχή όρων τα κάνεις πάντα εσύ.",
         "Before I send, publish or delete, I ask. Passwords, payments, installs and accepting terms are always yours."),
-    say("Κουνάς το ποντίκι και σταματάω. Αλλάζεις γνώμη όποτε θέλεις: γράψε «άδειες».", "Move the mouse and I stop. Change your mind any time: type “permissions”."),
+    say("Κουνάς το ποντίκι και σταματάω. Αλλάζεις γνώμη όποτε θέλεις: γράψε /άδειες.", "Move the mouse and I stop. Change your mind any time: type /permissions."),
 ]
 
 

@@ -286,7 +286,7 @@ RULES = [(kind, re.compile(rule)) for kind, rule in (
     ("stop", r"^(σταματα|στοπ|stop|ωπα|φτανει)\b(?! (?:να|με|μου|τη|την|τισ|ο|η|που|για|ωσ|μεχρι|πια να|ρε να)\b).{0,12}$"),
     ("close", r"^(κλεισε (το )?μικροφωνο|μη(ν)? ακουσ|stop listening)"),
     ("forget", r"^(ξεχνα τα ολα|ξεχασε τα ολα|σβησε τη(ν)? μνημη|forget everything|reset (your )?memory)\W*$"),
-    ("rights", r"^((?:ανοιξε |δειξε )?(?:μου )?(?:τισ )?(?:αδειεσ|δικαιωματα)|ρυθμισεισ (?:του )?(?:claude ?dive|κλοντ ?νταιβ)|(?:open )?permissions)\W*$"),
+    ("rights", r"^((?:claude,? )?(?:θελω (?:να )?|μπορω να )?(?:(?:αν(?:οιξ\w+|οιγ\w+)|δειξ\w+|δω|αλλαξ\w+|αλλαζ\w+|anoikse|allakse|allakso) )?(?:μου |mou )?(?:τισ |tis |ta |τα )?(?:αδειεσ|δικαιωματα|adeies)(?: μου| σου| mou| sou)?|ρυθμισεισ (?:του )?(?:claude ?dive|κλοντ ?νταιβ)|(?:i want to |let me )?(?:(?:open|show|change|edit) )?(?:me )?(?:the |my |your )?permissions?)\W*$"),
     ("camera", r"^(?=.*(καμερα|camera|κραταω|σου δειχνω|που δειχνω|i.?m holding|showing you)).*\b(δεσ|κοιτα\w*|διαβασε|τι|ποιο|look|read|see|what)\b.*$"),
     ("recall", r"^(τι θυμασαι|what do you remember)"),
     ("remember", r"^(?:θυμησου|να θυμασαι|remember)(?: (?:οτι|πωσ|that))? (.{3,})$"),

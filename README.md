@@ -96,6 +96,7 @@ Type `/` in the field and choose, or say it. The names work in English, Greek, F
 
 | Command | What it does |
 |---|---|
+| `/permissions` | Opens the window with the switches: microphone, camera, browsers, files, connections and the rest. Change them any time |
 | `/live` | Watches the window in front while you work, tells you when something goes wrong, and guides you: `/live help me make a pivot table` |
 | `/tour` | Five small things to try in your own programs |
 | `/history` | What it did today, and puts back what can be put back |
@@ -118,7 +119,7 @@ Type `/` in the field and choose, or say it. The names work in English, Greek, F
 | `/update` | Looks for a new version, shows what is in it and installs it after your yes |
 | `/doctor` | Examines ClaudeDive. Add the problem: `/doctor it does not hear me` |
 | `/remove`, `/restore` | Takes one of your skills out, and brings it back |
-| `/language`, `/permissions`, `/skills`, `/help` | What they say |
+| `/language`, `/skills`, `/help` | What they say |
 
 **Before you use them**
 
@@ -157,7 +158,23 @@ A connection that a plugin brought to Claude Code belongs to that plugin. To use
 
 ## Install
 
-**With Claude Code:** open the downloaded folder in Claude Code and say "set this up". [`CLAUDE.md`](CLAUDE.md) tells it what to look at, what to fetch and what it must never do. Or do it yourself:
+**One line in Terminal** (needs [Node.js](https://nodejs.org) and [Git](https://git-scm.com)):
+
+```
+npx github:mylo-2001/ClaudeDive
+```
+
+It starts the same installer as the ZIP: it reads your computer, lists what it would download, and asks before it starts.
+
+| Line | What it does |
+|---|---|
+| `npx github:mylo-2001/ClaudeDive check` | Only shows what is there and what is missing |
+| `npx github:mylo-2001/ClaudeDive remove` | Takes ClaudeDive out |
+| `npx skills add mylo-2001/ClaudeDive` | Adds only the skill to Claude Code: no button, no voice, no Python packages. For the whole program use the first line |
+
+**With Claude Code:** open the downloaded folder in Claude Code and say "set this up". [`CLAUDE.md`](CLAUDE.md) tells it what to look at, what to fetch and what it must never do.
+
+**With the ZIP:** as below.
 
 **You need**
 
