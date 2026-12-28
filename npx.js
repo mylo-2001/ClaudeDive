@@ -24,6 +24,7 @@ if (process.platform === "win32") {
 } else {
   run = ["sh", [join(__dirname, "install.sh")]];
 }
-const r = spawnSync(run[0], run[1], { stdio: "inherit" });
+// in its own folder: nothing that lies where the person happens to be is loaded
+const r = spawnSync(run[0], run[1], { stdio: "inherit", cwd: __dirname });
 if (r.error) console.error(r.error.message);
 process.exit(r.status ?? 1);

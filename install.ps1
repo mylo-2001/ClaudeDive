@@ -14,6 +14,7 @@ $Langs = @(@('el', 'Ελληνικά'), @('en', 'English'), @('fr', 'Français')
 $Here = [Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName
 $Told = [bool]$Language
 if (-not $Language) { $Language = $Here }
+Set-Location -LiteralPath $PSScriptRoot  # Python also looks for modules in the current folder
 $KeepFile = Join-Path $env:USERPROFILE '.claude\skills-data\copilot.json'
 if (-not $Told -and ($Check -or $Uninstall) -and (Test-Path -LiteralPath $KeepFile)) { try { $k = (Get-Content -LiteralPath $KeepFile -Raw -Encoding UTF8 | ConvertFrom-Json).lang; if ($k) { $Language = $k } } catch {} }
 if (-not $Told -and -not $Yes -and -not $Check -and -not $Uninstall) {
@@ -125,7 +126,7 @@ function Find-Python {
   $need = if ($Offline) { 'import numpy,PIL,cv2,win32clipboard;' } else { '' }
   foreach ($c in $try) {
     if ($c[0] -like '*\*' -and -not (Test-Path -LiteralPath $c[0])) { continue }
-    $with = @($c | Select-Object -Skip 1) + @('-c', ($need + 'import sys,sysconfig,venv;print(sys.executable if sys.version_info[:2] in ((3,12),(3,13),(3,14)) and sysconfig.get_platform()==''win-amd64'' else 0)'))
+    $with = @($c | Select-Object -Skip 1) + @('-I', '-c', ($need + 'import sys,sysconfig,venv;print(sys.executable if sys.version_info[:2] in ((3,12),(3,13),(3,14)) and sysconfig.get_platform()==''win-amd64'' else 0)'))
     $r = Run $c[0] $with
     $last = ($r.text -split "`n")[-1].Trim()
     if ($r.code -eq 0 -and $last -like '*.exe' -and (Test-Path -LiteralPath $last)) { return $last }
@@ -208,19 +209,19 @@ if ($WithSpeech -and -not $Ffmpeg) {
 # ---------- its own Python, apart from everything else ----------
 New-Item -ItemType Directory -Force -Path $Data | Out-Null
 $VPy = Join-Path $Venv 'Scripts\python.exe'
-if ((Test-Path -LiteralPath $VPy) -and (Run $VPy @('-c', 'import sys')).code -ne 0) { Remove-Item -LiteralPath $Venv -Recurse -Force }  # its Python was removed
+if ((Test-Path -LiteralPath $VPy) -and (Run $VPy @('-I', '-c', 'import sys')).code -ne 0) { Remove-Item -LiteralPath $Venv -Recurse -Force }  # its Python was removed
 if (-not (Test-Path -LiteralPath $VPy)) {
-  $with = @('-m', 'venv')
+  $with = @('-I', '-m', 'venv')
   if ($Offline) { $with += '--system-site-packages' }
   $r = Run $Python ($with + $Venv)
   if ($r.code -ne 0) { Fail $r.text }
 }
 if (-not $Offline) {
   Say (T 'Κατεβαίνουν οι βιβλιοθήκες...' 'Downloading the packages...')
-  $r = Run $VPy (@('-m', 'pip', 'install', '--disable-pip-version-check', '--only-binary', ':all:', '--quiet') + $Packages)
+  $r = Run $VPy (@('-I', '-m', 'pip', 'install', '--disable-pip-version-check', '--only-binary', ':all:', '--quiet') + $Packages)
   if ($r.code -ne 0) { Fail $r.text }
 }
-$r = Run $VPy @('-c', 'import numpy,PIL,cv2,win32clipboard,pythoncom,win32com.client')
+$r = Run $VPy @('-I', '-c', 'import numpy,PIL,cv2,win32clipboard,pythoncom,win32com.client')
 if ($r.code -ne 0) { Fail $r.text }
 Good (T 'Βιβλιοθήκες' 'Packages')
 
