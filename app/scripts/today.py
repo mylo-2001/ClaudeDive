@@ -11,7 +11,7 @@ import lang
 say = laptop.say
 TALK = {"ask", "stop", "close", "recall", "remember", "forget", "rights", "links", "today", "again", "clock", "look", "explain", "digits", "crowd", "unwind", "revert", "camera", "eyes", "stage",
         "down", "up", "circle", "show", "copy", "wait", "slides"}
-SECRET = re.compile(r"κωδικ|password|\bpin\b|iban|καρτα[σ]? (?:μου|τραπεζ)|αφμ|\d{6,}")
+SECRET = re.compile(s.HUSH.pattern + r"|κωδικ|καρτα[σ]? (?:μου|τραπεζ)|αφμ|\d{6,}")
 
 
 def parse(raw: str) -> tuple[str, str] | None:

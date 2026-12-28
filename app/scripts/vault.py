@@ -12,7 +12,7 @@ from urllib.parse import quote
 import screen as s
 
 say = __import__("laptop").say
-SECRET = re.compile(r"κωδικ|password|\bpin\b|iban|καρτα[σ]? (?:μου|τραπεζ)|αφμ|\d{6,}")
+SECRET = re.compile(s.HUSH.pattern + r"|κωδικ|καρτα[σ]? (?:μου|τραπεζ)|αφμ|\d{6,}")
 FOLDER, OLD = "ClaudeDive", 400
 
 

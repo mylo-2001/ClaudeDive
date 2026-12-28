@@ -18,7 +18,6 @@ import screen as s
 
 say = lang.say
 HOURS, MOST, REST = 2 * 3600, 500, 8 * 60
-HIDE = re.compile(r"(?i)passw|κωδικ[οό]ς? (?:πρ|χρ|ασφ|pin)|\bpin\b|\bcvv\b|\bcvc\b|\botp\b|secret|api[ _-]?key|token|\biban\b")
 CARD = re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)")
 KEYS = re.compile(r"\b(?:sk|pk|ghp|gho|xox[a-z]|AKIA|AIza)[-_A-Za-z0-9]{12,}|\beyJ[\w-]{20,}")
 
@@ -27,7 +26,7 @@ def clean(rows) -> str:
     out = []
     for x in rows:
         x = " ".join("".join(c for c in str(x) if c.isprintable()).split())[:240]
-        if len(x) > 2 and not HIDE.search(x) and not CARD.search(x) and not KEYS.search(x) and x not in out:
+        if len(x) > 2 and not s.HUSH.search(s.plain(x)) and not CARD.search(x) and not KEYS.search(x) and x not in out:
             out.append(x)
     return " · ".join(out)[:2500]
 
