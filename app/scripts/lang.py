@@ -43,6 +43,16 @@ QUICK = {"fr": ("arrete|arretez|stop", "oui|d'accord", "non"), "de": ("halt|stop
 
 
 def windows() -> str:
+    """The language of this system."""
+    if os.name != "nt":
+        c = ""
+        if sys.platform == "darwin":
+            try:
+                c = subprocess.run(["defaults", "read", "-g", "AppleLocale"], capture_output=True, timeout=5, text=True).stdout
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        c = re.split(r"[_.@-]", (c or os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "en").strip())[0].lower()
+        return {"nb": "no", "nn": "no", "c": "en", "posix": "en"}.get(c, c if c in KNOWN else "en")
     import ctypes
     n = ctypes.windll.kernel32.GetUserDefaultUILanguage()
     c = locale.windows_locale.get(n, "").split("_")[0].lower() or {8: "el", 9: "en", 12: "fr", 7: "de", 10: "es", 16: "it", 22: "pt"}.get(n & 0xFF, "en")

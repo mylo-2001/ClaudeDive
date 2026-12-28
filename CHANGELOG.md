@@ -1,5 +1,32 @@
 # Changes
 
+## 1.0.0
+
+**New**
+- **ClaudeDive for Linux and Mac, first version.** A window of its own and the command `claudedive` in the terminal: questions, web pages, video editing, web research, routines, `/battle`, the creature and the water effects. On Linux it looks like a terminal, on the Mac like water and glass. It does not press buttons in other programs there; that stays on Windows. One line installs it, and it asks before it adds anything.
+- **`/battle`**, a small water duel. Against the robot in three strengths, two at one keyboard, or a friend in the same Wi-Fi who has ClaudeDive too. You make your own fighter from parts, and new ones open as you rise in level. A rematch takes one press, and the score between you and each friend is remembered. Nobody sees you in the network until you open that part.
+- **Several commands in one line:** `/spotify play jazz /limits /ask how far is the moon`. They run in order, up to six.
+- **`/ask`** gives questions to small creatures that look for the answers at the same time, up to three together, while the other commands go on.
+- **`/pet`** calls the creature, hides it, lets it sit or walk, and changes its colour. Its right-click menu is made of bubbles.
+- **A switch for the dive at the start** in the permissions, for when you have seen it often enough.
+- **New icons** for the three systems.
+
+**Better**
+- Orders are understood with typing slips, with Greek and English mixed, in Greeklish, and with short words such as "pls", "btw" or "px".
+- When it hears you and is not sure you meant it, it says so instead of staying silent.
+- TV sentences that no rule knows are read by Claude, which may only choose from a fixed list of TV actions.
+
+**Corrected**
+- The spoken commands for Photo Booth stopped with an error.
+- "Take the music off" in Greek is no longer read as "put music on".
+- "Stop" also stops the answer about your limits.
+
+**Safer**
+- On Linux and Mac a finished page opens in a window without internet, so a page made from strange material cannot send anything out. Programs, scripts and Mac bundles among the results are never started.
+- Windows of password managers are refused by any name they give themselves.
+
+**Not tried yet:** a real Mac, Wayland on Linux, and `/battle` between two real computers. Linux was tested in Docker (Debian with X11) with a stand-in for Claude.
+
 ## 0.8.0
 
 **New**

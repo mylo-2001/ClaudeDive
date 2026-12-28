@@ -1,12 +1,12 @@
 {
   "name": "claudedive",
-  "version": "0.8.0",
-  "description": "ClaudeDive for Windows: installs it with the same installer as the ZIP, which shows what it would download and asks first.",
+  "version": "1.0.0",
+  "description": "ClaudeDive: installs it with the same installer as the ZIP, which shows what it would download and asks first.",
   "private": true,
   "license": "MIT",
   "homepage": "https://mylo-2001.github.io/ClaudeDive/",
   "repository": "github:mylo-2001/ClaudeDive",
   "bin": { "claudedive": "npx.js" },
-  "files": ["app", "!**/__pycache__", "npx.js", "install.ps1", "install.sh", "setup-check.py", "CLAUDE.md", "PORTING.md"],
+  "files": ["app", "server/server.py", "!**/__pycache__", "npx.js", "install.ps1", "install.sh", "setup-check.py", "CLAUDE.md", "PORTING.md"],
   "engines": { "node": ">=18" }
 }

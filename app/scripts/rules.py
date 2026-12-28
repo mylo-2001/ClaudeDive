@@ -4,6 +4,10 @@ from __future__ import annotations
 import re
 import unicodedata
 
+class Stop(Exception):
+    """Ends a job with one sentence for the person."""
+
+
 RISKY = re.compile(
     r"\b(send|submit|publish|post|delete|remove|erase|pay|buy|purchase|order|transfer|confirm|accept|agree|sign|"
     r"install|uninstall|format|reset|discard|don.?t save|"
@@ -33,3 +37,9 @@ def hush(t: str) -> bool:
     """These words stand beside something secret, also as user_pin, access-token or accessToken."""
     p = plain(t)
     return bool(KEYLIKE.search(t) or HUSH.search(p) or HUSH.search(re.sub(r"[_\-.]+", " ", p)) or HUSH.search(plain(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t))))
+
+
+# titles of windows that are never looked at
+PRIVATE = re.compile(r"gmail|outlook|inbox|εισερχομενα|\bmail\b|bank|τραπεζ|paypal|stripe|checkout|πληρωμ|payment|messenger|whatsapp|viber|telegram|signal|password|κωδικ|\blog ?in\b|συνδεση|taxis|aade|gov\.gr|incognito|inprivate|ανωνυμ\w* περιηγηση|private browsing|ιδιωτικ\w* περιηγ\w*|messages|μηνυμα|\bsign[ -]?(?:in|on|up)\b|συνδεσ|slack|discord|microsoft teams|skype|revolut|\bwise\b|alpha ?web|e-?banking|winbank|posteingang|nachrichten|anmeld|passwor|kennwort|boite de reception|messagerie|\bconnexion$|^connexion\b|se connecter|mot de passe|correo|bandeja|iniciar sesion|contrasena|accedi|posta in arrivo|messaggi|caixa de entrada|mensagens|\bentrar\b|\bsenha\b|sparkasse|banque|banco|\bbanca\b|navigation privee|privater (?:tab|modus)|navigazione anonima|navegacao priva(?:da|tiva)|privenavigatie|privates fenster|navegacion privada|navigazione in incognito|navegacao anonima|authenticator|one.?time code|\b2fa\b", re.I)
+SHUT = re.compile(r"\bbank|τραπεζ|e-?banking|winbank|alpha ?web|paypal|stripe|checkout|πληρωμ|payment|revolut|\bwise\b|password|passwor|κωδικ[οω]\w* προσβ|kennwort|mot de passe|contrasena|\bsenha\b|\blog ?in\b|\bsign[ -]?(?:in|up)\b|συνδεσ|anmeld|se connecter|iniciar sesion|accedi|taxis|aade|incognito|inprivate|"
+                  r"ανωνυμ\w* περιηγ|private browsing|ιδιωτικ\w* περιηγ\w*|navigation privee|privater (?:tab|modus)|navigazione anonima|navegacao priva(?:da|tiva)|privenavigatie|privates fenster|navegacion privada|navegacao anonima|sparkasse|banque|banco|\bbanca\b|authenticator|one.?time code|\b2fa\b", re.I)

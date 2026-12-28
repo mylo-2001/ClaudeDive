@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import ctypes
 import faulthandler
+import contextvars
 import difflib
 import json
 import os
@@ -26,7 +27,15 @@ if sys.platform != "win32":  # everything below talks to Windows itself
     sys.exit(system.sorry(system.other()))
 import winreg
 PRESSED = __name__ == "__main__" and "--button" in sys.argv and "--quiet" not in sys.argv and not os.environ.pop("CLAUDEDIVE_AGAIN", "")
-if PRESSED:  # the person pressed the icon: first of all it answers
+def splash() -> bool:
+    """The dive at the start and at the end, unless they turned it off in the permissions."""
+    try:
+        return ((__import__("json").loads((__import__("pathlib").Path.home() / ".claude/skills-data/copilot.json").read_text(encoding="utf-8")).get("agreed")) or {}).get("splash") is not False
+    except (OSError, ValueError, AttributeError):
+        return True
+
+
+if PRESSED and splash():  # the person pressed the icon: first of all it answers
     subprocess.Popen([sys.executable, str(__import__("pathlib").Path(__file__).with_name("dive.py"))], creationflags=0x08000000, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 from collections import deque
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -317,17 +326,66 @@ LATIN = {a: b for b, all_ in {"ανοιξε": "anoikse anoixe anikse anixe", "γ
                               "κλεισε": "kleise klise", "τρεξε": "trekse trexe", "ψαξε": "psakse psaxe", "χαμηλωσε": "xamilwse xamilose hamilose", "δυναμωσε": "dynamwse dinamose dynamose",
                               "κατεβα": "kateva kateba", "ανεβα": "aneva aneba", "επομενο": "epomeno", "προηγουμενο": "proigoumeno", "παυση": "pausi pafsi", "συνεχισε": "synexise sinexise",
                               "φτιαξε": "ftiakse ftiaxe", "δημιουργησε": "dimiourgise dimiourghse", "ενα": "ena", "εναν": "enan", "φακελο": "fakelo", "τραγουδι": "tragoudi", "το": "to", "τη": "ti", "την": "tin thn",
-                              "τον": "ton", "στο": "sto", "στη": "sti", "στην": "stin sthn", "τη μουσικη": "mousiki", "παιχνιδι": "paixnidi paihnidi"}.items() for a in all_.split()}
+                              "τον": "ton", "στο": "sto", "στη": "sti", "στην": "stin sthn", "μουσικη": "mousiki mousikh", "ηχο": "hxo ixo iho", "πιο": "pio", "δυνατα": "dinata dynata", "σιγα": "siga", "τις": "tis", "αδειες": "adeies", "και": "kai", "να": "na", "παιζει": "paizei", "παιζουν": "paizoun", "τα": "ta", "η": "h", "αγαπημενη": "agapimeni agapimenh", "αγαπημενα": "agapimena", "τραγουδια": "tragoudia", "κανε": "kane", "αυριο": "aurio avrio", "παιχνιδι": "paixnidi paihnidi"}.items() for a in all_.split()}
+
+
+ENGLISH = set("valve value save sale pasta paste please pause close clone rotate stale state steal else leave place αλλαζε".split())
+KNOWN = "spotify netflix youtube discord chrome excel instagram facebook calculator notepad viber whatsapp telegram powerpoint firefox photoshop".split()
+
+
+# real words that look like a slip of another order, some with the opposite meaning: "βγάλε" is not "βάλε", "κάλεσε" is not "κλείσε"
+OTHERS = {"βγαλε", "vgale", "bgale", "καλεσε", "kalese", "κυλισε", "kylise", "kulise", "κλεψε", "klepse", "κατεβαινε", "katevaine", "ανεβαινε", "anevaine", "εβαλε", "evale", "εβγαλε", "evgale", "εκλεισε", "ekleise",
+          "βαρε", "κλαψε", "καψε", "σωσε", "λυσε", "δεσε", "ανοιγε", "κλεινε", "παιζε", "γραφε"}
+
+
+FAR = contextvars.ContextVar("far", default=False)  # this order came from the phone; it goes along with every job that comes out of it
+
+
+class Line(ThreadPoolExecutor):
+    """A waiting line whose jobs still know where their order came from."""
+    def submit(self, fn, /, *args, **kw):
+        return super().submit(contextvars.copy_context().run, fn, *args, **kw)
+
+
+def meant(word: str, all_) -> str:
+    """The verb that was meant by a slip of the fingers: 'vlae' -> 'vale', 'ανιξε' -> 'ανοιξε'. "" when it is another word."""
+    if len(word) < 4 or word in ENGLISH or word in OTHERS:
+        return ""
+    near = [(difflib.SequenceMatcher(None, word, v).ratio() + (.2 if sorted(word) == sorted(v) else 0), v) for v in all_ if len(v) > 3 and v[0] == word[0] and v[-1] == word[-1] and abs(len(v) - len(word)) < 2]
+    best = max(near, default=(0, ""))
+    return best[1] if best[0] >= .82 else ""
 
 
 def greek(text: str) -> str:
-    if re.search("[α-ωά-ώ]", text.lower()) or not GREEK or text.split()[:1] and text.split()[0].lower() not in LATIN:
-        return text
+    """Greek written with Latin letters, in both alphabets at once or in a hurry: the words of the order are turned, never what is to be written."""
     parts = text.split(" ")
+    first = s.plain(parts[0]).strip(".,!;")
+    if not GREEK or not first:
+        return text
+    if re.search("[α-ω]", first):
+        if first not in VERBS and (v := meant(first, VERBS)):
+            parts[0], first = v, v
+        if first not in VERBS or first.startswith("γραψ"):
+            return " ".join(parts)
+    elif first not in LATIN:
+        some = {s.plain(x) for x in parts[1:]}
+        sure = re.search("[α-ω]", " ".join(some)) or some & (LATIN.keys() - {"to", "ton", "ti", "sti", "pes", "ena"}) or parts[1:2] and s.plain(parts[1]) in ("to", "ton", "ti")
+        if not sure or not (v := meant(first, LATIN)):
+            if first not in ("open", "close", "play", "put", "start"):
+                return text
+        else:
+            parts[0] = v
     for i, a in enumerate(parts):
-        if a.lower() not in LATIN:
+        w_ = s.plain(a)
+        if w_ in LATIN:
+            parts[i] = LATIN[w_]
+        elif i and re.fullmatch("[a-z]{4,}", w_):
+            if (near := difflib.get_close_matches(w_, KNOWN, 1, .87)):
+                parts[i] = near[0]
+            else:
+                break
+        elif i and not re.search("[α-ω]", w_):
             break
-        parts[i] = LATIN[a.lower()] if a.lower() != "mousiki" else "μουσικη"
     return " ".join(parts)
 
 
@@ -623,8 +681,38 @@ def meaning(text: str) -> tuple[str, str]:
     return kind, rest
 
 
+# what people add to an order when they write quickly, in the languages of the program: it says nothing about what to do
+FILLER = re.compile(r"(?<![\w'’-])(?:p\.?x\.?|π\.?χ\.?|πχ|k?lp|κλπ|κτλ|ktl|btw|by the way|pl[sz]+|pl(?:ea)?z|please|parakal[owv]|παρακαλω|σε παρακαλω|se parakal[owv]|asap|th?x|thanks?|thank you|ty|lol|re|ρε|dld|δλδ|δηλαδη|"
+                    r"bitte|danke|mal|bzw|z\.? ?b\.?|stp|svp|s'il (?:te|vous) pla[iî]t|merci|por ?favor|porfa|xfa|gracias|per favore|x favore|pf|grazie|pfv|pff|obg|obrigad[oa])(?![\w'’-])[.,!]*", re.I)
+ABROAD = {a: b for b, all_ in {"open": "öffne offne ouvre ouvrir abre abra apri", "close": "schließe schliesse ferme cierra chiudi feche fecha", "play": "spiele spiel joue pon reproduce metti suona toca toque", "stop": "stopp arrête arrete para pare ferma"}.items() for a in all_.split()}
+WRITES = re.compile(r"(?:γραψ\w*|grap[s]\w*|type|write|πληκτρολογησε|schreib\w*|écri\w*|ecri\w*|escrib\w*|escrev\w*|scriv\w*|/)")
+
+
+def short(text: str) -> str:
+    """'btw anoikse px to spotify pls' -> 'anoikse to spotify'. What is to be written stays as it is."""
+    if WRITES.match(s.plain(text).strip()) or text.startswith("/"):
+        return text
+    t = re.sub(r"\s+", " ", FILLER.sub(" ", text)).strip(" ,.")
+    t = re.sub(r"^(?:can|could) (?:you|u) |^(?:μπορεις|μπορείς|mporeis|boreis) (?:να|na) (?:μου |mou )?", "", t, flags=re.I)
+    w_ = t.split(" ")
+    if lang.OTHER and w_[0].lower() in ABROAD:
+        t = " ".join([ABROAD[w_[0].lower()], *(w_[2:] if len(w_) > 2 and w_[1].lower() in ("o", "a", "le", "la", "el", "il", "lo", "das", "den", "die", "der", "los", "las", "les") else w_[1:])])
+    t = re.sub(r"^(anoi\w+|kleise|vale|ανοι\w+|κλει\w+|open|close) (?:k|κ) ", r"\1 ", t, flags=re.I)
+    return re.sub(r"^(ανοίξ|ανοιξ|κλείσ|κλεισ|βάλ|βαλ|παίξ|παιξ)εις\b", r"\1ε", t) or text
+
+
 def order(text: str) -> tuple[str, str]:
     """('click', 'Αποθήκευση') for a simple command, ('ask', text) for everything that needs thinking."""
+    kind, rest = known(text)
+    if kind in ("ask", "open", "song", "click", "show", "circle") and (less := short(text)) != text:
+        other = known(less)
+        if other[0] != "ask":
+            return other
+    return kind, rest
+
+
+def known(text: str) -> tuple[str, str]:
+    """What the rules make of exactly these words."""
     if how := __import__("commands").parse(text):
         return "command", "\n".join(how)
     if text.lstrip().startswith("/") and (how := __import__("skills").parse(text)):
@@ -1114,7 +1202,7 @@ class Live:
         self.past: dict[int, list] = {}  # what can still be put back, by its number in the list of today
         self.ended: set[int] = set()
         self.small, self.turbo = Warm("small", 6), Warm("turbo", 14)
-        self.t1, self.t2, self.hand = (ThreadPoolExecutor(1) for _ in range(3))
+        self.t1, self.t2, self.hand = (Line(1) for _ in range(3))
         self.source, self.ears, self.button = source, None, button
         self.until = time.time() + minutes * 60
         self.last, self.esc, self.turn, self.speed, self.ready_at = time.time(), 0.0, 0, 3.0, 0.0
@@ -1133,6 +1221,7 @@ class Live:
         self.reel = __import__("replay").Reel(self)
         self.door = __import__("arrivals").Door(self)
         self.far_ = __import__("away").Watch(self)
+        self.arena = __import__("battle").Watch(self)
         self.brain = __import__("brain").Brain(self) if brain else None
         if self.brain and self.keep.get("effort"):
             __import__("brain").EFFORT = str(self.keep["effort"])
@@ -1140,7 +1229,7 @@ class Live:
             self.brain.use(self.keep["model"])
         self.pen, self.pen_at = False, 0.0  # pen: the next words are for Claude Code in the project that is open
         self.strays: deque = deque(maxlen=12)
-        self.busy, self.adds, self.side = False, queue.Queue(), ThreadPoolExecutor(1)
+        self.busy, self.adds, self.side = False, queue.Queue(), Line(1)
         threading.Thread(target=desk.apps, daemon=True).start()
 
     # --- what the person allowed
@@ -1423,6 +1512,9 @@ class Live:
         """A job with a skill of the person: a page here in the workshop, everything else in Claude Code after a yes."""
         import maker
         import skills
+        if how == "slash" and not (self.allowed("skills") and any(x.name.lower() == which.lower() for x in skills.find())) and (words := __import__("chain").plain_order(which, job)):
+            kind, rest = meaning(words)  # "/spotify play jazz": a program, not a skill
+            return self.brain.ask(words, turn) if kind == "ask" and self.brain else self.act(kind, rest)
         if not self.allowed("skills"):
             self.permit()
             raise s.Stop(say("Άνοιξε το «Τα skills μου» στις άδειες και πες το ξανά", "Turn on “My skills” in the permissions and say it again"))
@@ -1536,6 +1628,8 @@ class Live:
                     raise s.Stop(say("Εντάξει, δεν το προγραμμάτισα", "All right, not scheduled"))
         if turn != self.turn:
             return
+        if job and self.meaning(job.split("|", 2)[-1])[0] in ("booth", "eyes", "camera"):
+            self.here()
         if not job:
             raise s.Stop(say("Πες μου και πότε, π.χ. κάθε μέρα στις 9", "Tell me when too, like every day at 9"))
         what = job.split("|", 2)[2]
@@ -1654,8 +1748,7 @@ class Live:
             raise s.Stop(say("Άνοιξε το «Ζωντανή κάμερα» και πες το ξανά", "Turn on “Live camera” and say it again"))
         self.eyes = self.eyes or __import__("eyes").Eyes(self)
         if not self.eyes.on:
-            if s.plain(text).strip(" .!;") in self.afar:
-                raise s.Stop(say("Την κάμερα την ανοίγεις μόνο από τον υπολογιστή", "The camera opens only at the computer"))
+            self.here()
             self.show(say("Ανοίγω την κάμερα", "Opening the camera"), "work")
             self.eyes.open()
             if how == "open" and self.keep.get("look_on") and self.allowed("memory"):  # they asked it to notice what is new on them
@@ -2025,13 +2118,18 @@ class Live:
 
     # --- the phone
     far = False
-    afar: set = set()  # the last words of the phone: they may not open the camera, somebody else could sit in front of it
+    mixed = False  # the phone added words to the job that runs
+
+    def here(self) -> None:
+        """The camera is never opened from the phone: somebody else could sit in front of it."""
+        if FAR.get() or self.mixed:
+            raise s.Stop(say("Την κάμερα την ανοίγεις μόνο από τον υπολογιστή", "The camera opens only at the computer"))
+
 
     def from_phone(self, m: dict) -> None:
         """Runs in the main loop, like the words of the field."""
         if self.drop.link and isinstance(m.get("text"), str) and self.drop.link.mine(m["text"]):
             return
-        self.afar = {s.plain(x).strip(" .!;") for x in m.values() if isinstance(x, str)}
         if "halt" not in m and not self.on:
             if self.button and "agreed" not in self.keep:
                 self.drop.loud(say("Άνοιξέ με πρώτα μία φορά στον υπολογιστή", "Open me once on the computer first"), "stop")
@@ -2042,7 +2140,12 @@ class Live:
             finally:
                 self.far = False
         before = self.fresh
-        self.from_box(m)
+        origin = FAR.set(True)
+        try:
+            self.mixed = self.mixed or self.busy and "text" in m
+            self.from_box(m)
+        finally:
+            FAR.reset(origin)
         if self.drop.link and self.fresh == before:  # it was done on the spot, or added to what runs
             self.drop.link.done()
 
@@ -2197,6 +2300,10 @@ class Live:
             return self.permit()
         if "text" not in m and "halt" not in m:
             return
+        if "halt" not in m and str(m["text"]).count("/") > 1 and len(line := self.several(str(m["text"]))) > 1:
+            self.fresh += 1
+            self.hand.submit(self.chain, line, self.turn)
+            return self.show(say("Μετά από αυτό που κάνω", "After what I do now") if self.busy else say(f"{len(line)} δουλειές, μία μία", f"{len(line)} jobs, one by one"), "work")
         kind, rest = ("stop", "") if "halt" in m else meaning(m["text"])
         if kind == "stop":
             self.halt()
@@ -2209,7 +2316,7 @@ class Live:
             return self.act(kind, rest)
         if self.busy and kind == "command":  # a command is never words for the job that runs: its text may be an address or a key
             if rest.split("\n")[0] in BESIDE:
-                threading.Thread(target=self.aside, args=(kind, rest), daemon=True).start()
+                threading.Thread(target=contextvars.copy_context().run, args=(self.aside, kind, rest), daemon=True).start()
                 return None
             self.hand.submit(self.do, self.turn, kind, rest, m["text"], time.time(), True)
             return self.show(say("Μετά από αυτό που κάνω", "After what I do now"), "work")
@@ -2218,6 +2325,32 @@ class Live:
             return self.drop.send(say=say("Το είδα, το αλλάζω", "Got it, changing it"), mood="work")
         self.fresh += 1
         self.hand.submit(self.do, self.turn, kind, rest, m["text"], time.time(), True)
+
+    went = True  # how the last job ended
+
+    def several(self, text: str) -> list[str]:
+        names = [x.name for x in __import__("skills").find()] if self.allowed("skills") else []
+        return __import__("chain").split(text, names)
+
+    def chain(self, line: list[str], turn: int) -> None:
+        """The commands of one line, one after the other. "Stop" ends them all; one that fails does not."""
+        chain = __import__("chain")
+        most, bad = chain.MOST, []
+        asks = [(p, job) for p in line[:most] if (job := chain.for_helper(p))][:chain.HELPERS] if self.brain and len(line) > 1 else []
+        helpers = chain.Helpers(self, [job for _, job in asks], turn) if asks else None  # they work while the hands do the rest
+        for p in [x for x in line[:most] if x not in [p for p, _ in asks]]:
+            if turn != self.turn:
+                break
+            self.went = True
+            self.do(turn, *meaning(p), p, time.time(), True)
+            if not self.went:
+                bad.append(p)
+        if helpers:
+            if turn == self.turn:
+                self.show(say("Περιμένω τα ζωάκια", "Waiting for the creatures"), "work")
+            bad += helpers.end()
+        if turn == self.turn and (bad or len(line) > most):
+            self.answer((say("Δεν έγινε: ", "Not done: ") + ", ".join(x[:40] for x in bad) + ". " if bad else "") + (say(f"Κάνω ως {most} μαζί, γράψε τις υπόλοιπες ξανά.", f"I do up to {most} at once, write the others again.") if len(line) > most else ""), hold=12)
 
     def aside(self, kind: str, rest: str) -> None:
         """Something small next to the running job."""
@@ -2347,6 +2480,15 @@ class Live:
             self.noise = now + 240  # quiet for four minutes: as usual again
             note("loud room: only words that begin with the name")
 
+    told = 0.0  # when it last said that it was not sure who was meant
+
+    def unsure(self, i: int, text: str, why: str) -> None:
+        """Nothing is done with these words. The reason goes to the log, and the person hears of it now and then, or it looks broken."""
+        note(f"left alone: {why}")
+        if len(text.split()) > 1 and (not i or self.loudly(i, .7)) and time.time() - self.told > 40 and not self.busy:
+            self.told = time.time()
+            self.show(say("Για μένα; Πες πρώτα «Claude»", "For me? Say “Claude” first"), "listen")
+
     def loudly(self, i: int, part: float) -> bool:
         """As near as the person usually speaks. True also while that is not known yet."""
         usual, level = self.keep.get("voice", []), self.loud.get(i, 0.0)
@@ -2423,10 +2565,11 @@ class Live:
             kind, rest = guess, text
         trace(f"quick {time.time() - t0:.1f} s [{kind}] {text}")
         out(f"heard in {time.time() - t0:.2f} s: {kind}")
-        if time.time() < self.noise and not called(text) and not (kind == "stop" and self.loudly(i, .8)):
+        known = kind == "stop" or kind == "open" and self.there(rest) or kind == "command" and rest.startswith("tv\n")  # said near the microphone, these do no harm
+        if time.time() < self.noise and not called(text) and not (known and self.loudly(i, .8)):
             self.heard_out(i)
             self.stray(text)
-            trace("loud room, without the name: left alone")
+            self.unsure(i, text, "loud room, without the name")
             return None
         if kind == "stop":
             self.halt()
@@ -2453,6 +2596,14 @@ class Live:
             elif self.brain and kind == "ask":
                 self.side.submit(self.brain.prepare)
         return self.t2.submit(self.words_of, i, pcm)  # names and sentences need the exact model
+
+    @staticmethod
+    def there(name: str) -> bool:
+        """Exactly the name of a program that is installed."""
+        try:
+            return s.plain(app(name)) in {s.plain(a["Name"]) for a in desk.apps()}
+        except (s.Stop, OSError):
+            return False
 
     def exact(self, kind: str, rest: str) -> bool:
         """The quick model's words name exactly one thing that is there."""
@@ -2925,12 +3076,14 @@ class Live:
                 self.show(say("Τέλος. «Σβήσε τον πίνακα» για να φύγει", "Done. “Clear the board” takes it away"), "done")
         elif kind == "claps":
             how, _, words = rest.partition("|")
+            if how == "on":  # a clap later would no longer know that the phone asked for it
+                self.here()
             self.clap = words if how == "on" else ""
             self.show(say("Με κάθε παλαμάκι: ", "With every clap: ") + words if self.clap else say("Τα παλαμάκια δεν κάνουν τίποτα πια", "Claps do nothing any more"), "done")
         elif kind == "pal":
             how, _, said = rest.partition("\n")
-            if said and said in self.afar and how.startswith("look"):
-                raise s.Stop(say("Αυτό μόνο από τον υπολογιστή", "Only at the computer"))
+            if how.startswith("look"):
+                self.here()
             self.pal = self.pal or __import__("pal").Pal(self)
             if self.pal.do(how, said, self.turn) == "order":
                 return self.brain.ask(said, self.turn) if self.brain else None
@@ -2944,8 +3097,7 @@ class Live:
             if not self.allowed("booth"):
                 self.permit()
                 raise s.Stop(say("Άνοιξε το «Photo Booth Pro» στις άδειες και πες το ξανά", "Turn on “Photo Booth Pro” in the permissions and say it again"))
-            if text and text in self.afar:
-                raise s.Stop(say("Αυτό μόνο από τον υπολογιστή", "Only at the computer"))
+            self.here()
             self.show(__import__("booth").do(self, rest), "done")
         elif kind == "cuts":
             self.show(self.edit(rest), "work")
@@ -2965,29 +3117,7 @@ class Live:
             self.back = self.stage.close
             self.show(say("Πες ή τραγούδα τι να ζωγραφίσω", "Say or sing what to paint"), "done")
         elif kind == "pet":
-            import pet
-            what = pet.parse(s.plain(rest)) or []
-            if what[:1] == ["away"]:
-                return self.send_away(what[1])
-            if what == ["come"] and time.time() < self.keep.get("pet_away", 0):
-                return self.call_back()
-            self.keep["pet_away"], pet.AWAY = 0, False
-            if what == ["hide"]:
-                self.keep["pet"] = False
-                if self.drop.pet:
-                    self.drop.pet.go()
-            else:
-                self.keep["pet"] = True
-                if what[0] in ("sit", "walk"):
-                    self.keep["pet_sit"] = self.drop.pet.rest(what[1]) if what[0] == "sit" and self.drop.pet else None
-                    self.keep["pet_walk"] = what[0] == "walk"
-                    if self.drop.pet:
-                        self.drop.pet.go()
-                elif what != ["come"]:
-                    self.keep["pet_color"] = [] if what == ["own"] else what
-                self.called = bool(self.keep.get("pet_walk")) and not self.drop.out()
-            self.save()
-            self.show(say("Πίσω στο κουμπί", "Back to the button") if what == ["hide"] else say("Κάθομαι εδώ", "Sitting here") if what[0] == "sit" else say("Έρχεται", "Coming") if what[0] in ("come", "walk") else say("Έγινε, άλλαξα χρώμα", "Done, new colour"), "done")
+            self.creature(__import__("pet").parse(s.plain(rest)) or ["come"])
         elif kind == "tone":
             part = tone.where(s.plain(rest))
             new, was = next(iter(part.values())) if part else tone.parse(s.plain(rest)), (self.keep.get("tone", []), self.keep.get("pet_color", []))
@@ -3066,9 +3196,34 @@ class Live:
     @staticmethod
     def dive(x: int, y: int, word: str = "") -> None:
         """The creature jumps into its pool. A program of its own, so it is still seen when this one has ended."""
-        if not fx.calm():
+        if not fx.calm() and (word != "bye" or splash()):
             subprocess.Popen([sys.executable, str(Path(__file__).with_name("dive.py")), str(x), str(y), *([word] if word else [])], creationflags=QUIET,
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def creature(self, what: list[str]) -> None:
+        """What was asked of the creature, in the words of pet.parse."""
+        import pet
+        if what[:1] == ["away"]:
+            return self.send_away(what[1])
+        if what == ["come"] and time.time() < self.keep.get("pet_away", 0):
+            return self.call_back()
+        self.keep["pet_away"], pet.AWAY = 0, False
+        if what == ["hide"]:
+            self.keep["pet"] = False
+            if self.drop.pet:
+                self.drop.pet.go()
+        else:
+            self.keep["pet"] = True
+            if what[0] in ("sit", "walk"):
+                self.keep["pet_sit"] = self.drop.pet.rest(what[1]) if what[0] == "sit" and self.drop.pet else None
+                self.keep["pet_walk"] = what[0] == "walk"
+                if self.drop.pet:
+                    self.drop.pet.go()
+            elif what != ["come"]:
+                self.keep["pet_color"] = [] if what == ["own"] else what
+            self.called = bool(self.keep.get("pet_walk")) and not self.drop.out()
+        self.save()
+        self.show(say("Πίσω στο κουμπί", "Back to the button") if what == ["hide"] else say("Κάθομαι εδώ", "Sitting here") if what[0] == "sit" else say("Έρχεται", "Coming") if what[0] in ("come", "walk") else say("Έγινε, άλλαξα χρώμα", "Done, new colour"), "done")
 
     def send_away(self, how: str) -> None:
         """The creature is gone for today (until five in the morning) or until it is called. ClaudeDive goes on: button, keys and icon work."""
@@ -3171,6 +3326,7 @@ class Live:
 
     def photo(self, text: str) -> None:
         """One photo after a visible 3-2-1, one answer on a card, and the photo is gone."""
+        self.here()
         if not self.allowed("camera"):
             raise s.Stop(say("Η κάμερα είναι κλειστή. Γράψε «άδειες»", "The camera is off. Type “permissions”"))
         if not self.brain:
@@ -3204,6 +3360,7 @@ class Live:
         if turn != self.turn:
             return
         s.HALT.clear()
+        self.mixed = False
         self.by_hand = typed
         typed = typed or time.time() < self.ptt  # the keys were held while it was said: that is meant for ClaudeDive, but it is still not typed
         self.way = None
@@ -3218,7 +3375,7 @@ class Live:
         elif not self.simple(kind, rest, text):
             kind, rest = "ask", text
         if not typed and DRAUGHT.search(s.plain(text)):
-            return trace("a window of the room, not of the computer: left alone")
+            return note("left alone: a window of the room")
         if time.time() - self.which[0] < 40:
             if not (now := self.song_reply(kind, rest, text)):
                 return
@@ -3264,9 +3421,11 @@ class Live:
             return
         given = self.given[1] and (kind in ("ask", "cuts", "files", "pal", "explain") or kind == "command" and rest.startswith("text\n") or kind in ("open", "show") and s.plain(rest).strip() in ("το", "τα", "it", "them"))  # other commands are not about the file
         if self.wish and kind != "command":  # "/create" and then, in a sentence of its own, what for
-            if time.time() - self.wish[1] < 90 and kind in ("ask", "make", "skills", "pal", "code", "web"):
+            if time.time() - self.wish[1] < 90 and kind in ("ask", "make", "skills", "pal", "code", "web") and not text.lstrip().startswith("/"):
                 kind, rest = "command", f"{self.wish[0]}\n{text}"
             self.wish = None
+        if kind == "ask" and self.keep.get("tv") and self.allowed("tv") and (tv := __import__("tv")).about(text) and (how := tv.guess(self, text)):
+            kind, rest = "command", f"tv\n{how}"  # said in a way that no rule knows
         if kind == "ask" and self.pal and self.pal.waits(text):  # the answer to what it asked a moment ago
             kind, rest = "pal", "more\n" + text
         elif kind == "ask" and self.pal and self.pal.goes_on(text):  # still the same talk
@@ -3311,7 +3470,7 @@ class Live:
                         return out("(talk, not a request)")
                     text += "\n(If it is clearly said to somebody else, answer {\"say\": \"\"}.)"
                 if not typed and not REQUEST.search(s.plain(text)) and time.time() - self.hand_at < 15:
-                    return trace("talk in the room while the person types: left alone")
+                    return self.unsure(0, text, "talk while the person types")
                 if not typed:
                     text += self.brain.heard(far, time.time() - self.talked < 40) if self.brain else ""
                 if not typed:
@@ -3362,6 +3521,7 @@ class Live:
                 self.save()
             out(f"  ({time.time() - spoke:.2f} s after the last word)")
         except s.Stop as e:
+            self.went = False
             tally(kind, time.time() - spoke, str(e) or "stopped")
             if str(e):
                 told = human(str(e)) if human(str(e)) != str(e) else str(e).split(": ", 1)[-1]
@@ -3370,6 +3530,7 @@ class Live:
                     self.answer(told)
                 out(f"NOT DONE: {text} ({e})")
         except Exception as e:  # one bad sentence must not end the conversation
+            self.went = False
             tally(kind, time.time() - spoke, type(e).__name__)
             self.show(human(str(e) or "error"), "stop")
             where = e.__traceback__
@@ -3383,6 +3544,7 @@ class Live:
             if turn != self.turn:
                 self.more()  # stopped: what was added to that job goes with it
             elif late := self.more():  # said in the very last moment
+                FAR.set(FAR.get() or self.mixed)
                 self.hand.submit(self.do, turn, "ask", late, late, time.time(), "(heard by a microphone" not in late)
             self.to_box(busy=False)
             if self.drop.link:
@@ -3570,6 +3732,7 @@ class Live:
                     self.gauge.tick()
                     self.door.tick()
                     self.far_.tick()
+                    self.arena.tick()
                 except (OSError, ValueError, OverflowError) as e:  # a small window that does not open must not end the program
                     note(f"error {type(e).__name__} in the ticks")
             if self.button and time.time() > look_at:  # its own files changed: the new version takes over in a quiet moment

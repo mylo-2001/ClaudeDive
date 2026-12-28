@@ -28,10 +28,10 @@ Tell the person in two or three sentences what you found.
 | Smart App Control or an antivirus stops something | tell the person what was stopped. Never turn a protection off |
 
 ## 3. macOS or Linux
-ClaudeDive is written for Windows. It does not run there as it is, and nobody has finished a port that the author tried.
-1. Say that first, and ask whether they want you to adapt it. It is real programming work and uses their plan.
-2. If yes, follow [PORTING.md](PORTING.md): what must be written again, in which order, file by file, and the protections that must stay.
-3. Work in a copy in `~/.claude/skills/screen-copilot`. Do not run `install.ps1` there, and do not say it works before you tried it.
+There is a version for both with fewer abilities than on Windows: a window and the command `claudedive`. It answers, does web jobs, sites and videos, runs routines and the game, and looks at a window the person chooses. It does not press or type in other programs and does not listen to the voice.
+1. Say that first. On Linux it was tested in a Debian container with X11, not on Wayland. On a Mac nobody has tried it yet: say so before you install it.
+2. `sh install.sh check` only looks. `sh install.sh` shows what it will put in the home folder and asks once; let the person answer. It never needs `sudo`. `sh install.sh remove` takes it out and keeps their files.
+3. Something does not work: read what it says, then [PORTING.md](PORTING.md) for what each part does. Do not run `install.ps1` there, and do not say it works before you saw it work.
 
 ## Never
 - Never type or ask for a password, key or code. Never accept terms, pay or sign in for the person.

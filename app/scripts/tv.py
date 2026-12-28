@@ -4,6 +4,7 @@ nothing is installed or removed. Only the person's own words press something, ne
 The messages follow the open description of the protocol in tronikos/androidtvremote2 (Apache 2.0); this is an own, smaller writing of it."""
 from __future__ import annotations
 
+import difflib
 import base64
 import hashlib
 import ipaddress
@@ -38,10 +39,14 @@ def parse(raw: str) -> str:
     """'louder|3', 'app|netflix', 'on', 'off', 'find|words' when it is about the TV, else ''."""
     t = re.sub(r"\s+", " ", s.plain(raw)).strip(" .!;,·?")
     t = re.sub(r"^(?:claude|κλοντ),? ", "", t)
-    if re.search(r"\b(?:t[ih]l?e(?:o|v)\w+|thle\w+)", t):  # Greek written with Latin letters
-        for a, b in ((r"s?th?[ie]?n|stin|sti|sth", "στην"), ("mou", "μου"), ("to", "το"), ("anoi(?:ks|x)e", "ανοιξε"), ("kleise|klise", "κλεισε"), ("svise|sbhse|sbise", "σβησε"), ("anapse|anapsee", "αναψε"), ("dinamose|dynamwse|dunamose", "δυναμωσε"),
-                     ("xamilose|xamhlwse|hamilose", "χαμηλωσε"), ("vale|bale", "βαλε"), ("pausi|paush", "παυση")):
+    t = " ".join("τηλεοραση" if len(w) > 6 and difflib.get_close_matches(w, ("τηλεοραση", "thleorasi", "tileorasi", "television"), 1, .8) else w for w in t.split())  # written in a hurry
+    if not re.search("[α-ω]", t.replace("τηλεοραση", "")) and re.search(r"\b(?:ani|anoi|vale|bale|vlae|klei|kli|s[tb]?[vb]?[ih]se|anaps|d[iuy]nam|[xh]am|paus|sth|stin|mou|paikse|paixe)\w*", t):  # Greek written with Latin letters
+        for a, b in ((r"s?th?[ie]?n|stin|sti|sth", "στην"), ("mou", "μου"), ("to", "το"), ("an(?:oi|i|h|oh)(?:ks|x|s|ksi|xi|k)(?:e|eis|ei)", "ανοιξε"), ("na", "να"), ("thelo|thelv|thelw", "θελω"), ("mporeis|mporis|boreis", "μπορεισ"), ("paikse|paixe|pekse", "παιξε"), ("kleise|klise", "κλεισε"), ("svise|sbhse|sbise", "σβησε"), ("anapse|anapsee", "αναψε"), ("dinamose|dynamwse|dunamose", "δυναμωσε"),
+                     ("xamilose|xamhlwse|hamilose", "χαμηλωσε"), ("vale|bale|vlae|valeis", "βαλε"), ("pausi|paush", "παυση")):
             t = re.sub(rf"\b(?:{a})\b", b, t)
+    t = re.sub(r"^(?:σε παρακαλω|παρακαλω|please|ελα|λοιπον) ", "", t)
+    t = re.sub(r"^(?:(?:μπορεισ|θελω|θα ηθελα|γινεται)(?: να)?|να|για|can you|could you|i want you to)(?: μου)? (?=\w)", "", t)
+    t = re.sub(r"^(ανοιξ|βαλ|κλεισ|σβησ|αναψ|παιξ|δυναμωσ|χαμηλωσ)εισ\b", r"\1ε", re.sub(r" (?:σε παρακαλω|παρακαλω|please)$", "", t))
     if not re.search(rf"\b{TV}\b", t) or len(t.split()) > 14 or re.search(r"\b(?:αγορ\w*|τιμη|ποια τηλεοραση|φωτογραφ\w*|κειμενο|email|mail|μηνυμα|βρεσ μου|προτειν\w*|buy|price|which tv|article)\b", t):
         return ""
     if re.fullmatch(rf"(?:(?:βγαλε|ανοιξε|δειξε|βαλε|στειλε|show|open|put)(?: (?:το|την|μου|the|my))* )?(?:claude ?dive|κλοντ ?νταιβ|οθονη(?: μου)?|υπολογιστη|laptop|λαπτοπ|screen)(?: μου)? (?:στην|στη|on the|on my|on) {TV}(?: μου)?", t):
@@ -76,7 +81,9 @@ def parse(raw: str) -> str:
         if app in TITLES and len(m["t"]) > 1:
             return f"title|{app}|{m['t'][:80]}" + (f"|{who}" if who else "")
     if m := re.fullmatch(r"(?:ανοιξε|βαλε|παιξε|ξεκινα|τρεξε|open|start|launch|put|play)(?: (?:το|τη|την|μου|the|on))* (.+)", bare):
-        name = NAMES.get(m[1], m[1])
+        near = difflib.get_close_matches(m[1], [*APPS, *NAMES], 1, .78) if len(m[1]) > 4 and m[1] not in NAMES and m[1] not in APPS else []  # "ntflix"
+        name = near[0] if near else m[1]
+        name = NAMES.get(name, name)
         if name in APPS:
             return f"app|{name}" + (f"|{who}" if who else "")
         if y := re.fullmatch(r"(.+?) (?:στο|απο το|in|on|from) (youtube|γιουτουμπ|γιουτιουμπ)", m[1]):
@@ -501,6 +508,49 @@ def rows(live) -> list[list[str]]:
                                                                                                           [say("Πιο σιγά", "Quieter"), "", "quieter"], [say("Η οθόνη μου στην τηλεόραση", "My screen on the TV"), say("Σαν δεύτερη οθόνη, μαζί με το ζωάκι", "As a second screen, with the creature"), "screen"], [say("Άλλη τηλεόραση", "Another TV"), "", "new"], [say("Αποσύνδεση", "Disconnect"), "", "forget"]]
 
 
+def about(raw: str) -> bool:
+    """An order for the TV that no rule knows: it names the TV as a place or a thing to work, and is not about buying one or writing of one."""
+    t = s.plain(raw)
+    return bool(re.search(rf"\b(?:στην|στη|στιν|την|τησ|stin|sthn|sti|thn|tin|ths|tis|on (?:the|my)|the|my) {TV}\b", t)) and len(t.split()) < 25 and not re.search(
+        r"\b(?:αγορ\w*|τιμ\w*|φωτογραφ\w*|κειμενο\w*|e?-?mail|μηνυμα\w*|βρεσ|ποια|προτειν\w*|καλυτερ\w*|φθην\w*|επισκευ\w*|buy|price|cheap|best|which|article|repair|agora\w*|timh)\b", t)
+
+
+RULES = """You turn what a person says into ONE order for the remote control of their Google TV. They write Greek, English, both mixed, Greek with Latin letters, often misspelled, or a microphone wrote it badly.
+Answer with one line and nothing else, one of:
+app|NAME   open an app; NAME is one of: %s
+app|NAME|PROFILE   the same, and then the profile with this name
+title|APP|NAME OF THE FILM OR SERIES   only for APP netflix, disney or prime
+find|WORDS   search a video on YouTube
+on   off   what (what is playing)   screen (the computer's screen on the TV)
+%s   each followed by |HOW MANY TIMES, for example louder|3
+?   when it is something else than working this TV
+
+It is always about the TV, so take the most likely meaning; read strange words aloud, they sound like the real ones ("ouan pis" is One Piece, "klisthn" is κλείσ' την: off).
+"πιο δυνατά ρε δεν ακούω" -> louder|3    "mporeis na patiseis pafsi" -> pause|1    "pigene mia piso" -> back|1    "vale to stranger things" -> title|netflix|Stranger Things
+"vale mou to X sto netflix me to profil anna" -> title|netflix|X|anna    buying something, or a question that is not about this TV -> ?"""
+
+
+def guess(live, text: str) -> str:
+    """Claude reads what no rule knows and names one order. Only an order from the list counts."""
+    turn = live.turn
+    live.show(say("Το σκέφτομαι", "Thinking"), "work")
+    got = __import__("once").ask(RULES % (", ".join(APPS), " ".join(KEYS)), text[:300], lambda: turn == live.turn, wait=25)
+    got = re.sub(r"\s*\|\s*", "|", (got.strip().splitlines() or [""])[0].strip(" `"))
+    if (m := re.fullmatch(r"app\|(netflix|disney|prime)\|([^|\n]+)\|([^|\n]+)", got)):  # a film and a profile, only named wrongly
+        got = f"title|{m[1]}|{m[2]}|{m[3]}"
+    got = "off" if got.partition("|")[0] in ("close", "power") else got
+    what, _, arg = got.partition("|")
+    if what in ("on", "off", "what", "screen") and not arg:
+        return what
+    if what in KEYS and (not arg or re.fullmatch(r"\d{1,2}", arg)):
+        return f"{what}|{min(20, max(1, int(arg or 1)))}"
+    if what == "app" and re.fullmatch(r"[a-z ]+(?:\|[\w .-]{1,24})?", arg) and arg.split("|")[0] in APPS:
+        return got
+    if what == "title" and re.fullmatch(r"(?:netflix|disney|prime)\|[^|\n]{2,80}(?:\|[\w .-]{1,24})?", arg) or what == "find" and re.fullmatch(r"[^|\n]{2,80}", arg):
+        return got
+    return ""
+
+
 def do(live, text: str) -> None:
     raw = text.strip()
     t = s.plain(raw)
@@ -524,9 +574,9 @@ def do(live, text: str) -> None:
         return pair(live)
     if not t:
         return live.answer(say(f"Είμαι συνδεδεμένο με την {tv['name']}. Πες «άνοιξε το Netflix στην τηλεόραση», «παύση στην τηλεόραση», «σβήσε την τηλεόραση»", f"Connected to {tv['name']}. Say “open Netflix on the TV”, “pause the TV”, “turn off the TV”"), hold=12)
-    how = raw if re.fullmatch(r"(?:on|off|screen|what|title\|.+|find\|.+|write\|.+|app\|.+|\w+\|\d+)", raw) else "screen" if t in ("screen", "οθονη") else NAMES.get(t, t) in APPS and f"app|{NAMES.get(t, t)}" or t in KEYS and f"{t}|1" or t in ("on", "off") and t or parse(f"{raw} στην τηλεοραση") or parse(raw)
+    how = raw if re.fullmatch(r"(?:on|off|screen|what|title\|.+|find\|.+|write\|.+|app\|.+|\w+\|\d+)", raw) else "screen" if t in ("screen", "οθονη") else NAMES.get(t, t) in APPS and f"app|{NAMES.get(t, t)}" or t in KEYS and f"{t}|1" or t in ("on", "off") and t or parse(f"{raw} στην τηλεοραση") or parse(raw) or guess(live, raw)
     if not how:
-        raise s.Stop(say("Δεν το ξέρω για την τηλεόραση. Γράψε /τηλεόραση για να δεις τι μπορώ", "I do not know this for the TV. Write /tv to see what I can do"))
+        return live.answer(say("Δεν κατάλαβα τι θέλεις στην τηλεόραση. Πες π.χ. «άνοιξε το Netflix», «βάλε το One Piece στο Netflix», «δυνάμωσε 3», «παύση», «σβήσε»", "I did not understand what you want on the TV. Say for example “open Netflix”, “put One Piece on Netflix”, “louder 3”, “pause”, “turn off”"))
     what, _, arg = how.partition("|")
     if what not in KEYS and what not in ("on", "off", "screen", "what", "title", "find", "write", "app") or what == "app" and arg.split("|")[0] not in APPS or what == "title" and arg.split("|")[0] not in TITLES:
         raise s.Stop(say("Δεν το ξέρω για την τηλεόραση. Γράψε /τηλεόραση για να δεις τι μπορώ", "I do not know this for the TV. Write /tv to see what I can do"))

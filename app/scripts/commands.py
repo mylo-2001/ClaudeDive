@@ -23,7 +23,7 @@ from screen import plain
 
 say = lang.say
 # name: what people type or say for it (plain letters, also Greek written with Latin ones), the word in the list, what it does, what is still missing
-CHOICES = ("model", "effort", "language", "continue", "history", "recipes", "look", "mcp", "plugin", "mode", "speed", "local", "openrouter", "tv", "home", "computer")  # commands with a list of their own in the field
+CHOICES = ("model", "effort", "language", "continue", "history", "recipes", "look", "mcp", "plugin", "mode", "speed", "local", "openrouter", "tv", "home", "computer", "pet")  # commands with a list of their own in the field
 ALL = {
     "permissions": ("permissions permission premission premissions permision permisions perms rights settings αδειεσ αδεια δικαιωματα ρυθμισεισ adeies adies adeia rythmiseis autorisations berechtigungen permisos permessi permissoes", "άδειες", say("Διακόπτες για οθόνη, μικρόφωνο, αρχεία και τα άλλα", "Switches for screen, microphone, files and the rest"), ""),
     "live": ("live watch ζωντανα ζωντανη zontana zwntana zvntana direct direkt envivo diretta aovivo", "ζωντανά", say("Κοιτάω την οθόνη όσο δουλεύεις και σε καθοδηγώ", "I watch the screen while you work and guide you"), ""),
@@ -68,8 +68,11 @@ ALL = {
     "hello": ("hello devices greetings γεια συσκευες χαιρετισμοι geia syskeves hallo hola bonjour ciao ola", "γεια", say("Σου λέω όταν συνδέεται κάτι: ακουστικά, κινητό, δίσκος, Wi-Fi", "I tell you when something connects: headphones, phone, drive, Wi-Fi"), say("on ή off", "on or off")),
     "home": ("home smart-home homeassistant home-assistant webhook σπιτι spiti casa maison haus", "σπίτι", say("Φώτα και σκηνές με webhook, π.χ. Home Assistant", "Lights and scenes by webhook, like Home Assistant"), say("Διάλεξε, ή γράψε όνομα και διεύθυνση", "Choose, or write a name and an address")),
     "team": ("team crew helpers ομαδα βοηθοι omada equipe equipo squadra", "ομάδα", say("Δύο με τρία ζωάκια μοιράζονται μια δουλειά και γράφουν ένα αρχείο", "Two or three creatures share a job and write one file"), say("Γράψε τη δουλειά, π.χ. σύγκρινε τρία λάπτοπ και κάνε το Word", "Write the job, like compare three laptops as a Word file")),
+    "ask": ("ask web find question ρωτα ρωτησε ερωτηση ψαξε βρεσ rota rwta psakse vres frage frag demande cherche pregunta busca domanda chiedi cerca pergunta procura", "ρώτα", say("Ρώτα ή ψάξε κάτι. Γράψε πολλά /ρώτα στη σειρά και τα κάνουν μαζί τα ζωάκια", "Ask or look something up. Write several /ask in a row and the creatures do them together"), say("Γράψε την ερώτηση", "Write the question")),
     "server": ("server vps σερβερ servidor serveur", "server", say("Δουλειές στον δικό σου server, και με κλειστό υπολογιστή. Και το κινητό σου από παντού", "Jobs on your own server, also with this computer off. And your phone from anywhere"), say("Γράψε τη δουλειά, ή τη διεύθυνση του server σου", "Write the job, or the address of your server")),
     "hidden": ("hidden background ghost κρυφα κρυφη kryfa krifa cache versteckt oculto nascosto escondido", "κρυφά", say("Δουλειά σε σελίδες, σε δικό μου browser που δεν φαίνεται. Το ποντίκι μένει δικό σου", "A job on web pages in a browser of mine that is not shown. The mouse stays yours"), say("Γράψε τη δουλειά, π.χ. βρες τρία ξενοδοχεία στο Ναύπλιο", "Write the job, for example find three hotels in Nafplio")),
+    "pet": ("pet creature crab ζωακι ζωο πλασματακι zoaki zwaki zvaki animal haustier tier mascota animale mascote", "ζωάκι", say("Το ζωάκι: έλα, κρύψου, κάτσε, περπάτα, χρώμα", "The creature: come, hide, sit, walk, colour"), say("Έρχεται", "Coming")),
+    "battle": ("battle duel arena μαχη μαχεσ μονομαχια maxi maxh mahi monomaxia bataille duell kampf batalla battaglia batalha", "μάχη", say("Μια μικρή μάχη: με το ρομπότ, με όποιον κάθεται δίπλα ή με φίλο στο ίδιο Wi-Fi", "A small duel: with the robot, with whoever sits next to you, or a friend in the same Wi-Fi"), ""),
     "replay": ("replay again-what επαναληψη epanalipsi epanalhpsh ralenti wiederholung repeticion replica", "επανάληψη", say("Τα τελευταία 30 δευτερόλεπτα από ό,τι έκανα, βήμα βήμα", "The last 30 seconds of what I did, step by step"), ""),
     "computer": ("computer pc hogs mixer cpu processes υπολογιστησ υπολογιστη ypologistis ypologisths ordinateur rechner ordenador computador", "υπολογιστής", say("Τι τον βαραίνει, τι κόλλησε, και ήχος για κάθε πρόγραμμα", "What slows it, what hangs, and the volume of each program"), say("Διάλεξε", "Choose")),
     "effort": ("effort thinking σκεψη skepsi skepsh reflexion denken pensiero pensamiento", "σκέψη", say("Πόσο σκέφτεται πριν απαντήσει", "How much it thinks before it answers"), say("Κοιτάω τα επίπεδα", "Looking at the levels")),
@@ -162,6 +165,8 @@ def parse(raw: str) -> tuple[str, str] | None:
         return "fix", ""
     if m := re.fullmatch(r"(?:claude,? )?(?P<v>ανοιξε|βαλε|ενεργοποιησε|ξεκινα|κλεισε|σταματα|απενεργοποιησε|open|start|turn on|enable|close|stop|turn off|disable|anoikse|kleise)(?: (?:το|the|to))? remote(?: control)?(?: (?P<w>on|off))?|remote control(?: (?P<z>on|off))?", t):
         return "remote", "off" if re.match(r"κλεισε|σταματα|απεν|close|stop|turn off|disable|kleise", m["v"] or "") or "off" in (m["w"], m["z"]) else ""
+    if how := __import__("battle").parse(raw):
+        return "battle", how
     for part in ("picked", "point", "tidy", "modes", "recall"):
         if how := __import__(part).parse(raw):
             return how
@@ -679,10 +684,23 @@ def do(live, name: str, text: str, turn: int) -> None:
         return __import__("home").do(live, text)
     if name == "team":
         return __import__("crew").do(live, text, turn)
+    if name == "ask":
+        if not text.strip():
+            raise Stop(say("Γράψε και την ερώτηση", "Write the question too"))
+        return live.brain.ask(text.strip(), turn)
     if name == "server":
         return __import__("away").do(live, text, turn)
     if name == "hidden":
         return __import__("hidden").do(live, text)
+    if name == "pet":
+        import pet
+        words = text.strip()
+        how = pet.parse(plain(words)) or pet.parse(plain("ζωακι " + words)) if words else ["come"]
+        if not how:
+            raise Stop(say("Πες /ζωάκι έλα, κρύψου, κάτσε, περπάτα ή ένα χρώμα", "Say /pet come, hide, sit, walk or a colour"))
+        return live.creature(how)
+    if name == "battle":
+        return __import__("battle").do(live, text)
     if name == "replay":
         return __import__("replay").do(live)
     if name == "computer":

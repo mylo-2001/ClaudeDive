@@ -8,6 +8,7 @@ import copy
 import ctypes
 import json
 import math
+import os
 import random
 import sys
 import time
@@ -19,9 +20,12 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+import crab
 import fx
-import monitors
-import pet
+if os.name == "nt":
+    import monitors
+else:
+    import veil as monitors
 
 W, H, LONG = 620, 560, 2.5  # size in points; seconds
 HIT = 0.80  # it touches the water
@@ -49,8 +53,8 @@ class Dive:
         self.skins = []
         for face in ("happy", "listen"):
             im = Image.new("RGBA", (round(34 * z), round(34 * z)))
-            skin = pet.body(colors or [], 0, True)
-            pet.figure(ImageDraw.Draw(im), im.width / 2, im.height / 2, z, skin, face, False, 0.4, face != "happy", False)
+            skin = crab.body(colors or [], 0, True)
+            crab.figure(ImageDraw.Draw(im), im.width / 2, im.height / 2, z, skin, face, False, 0.4, face != "happy", False)
             a = np.asarray(im, np.float32) / 255
             a[..., :3] *= a[..., 3:]
             self.skins.append(a)
@@ -211,14 +215,19 @@ def color() -> list[str]:
         return []
 
 
+def density(x: int, y: int) -> float:
+    if os.name != "nt":
+        return monitors.scale()
+    far = ctypes.c_uint(96)
+    ctypes.windll.user32.MonitorFromPoint.restype = ctypes.c_void_p
+    ctypes.windll.shcore.GetDpiForMonitor(ctypes.c_void_p(ctypes.windll.user32.MonitorFromPoint(w.POINT(x, y), 2)), 0, ctypes.byref(far), ctypes.byref(ctypes.c_uint()))
+    return far.value / 96
+
+
 def play(x: int, y: int, word: str = "ClaudeDive") -> int:
     """Returns how many pictures were shown."""
     area = next((a for a in monitors.areas() if a[0] <= x < a[2] and a[1] <= y < a[3]), monitors.areas()[0])
-    spot = w.POINT(x, y)
-    far = ctypes.c_uint(96)
-    ctypes.windll.user32.MonitorFromPoint.restype = ctypes.c_void_p
-    ctypes.windll.shcore.GetDpiForMonitor(ctypes.c_void_p(ctypes.windll.user32.MonitorFromPoint(spot, 2)), 0, ctypes.byref(far), ctypes.byref(ctypes.c_uint()))
-    d = Dive(far.value / 96, 1 if x < (area[0] + area[2]) / 2 else -1, color(), word)
+    d = Dive(density(x, y), 1 if x < (area[0] + area[2]) / 2 else -1, color(), word)
     left = max(area[0], min(area[2] - d.w, round(x - d.start[0] * d.k)))
     top = max(area[1], min(area[3] - d.h, round(y - d.start[1] * d.k)))
     cv2.setNumThreads(1)
@@ -256,8 +265,7 @@ if __name__ == "__main__":
         print("ms a picture", round((time.perf_counter() - begin) * 1000 / len(at), 1))
         big.save(sys.argv[2])
     elif not fx.calm():
-        p = w.POINT()
-        ctypes.windll.user32.GetCursorPos(ctypes.byref(p))
+        p = fx.cursor()
         x, y = (int(sys.argv[1]), int(sys.argv[2])) if len(sys.argv) > 2 else (p.x, p.y)
         import lang
         word = {"bye": lang.say("Αντίο!", "Goodbye!"), "later": lang.say("Τα λέμε!", "See you!")}.get(sys.argv[3] if len(sys.argv) > 3 else "", "ClaudeDive")

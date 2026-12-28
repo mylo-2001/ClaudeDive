@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""Stands in for Claude Code in the test: speaks its stream, thinks nothing."""
+import sys,json,time,os,re
+a=sys.argv[1:]
+if a==['--version']: print('2.1.0 (test stand-in)'); sys.exit()
+if a[:2]==['auth','status']: print('{"loggedIn": true}'); sys.exit()
+rules=open(a[a.index('--system-prompt-file')+1],encoding='utf8').read()
+for line in sys.stdin:
+    m=json.loads(line); c=m['message']['content']; t=c if isinstance(c,str) else ' '.join(x.get('text','[picture]') for x in c)
+    pic=not isinstance(c,str) and any(x.get('type')=='image' for x in c); wish=t.split('<wish>')[-1].split('</wish>')[0].strip()
+    if 'You get one wish' in rules:
+        k='site' if 'site' in wish else 'routine' if 'every day' in wish else 'look' if 'window' in wish else 'battle' if 'battle' in wish else 'ask'
+        o={'kind':k,'text':wish}
+        if k=='routine': o|={'days':'all','at':'09:00','do':'ask','text':'tell me the news'}
+        s=json.dumps(o)
+    elif 'You make what the person asks' in rules: time.sleep(1.5); open('index.html','w').write('<h1>Cafe</h1>'); s='I made a small page. Open index.html.'
+    elif 'one picture of a window' in rules: s='PICTURE SEEN' if pic else 'NO PICTURE'
+    elif 'one plan' in rules: s=json.dumps({"files":re.findall(r'[\w-]+\.mp4',t)[:1],"from":0,"to":0,"shape":"tall","speed":1,"sound":"same","even":False,"gif":False})
+    elif 'You work with files' in rules: s='FILES: '+','.join(sorted(os.listdir('.')))
+    else: time.sleep(1); s='The Moon is about 384,400 km away.'
+    print(json.dumps({'type':'assistant','message':{'content':[{'type':'text','text':s}]}}),flush=True); print(json.dumps({'type':'result','subtype':'success','is_error':False,'result':s}),flush=True)

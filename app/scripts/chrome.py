@@ -47,7 +47,21 @@ def where() -> str:
             for b in (r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge\Application\msedge.exe"):
                 if (f := Path(os.environ.get(a) or "C:/none") / b).is_file():
                     return str(f)
-    return next((x for n in ("chromium", "chromium-browser", "google-chrome", "microsoft-edge") if (x := shutil.which(n))), "")
+    if sys.platform == "darwin":
+        for a in (Path("/Applications"), Path.home() / "Applications"):
+            for n in ("Google Chrome", "Microsoft Edge", "Chromium", "Brave Browser"):
+                if (f := a / f"{n}.app/Contents/MacOS/{n}").is_file():
+                    return str(f)
+    return next((x for n in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "microsoft-edge-stable", "brave-browser") if (x := shutil.which(n)) and not snap(x)), "")
+
+
+def snap(exe: str) -> bool:
+    """A browser from a snap may not read hidden folders, where our page and its profile are. On Ubuntu chromium-browser is only a small script that starts one."""
+    try:
+        f = Path(exe).resolve()
+        return "/snap" in str(f) or exe.startswith("/snap/") or f.stat().st_size < 20_000 and b"/snap/bin" in f.read_bytes()
+    except OSError:
+        return True
 
 
 def public(url: str) -> bool:
@@ -214,10 +228,11 @@ class Chrome:
         r2, w2 = win32pipe.CreatePipe(ours, 0)
         for h in (w1, r2):
             ctypes.windll.kernel32.SetHandleInformation(ctypes.c_void_p(int(h)), 1, 0)
-        self.desk = win32service.CreateDesktop(desktop, 0, win32con.GENERIC_ALL, None)
         si = win32process.STARTUPINFO()
-        si.lpDesktop = desktop
-        line = subprocess.list2cmdline([exe, *flags, f"--remote-debugging-io-pipes={int(r1)},{int(w2)}", "about:blank"])
+        if desktop:  # without a name: where the person is, like the window of /battle
+            self.desk = win32service.CreateDesktop(desktop, 0, win32con.GENERIC_ALL, None)
+            si.lpDesktop = desktop
+        line = subprocess.list2cmdline([exe, *flags, f"--remote-debugging-io-pipes={int(r1)},{int(w2)}", *([] if any(x.startswith("--app=") for x in flags) else ["about:blank"])])
         p, t, self.pid, _ = win32process.CreateProcess(exe, line, None, None, True, 0x4 | 0x400, clean(), None, si)
         self.job = win32job.CreateJobObject(None, "")  # when ClaudeDive ends, however it ends, this browser ends too
         i = win32job.QueryInformationJobObject(self.job, 9)
@@ -239,7 +254,7 @@ class Chrome:
             x, y = os.dup(a), os.dup(d)
             os.dup2(x, 3)
             os.dup2(y, 4)
-        self.p = subprocess.Popen([exe, "--headless=new", "--disable-dev-shm-usage", *(["--no-sandbox"] if os.environ.get("CLAUDEDIVE_NO_SANDBOX") == "1" else []), *flags, "about:blank"], preexec_fn=ends, pass_fds=(3, 4), env=clean(), stdin=subprocess.DEVNULL,
+        self.p = subprocess.Popen([exe, *([] if any(x.startswith("--app=") for x in flags) else ["--headless=new", "about:blank"]), "--disable-dev-shm-usage", *(["--no-sandbox"] if os.environ.get("CLAUDEDIVE_NO_SANDBOX") == "1" else []), *flags], preexec_fn=ends, pass_fds=(3, 4), env=clean(), stdin=subprocess.DEVNULL,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         os.close(a)
         os.close(d)
@@ -436,3 +451,79 @@ class Chrome:
             self.job = None  # the last handle: whatever is left ends now
         elif self.p.poll() is None:
             self.p.kill()
+
+
+def view(page: Path, home: Path) -> bool:
+    """A finished page in a window without any way out: no internet, no home network, no accounts. A page that was made from strange material could carry something away otherwise."""
+    if not (exe := where()):
+        return False
+    home.mkdir(parents=True, exist_ok=True)
+    subprocess.Popen([exe, f"--app={page.resolve().as_uri()}", f"--user-data-dir={home}", "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-sync", "--disable-extensions",
+                      "--disable-component-update", "--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=<-loopback>", "--host-resolver-rules=MAP * ~NOTFOUND", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+                      "--webrtc-ip-handling-policy=disable_non_proxied_udp", "--deny-permission-prompts", "--dns-prefetch-disable", "--window-size=1200,820", *([] if os.name == "nt" else ["--password-store=basic", "--use-mock-keychain"])],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **({} if os.name == "nt" else {"start_new_session": True}))
+    return True
+
+
+class Page(Chrome):
+    """A window of ours: one page from our own folder in Chrome or Edge, without internet and without the accounts of the person.
+    No other address can be opened in it. What it says comes through the pipe to heard_page, and tell() answers; there is no open port."""
+
+    def __init__(self, page: Path, home: Path, said, name: str, place: tuple = (1000, 720, None, None)):
+        self.n, self.waits, self.lock, self.page, self.gone, self.up = 0, {}, threading.Lock(), "", False, threading.Event()
+        self.url, self.said, self.name, self.target = page.as_uri(), said, name, ""
+        exe = where()
+        if not exe:
+            raise Trouble("no Chrome, Edge or Chromium here")
+        home.mkdir(parents=True, exist_ok=True)
+        wide, high, left, top = place
+        flags = [f"--app={self.url}", f"--user-data-dir={home}", "--no-first-run", "--no-default-browser-check", "--remote-debugging-pipe", "--disable-background-networking", "--disable-sync", "--disable-extensions", "--disable-component-update",
+                 "--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=<-loopback>", "--autoplay-policy=no-user-gesture-required", "--disable-features=Translate,MediaRouter,OptimizationHints,msEdgeSidebarV2", f"--window-size={round(wide)},{round(high)}",
+                 *([] if left is None else [f"--window-position={round(left)},{round(top)}"]), *([] if os.name == "nt" else ["--password-store=basic", "--use-mock-keychain", "--class=claudedive"])]
+        (self.windows if os.name == "nt" else self.other)(exe, flags, "")
+        threading.Thread(target=self.read, daemon=True).start()
+        self.send("Browser.setDownloadBehavior", behavior="deny")
+        self.send("Target.setDiscoverTargets", discover=True)
+
+    def heard(self, m: dict) -> None:
+        what, x = m.get("method"), m.get("params") or {}
+        if (q := self.waits.get(m.get("id"))) is not None:
+            q.put(m)
+        elif what == "Target.targetCreated" and x["targetInfo"]["type"] == "page":
+            if self.page or x["targetInfo"]["url"] not in (self.url, "", "about:blank"):
+                self.send("Target.closeTarget", targetId=x["targetInfo"]["targetId"])
+            else:
+                self.page = "-"
+                self.target = x["targetInfo"]["targetId"]
+                self.send("Target.attachToTarget", targetId=self.target, flatten=True)
+        elif what == "Target.targetDestroyed" and x.get("targetId") == self.target:
+            self.gone = True
+        elif what == "Target.attachedToTarget":
+            self.page = x["sessionId"]
+            for one in ("Page.enable", "Runtime.enable"):
+                self.send(one, self.page)
+            self.send("Runtime.addBinding", self.page, name="cd")
+            self.up.set()
+        elif what == "Page.frameNavigated" and x["frame"].get("url") not in (self.url, "about:blank", ""):
+            self.gone = True  # something else was opened here, like a file dropped on the window
+        elif what == "Runtime.bindingCalled" and x.get("name") == "cd" and len(x.get("payload", "")) < 8000:
+            try:
+                self.said(json.loads(x["payload"]))
+            except ValueError:
+                pass
+
+    def ready(self, wait: float = 20) -> bool:
+        end = time.time() + wait
+        if not self.up.wait(wait):
+            return False
+        while time.time() < end:
+            try:
+                if self.call("Runtime.evaluate", self.page, wait=5, expression=f"typeof {self.name}==='object'&&document.readyState==='complete'", returnByValue=True)["result"].get("value"):
+                    return True
+            except Trouble:
+                pass
+            time.sleep(.05)
+        return False
+
+    def tell(self, x: dict) -> None:
+        self.send("Runtime.evaluate", self.page, expression=f"{self.name}.on({json.dumps(x)})")

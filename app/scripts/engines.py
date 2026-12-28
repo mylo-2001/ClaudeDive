@@ -100,6 +100,9 @@ def options(live, which: str) -> list[list[str]]:
         return __import__("local").rows(live)
     if which in ("tv", "home"):
         return __import__(which).rows(live)
+    if which == "pet":
+        return [[say("Έλα", "Come"), say("Βγαίνει στην οθόνη", "It comes to the screen"), "come"], [say("Κάτσε", "Sit"), say("Μένει στη γωνία", "It stays in the corner"), "sit"], [say("Περπάτα", "Walk"), say("Περνάει από κάτω", "It walks along the lower edge"), "walk"],
+                [say("Άλλαζε χρώματα", "Change colours"), say("Και με λόγια: κόκκινο, μπλε", "Also in words: red, blue"), "rainbow"], [say("Κρύψου για σήμερα", "Hide for today"), say("Γυρίζει αύριο", "It is back tomorrow"), "hide today"], [say("Κρύψου", "Hide"), say("Ώσπου να το φωνάξεις", "Until you call it"), "hide"]]
     if which == "computer":
         return [[say("Τι τον βαραίνει;", "What slows it?"), say("Επεξεργαστής και μνήμη ανά πρόγραμμα", "Processor and memory for each program"), "hogs"], [say("Κλείσε αυτό που κόλλησε", "Close what is stuck"), say("Ρωτάει πρώτα", "Asks first"), "stuck"],
                 [say("Ήχος ανά πρόγραμμα", "Volume of each program"), say("Και με λόγια: χαμήλωσε το Spotify στο 30", "Also in words: turn Spotify down to 30"), "mixer"]]
@@ -174,7 +177,10 @@ def usage(live, text: str = "") -> None:
     if __import__("local").ON:
         return live.answer(say("Δουλεύει δικό σου μοντέλο, χωρίς όρια.", "A model of your own is working, without limits."))
     live.show(say("Κοιτάω τα όριά σου", "Looking at your limits"), "work")
+    turn = live.turn
     got = mine("ok")
+    if live.turn != turn:  # stopped meanwhile
+        return
     windows, lines = got["limits"].get("unifiedWindows") or {}, []
     for key, name in (("five_hour", say("5 ώρες", "5 hours")), ("seven_day", say("Εβδομάδα", "Week")), ("seven_day_opus", say("Εβδομάδα, Opus", "Week, Opus")), ("seven_day_sonnet", say("Εβδομάδα, Sonnet", "Week, Sonnet"))):
         w = windows.get(key)

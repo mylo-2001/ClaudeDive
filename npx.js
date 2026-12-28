@@ -17,10 +17,9 @@ if (process.platform === "win32") {
   const shell = join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
   run = [shell, ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(__dirname, "install.ps1"), ...known[wish]]];
 } else if (wish === "check") {
-  run = ["python3", [join(__dirname, "setup-check.py")]];
+  run = ["sh", [join(__dirname, "install.sh"), "check"]];
 } else if (wish === "remove" || wish === "uninstall") {
-  console.log("ClaudeDive is installed by this command on Windows only.");
-  process.exit(1);
+  run = ["sh", [join(__dirname, "install.sh"), "remove"]];
 } else {
   run = ["sh", [join(__dirname, "install.sh")]];
 }

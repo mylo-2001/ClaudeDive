@@ -10,6 +10,7 @@ from __future__ import annotations
 import ctypes
 import json
 import math
+import os
 import sys
 import tempfile
 import threading
@@ -22,8 +23,9 @@ import numpy as np
 import tone
 from PIL import Image, ImageDraw, ImageFont
 
-u, g = ctypes.windll.user32, ctypes.windll.gdi32
-u.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+if os.name == "nt":
+    u, g = ctypes.windll.user32, ctypes.windll.gdi32
+    u.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
 CLEAR = Path(tempfile.gettempdir()) / "screen-copilot" / "clear"
 INK, WHITE = (255, 59, 48), (255, 255, 255)
 FONT = "seguisb.ttf"
@@ -69,6 +71,22 @@ def monitor(x: float, y: float) -> tuple[int, int, int, int]:
     u.MonitorFromPoint.restype = ctypes.c_void_p
     u.GetMonitorInfoW(ctypes.c_void_p(u.MonitorFromPoint(w.POINT(int(x), int(y)), 2)), info)
     return tuple(ctypes.c_long(v).value for v in info[1:5])
+
+
+def cursor() -> w.POINT:
+    p = w.POINT()
+    u.GetCursorPos(ctypes.byref(p))
+    return p
+
+
+GLASS = sys.platform == "darwin"  # on a Mac what is drawn is glass: the colour behind it shows, and light runs along its edge
+
+
+def rim(d: np.ndarray, across: np.ndarray, down: np.ndarray, wide: float) -> np.ndarray:
+    """The light on the edge of glass, 0-1: strong at the upper left, weaker at the lower right, and a broad soft shine under the upper edge. d: distance to the edge, negative inside."""
+    way = np.clip((-across - down) / 1.4, -1, 1)
+    thin = np.clip(1.3 - np.abs(d + 1.1), 0, 1) * (.28 + .67 * np.clip(way, 0, 1) + .45 * np.clip(-way, 0, 1))
+    return np.maximum(thin, np.exp(-np.maximum(-d, 0) / wide) * np.clip(-down, 0, 1) * .42 * (d < 0))
 
 
 def ease(t: float) -> float:
@@ -130,6 +148,10 @@ class Layer:
         msg = w.MSG()
         while not self.clicks and u.PeekMessageW(ctypes.byref(msg), self.win, 0, 0, 1):  # only ours: a text field may live in this thread too
             u.DispatchMessageW(ctypes.byref(msg))
+
+
+if os.name != "nt":
+    from veil import FONT, Layer, calm, cursor, monitor, screen  # noqa: F811 - the same things for X11 and the Mac
 
 
 # ---------- companion ----------
@@ -201,7 +223,9 @@ class Companion:
             self.over_(rgb, a, (0, 0, 0), np.exp(-np.maximum(np.hypot(np.maximum(qx, 0), dy - 5) - hh, 0)
                                                  / 7) * 0.22 * (d > -1))
             inside = np.clip(0.5 - d, 0, 1)
-            self.over_(rgb, a, __import__("look").BUBBLE, inside * 0.9)
+            self.over_(rgb, a, __import__("look").BUBBLE, inside * (0.72 if GLASS else 0.9))
+            if GLASS:
+                self.over_(rgb, a, WHITE, rim(d, np.where(np.abs(qx) > 0, np.sign(xx - mid) * np.clip(qx / hh, 0, 1), 0), np.clip(dy / hh, -1, 1), 7) * inside)
             self.over_(rgb, a, WHITE, np.clip(1 - np.abs(d + 0.8), 0, 1) * 0.22 * np.clip(1 - dy / hh, 0.2, 1))
             k = 1.0 if self.still else min(1, (time.time() - self.changed) / 0.28)
             for s, o, rise in ((self.old, 1 - k * 2, -7 * k), (self.say, k * 2 - 1 if self.old else k, 7 * (1 - ease(k)))):
@@ -241,6 +265,8 @@ class Companion:
         a *= 1 - c
         a += c
         self.over_(rgb, a, WHITE, c * np.exp(-((dx + 8) ** 2 + (dy + 10) ** 2) / 60) * 0.55)  # wet highlight
+        if GLASS:
+            self.over_(rgb, a, WHITE, rim(d, dx / 24, dy / 24, 6) * c)
         for i, off in enumerate((-7, 0, 7)):  # three dots; they stretch with the voice or with the work
             tall = 0.4
             if self.mood == "listen":  # the bars follow the voice
@@ -270,7 +296,7 @@ class Companion:
 
     def loop(self) -> None:
         threading.Thread(target=self.listen, daemon=True).start()
-        p, side, slide, up = w.POINT(), 0, 0.0, 0.0  # side: of the label, 1 right; slide and up: the same, moving softly
+        side, slide, up = 0, 0.0, 0.0  # side: of the label, 1 right; slide and up: the same, moving softly
         born = last = time.time()
         pos = vel = None
         width, speed, end = 0.0, 0.0, None
@@ -279,7 +305,7 @@ class Companion:
         while True:
             now = time.time()
             dt, last = min(0.05, now - last), now
-            u.GetCursorPos(ctypes.byref(p))
+            p = cursor()
             _, _, right, low = monitor(p.x, p.y)
             to = -1 if p.x > right - (400 if side < 0 else 440) - 60 * (side < 0) else 1  # it goes back later than it came, or it would tremble on the line
             above = p.y > low - (130 if up > 0.5 else 90)

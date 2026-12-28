@@ -16,6 +16,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -29,9 +30,10 @@ from due import due, over
 from rules import hush
 
 DATA = Path(os.environ.get("CLAUDEDIVE_DATA", "/data"))
-WEB = os.environ.get("CLAUDEDIVE_BROWSER", "http://web:8788")
+WEB = os.environ.get("CLAUDEDIVE_BROWSER", "http://web:8788")  # "here": this computer, without the second container
 MODEL = os.environ.get("CLAUDEDIVE_MODEL", "sonnet")
-VERSION = "0.8.0"
+VERSION = "1.0.0"
+UNSIGNED = "Claude did not answer. Is this server signed in? docker compose exec brain claude"
 KINDS, BIG, KEEP, MOST = ("ask", "web", "site", "video"), 2_000_000_000, 60, 30
 ID = re.compile(r"[0-9]{10}-[0-9a-f]{8}")
 NAME = re.compile(r"(?!\.)[^\\/:*?\"<>|\x00-\x1f]{1,120}")
@@ -187,7 +189,9 @@ def start(args: list[str], rules: str, at: Path, model: str = "") -> subprocess.
         return subprocess.Popen([exe, "-p", "--model", model or MODEL, "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--setting-sources", "", "--strict-mcp-config",
                                  "--no-session-persistence", "--system-prompt-file", str(f), *args], cwd=at, env=env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     finally:
-        threading.Timer(30, lambda: f.unlink(missing_ok=True)).start()
+        t = threading.Timer(30, lambda: f.unlink(missing_ok=True))
+        t.daemon = True  # a finished program does not wait for it
+        t.start()
 
 
 def talk(j: dict, args: list[str], rules: str, words: str, at: Path, wait: float) -> str:
@@ -206,7 +210,7 @@ def tell(j: dict, x: dict) -> None:
     for c in (x.get("message") or {}).get("content") or [] if x.get("type") == "assistant" else []:
         if isinstance(c, dict) and c.get("type") == "tool_use":
             a = c.get("input") or {}
-            j["now"] = " ".join(str(a.get("query") or Path(str(a.get("file_path") or a.get("pattern") or "")).name or c.get("name")).split())[:90]
+            j["now"] = " ".join(re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", str(a.get("query") or Path(str(a.get("file_path") or a.get("pattern") or "")).name or c.get("name"))).split())[:90]
 
 
 def today() -> str:
@@ -238,12 +242,31 @@ class Far:
         return lambda *a: self.do(name, *a)
 
 
+class Near:
+    """The browser on this computer: hidden, in a new empty folder for each job, without the accounts of the person."""
+    def __init__(self):
+        self.web, self.dir = None, None
+
+    def do(self, what: str) -> None:
+        if self.web:
+            self.web.close()
+        if self.dir:
+            shutil.rmtree(self.dir, ignore_errors=True)
+        self.web = self.dir = None
+        if what == "open":
+            self.dir = Path(tempfile.mkdtemp(prefix="claudedive-room-"))
+            self.web = chrome.Chrome(self.dir)
+
+    def __getattr__(self, name: str):
+        return getattr(self.__dict__.get("web"), name)
+
+
 ROOM = threading.Lock()  # one browser
 
 
 def web(j: dict) -> str:
     with ROOM:
-        far, t = Far(), None
+        far, t = Near() if WEB == "here" else Far(), None
         far.do("open")
         try:
             p = start(["--tools", ""], surf.RULES + "\nNobody is there to say yes: what would send, post or delete something you do not press. Say in done what is left for the person.", DATA)
@@ -252,7 +275,7 @@ def web(j: dict) -> str:
 
             def show(what: str, at, pic) -> None:
                 if what:
-                    j["now"] = whole(" ".join(what.split())[:90])
+                    j["now"] = whole(" ".join(re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", what).split())[:90])
             got = surf.surf(j["text"], t, show, lambda *a: False, lambda: going(j), far, today())
             if not got["ok"]:
                 raise Stop(got["text"])
@@ -379,6 +402,9 @@ def video(j: dict) -> str:
     return out.name
 
 
+DO = {"ask": ask, "web": web, "site": site, "video": video}
+
+
 def run(i: str) -> None:
     with LOCK:
         j = JOBS.get(i)
@@ -387,11 +413,11 @@ def run(i: str) -> None:
         j["state"] = "works"
         keep(j)
     try:
-        said, state = {"ask": ask, "web": web, "site": site, "video": video}[j["kind"]](j), "done"
+        said, state = DO[j["kind"]](j), "done"
     except Stop as e:
         said, state = str(e), "failed"
     except surf.Over as e:
-        said, state = {"limit": "The Claude plan of this server reached its limit.", "no answer": "Claude did not answer. Is this server signed in? docker compose exec brain claude"}.get(str(e), f"It was not finished: {e}"), "failed"
+        said, state = {"limit": "The Claude plan of this server reached its limit.", "no answer": UNSIGNED}.get(str(e), f"It was not finished: {e}"), "failed"
     except chrome.Trouble as e:
         said, state = f"The browser of the server: {e}", "failed"
     except Exception as e:  # noqa: BLE001 - one job must not end the server

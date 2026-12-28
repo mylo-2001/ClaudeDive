@@ -22,12 +22,12 @@ from PIL import Image
 import lang
 import play
 import screen as s
+from rules import PRIVATE, SHUT
 
 say = lang.say
 LONG, CALM, MOST, MINUTE = 1800, 480, 400, 20  # seconds in all, seconds without any change, looks in all, looks in one minute
 SMALL, MID = (96, 54), 512
 TINY = 4 / (96 * 54)  # four cells: a written word counts, a blinking cursor does not
-PRIVATE = re.compile(r"gmail|outlook|inbox|εισερχομενα|\bmail\b|bank|τραπεζ|paypal|stripe|checkout|πληρωμ|payment|messenger|whatsapp|viber|telegram|signal|password|κωδικ|\blog ?in\b|συνδεση|taxis|aade|gov\.gr|incognito|inprivate|ανωνυμ\w* περιηγηση|private browsing|ιδιωτικ\w* περιηγ\w*|messages|μηνυμα|\bsign[ -]?(?:in|on|up)\b|συνδεσ|slack|discord|microsoft teams|skype|revolut|\bwise\b|alpha ?web|e-?banking|winbank|posteingang|nachrichten|anmeld|passwor|kennwort|boite de reception|messagerie|\bconnexion$|^connexion\b|se connecter|mot de passe|correo|bandeja|iniciar sesion|contrasena|accedi|posta in arrivo|messaggi|caixa de entrada|mensagens|\bentrar\b|\bsenha\b|sparkasse|banque|banco|\bbanca\b|navigation privee|privater (?:tab|modus)|navigazione anonima|navegacao priva(?:da|tiva)|privenavigatie|privates fenster|navegacion privada|navigazione in incognito|navegacao anonima|authenticator|one.?time code|\b2fa\b", re.I)
 # programs for mail and talk: their titles are often only the name of a person
 TALK = {"outlook", "olk", "hxoutlook", "thunderbird", "mailspring", "slack", "ms-teams", "teams", "discord", "whatsapp", "whatsapp.root", "signal", "viber", "telegram", "messenger", "skype", "zoom", "lync", "phoneexperiencehost", "wechat", "line"}
 
@@ -46,8 +46,6 @@ Guide them to it one small step at a time, by the names that stand on the screen
 
 
 # what is refused also when the person asks for a look
-SHUT = re.compile(r"\bbank|τραπεζ|e-?banking|winbank|alpha ?web|paypal|stripe|checkout|πληρωμ|payment|revolut|\bwise\b|password|passwor|κωδικ[οω]\w* προσβ|kennwort|mot de passe|contrasena|\bsenha\b|\blog ?in\b|\bsign[ -]?(?:in|up)\b|συνδεσ|anmeld|se connecter|iniciar sesion|accedi|taxis|aade|incognito|inprivate|"
-                  r"ανωνυμ\w* περιηγ|private browsing|ιδιωτικ\w* περιηγ\w*|navigation privee|privater (?:tab|modus)|navigazione anonima|navegacao priva(?:da|tiva)|privenavigatie|privates fenster|navegacion privada|navegacao anonima|sparkasse|banque|banco|\bbanca\b|authenticator|one.?time code|\b2fa\b", re.I)
 HIDDEN = re.compile(r"(?:\w+ )?(?:incognito|inprivate|inkognito\w*)(?: ?[(:.,-].{0,60}| (?:mode|window|browsing|tab)\b.{0,60}| \d.{0,40})?|ανωνυμη περιηγηση(?: ?[(:.,-].{0,60}| \d.{0,40})?|private?(?: ?[(:.,-].{0,60}| (?:window|browsing|mode|tab|mit|avec|with)\b.{0,60})?|ιδιωτικ\w|privates? (?:fenster|surfen)|private browsing|ιδιωτικη περιηγηση|navigation privee|navigazione (?:in incognito|anonima)|modo incognito|navegacion privada|navegacao (?:anonima|privada)|janela anonima", re.I)
 FOX = re.compile(r"(?:.*[-\u2010-\u2015] )?(?:mozilla firefox|firefox (?:developer edition|nightly|esr)|firefox)", re.S)  # a private window has more words around the name, in every language
 

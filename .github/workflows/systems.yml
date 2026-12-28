@@ -1,0 +1,50 @@
+name: Linux and Mac
+# Installs ClaudeDive on a fresh computer and uses it, with a stand-in for Claude: no account and no key is needed.
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", "server/server.py", "install.sh", "tests/unix/**", ".github/workflows/systems.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: brew list ffmpeg > /dev/null 2>&1 || brew install --quiet ffmpeg
+      - run: sh tests/unix/smoke.sh "$RUNNER_TEMP/seen"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mac
+          path: ${{ runner.temp }}/seen
+          retention-days: 7
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get update -q && sudo apt-get install -y -q xvfb openbox picom ffmpeg imagemagick
+      - run: |
+          Xvfb :9 -screen 0 1280x800x24 & sleep 2
+          export DISPLAY=:9 XDG_SESSION_TYPE=x11
+          openbox & picom --backend xrender --no-vsync & sleep 1
+          sh tests/unix/smoke.sh "$RUNNER_TEMP/seen"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: linux
+          path: ${{ runner.temp }}/seen
+          retention-days: 7

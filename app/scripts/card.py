@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import math
+import os
 import queue
 import re
 import threading
@@ -15,7 +16,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 import fx
 
-u = ctypes.windll.user32
+if os.name == "nt":
+    u = ctypes.windll.user32
 CLAY, GLOW = (217, 119, 87), (255, 196, 150)
 COLORS = {"ασπρο": (250, 249, 245), "λευκο": (250, 249, 245), "white": (250, 249, 245), "μαυρο": (30, 30, 34), "black": (30, 30, 34),
           "σκουρο": (30, 30, 34), "dark": (30, 30, 34), "πρασινο": (60, 196, 106), "green": (60, 196, 106), "μπλε": (38, 110, 214),
@@ -51,6 +53,10 @@ def work_area(x: float, y: float) -> tuple[int, int, int, int]:
     u.MonitorFromPoint.restype = ctypes.c_void_p
     u.GetMonitorInfoW(ctypes.c_void_p(u.MonitorFromPoint(w.POINT(int(x), int(y)), 2)), ctypes.byref(i))
     return i.work.left, i.work.top, i.work.right, i.work.bottom
+
+
+if os.name != "nt":
+    from veil import work_area  # noqa: F811
 
 
 class Card:
@@ -170,7 +176,7 @@ class Card:
             return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r
         d = edge(0)
         self.blend(self.x - pad, self.y - pad, np.exp(-np.maximum(edge(7), 0) / 9) * 0.26 * (d > -1), (0, 0, 0))
-        inside = np.clip(0.5 - d, 0, 1)
+        inside = np.clip(0.5 - d, 0, 1) * (0.74 if fx.GLASS else 1)
         self.blend(self.x - pad, self.y - pad, inside, self.now_color)
         self.rise = None
         if self.next_color:
@@ -181,6 +187,8 @@ class Card:
             if k >= 1:
                 self.now_color, self.next_color, self.rise = self.next_color, None, None
         self.blend(self.x - pad, self.y - pad, np.clip(1 - np.abs(d + 0.6), 0, 1) * 0.16, ink(self.now_color))
+        if fx.GLASS:
+            self.blend(self.x - pad, self.y - pad, fx.rim(d, (xx - pad - w_ / 2) / (w_ / 2), (yy - pad - h_ / 2) / (h_ / 2), 10) * (d < 0.5), (255, 255, 255))
 
     def recolor(self, color) -> None:
         self.next_color, self.turned, self.base = color, time.time() - self.born, None

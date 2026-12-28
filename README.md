@@ -2,10 +2,11 @@
 
 # ClaudeDive
 
-**Say or type what you want. Your own Claude does it on your Windows PC.**
+**Say or type what you want. Your own Claude does it on your computer.**
 
-<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v0.8.0"><img src="https://img.shields.io/badge/version-0.8.0-8250df" alt="Version 0.8.0"></a>
+<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/version-1.0.0-8250df" alt="Version 1.0.0"></a>
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-1f6feb" alt="Windows 10 | 11">
+<img src="https://img.shields.io/badge/Linux%20%7C%20Mac-first%20version-d29922" alt="Linux and Mac: first version">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043" alt="MIT"></a>
 <a href="#known-limits"><img src="https://img.shields.io/badge/status-early-d29922" alt="Status: early"></a>
 
@@ -17,7 +18,7 @@
 
 </div>
 
-ClaudeDive is a free, open source assistant for Windows. It works in the programs you already have open, through your own Claude account: it fills in forms, sorts files, edits videos, plans trips and writes small programs. It asks before it sends, publishes or deletes anything, and it can put back most of what it changed.
+ClaudeDive is a free, open source assistant for Windows, with a [first version for Linux and Mac](#windows-mac-and-linux). On Windows it works in the programs you already have open, through your own Claude account: it fills in forms, sorts files, edits videos, plans trips and writes small programs. It asks before it sends, publishes or deletes anything, and it can put back most of what it changed.
 
 > [!NOTE]
 > **Unofficial.** A personal project, not made, endorsed or supported by Anthropic or OpenAI. "Claude", "Codex" and their logos belong to their owners.
@@ -35,7 +36,32 @@ ClaudeDive is a free, open source assistant for Windows. It works in the program
 | **At a set time** | "Every day at 9 check my emails and write a PDF with those that need an answer" |
 | **From your phone** | Ask this computer for things from the Claude app while you are away, after you turn it on |
 | **Any text or file** | Mark words and press `Ctrl+Alt+W` to translate or rewrite them, or drop a file on the creature and say what you want |
+| **A game for two** | `/battle`: make your own fighter and play against the robot, someone next to you, or a friend in the same Wi-Fi |
 | **Undo** | Puts a whole job back, and names what cannot go back |
+
+## New, in moving pictures
+
+<div align="center">
+
+<a href="media/new/three-systems.mp4"><img src="media/new/three-systems.webp" width="820" alt="Windows, Mac and Linux side by side: the same dive and the same question, each with its own look"></a>
+
+<b>One ClaudeDive, three looks.</b> The same creature and the same dive. On Windows it lives on your desktop, on the Mac it is water and glass, on Linux it is a terminal.
+
+
+<a href="media/new/battle.mp4"><img src="media/new/battle.webp" width="640" alt="The battle game: a fighter gets a new body, colour, hat and weapon, meets a friend, fights with water and wins"></a>
+
+**`/battle`**: make your own fighter and challenge a friend in the same Wi-Fi. The score between you is remembered.
+
+<table>
+<tr><td width="50%"><img src="media/new/team.webp" alt="Three small creatures share one job; a tamer with a whip appears"></td><td width="50%"><img src="media/new/hidden.webp" alt="A small porthole shows a second browser searching for hotels and writing a PDF"></td></tr>
+<tr><td><b><code>/team</code></b>: two or three helpers share one job. Say “faster!” and see what happens.</td><td><b><code>/hidden</code></b>: a web job in a browser of its own, while the mouse stays yours.</td></tr>
+<tr><td><img src="media/new/replay.webp" alt="A player shows each step of a job, with the step that failed in red"></td><td><img src="media/new/limit.webp" alt="A gauge fills with water at 97 percent of the limit"></td></tr>
+<tr><td><b><code>/replay</code></b>: the last 30 seconds of what it did, step by step.</td><td><b>97%</b>: it warns you before your Claude plan reaches a limit.</td></tr>
+</table>
+
+<sub>Drawn by the program itself, with sample names, pages and prices. In the game film both fighters are moved by the robot. The three systems are shown with a sample question; the Mac window has not been tried on a real Mac yet.</sub>
+
+</div>
 
 <details>
 <summary><b>Everything you can say, with examples</b></summary>
@@ -137,6 +163,9 @@ Type `/` in the field and choose, or say it. The names work in English, Greek, F
 | `/home` | Starts a light or a scene by webhook, when you say its name: `/home desk light http://homeassistant.local:8123/api/webhook/…` |
 | `/local`, `/openrouter` | Your own model instead of your Claude plan: Ollama or LM Studio here or on your server, or any model of OpenRouter with your key |
 | `/usage` | How much of your plan is used, and when it renews. At 97% a small gauge stays on the screen until you choose to stop or go on. `/usage continue` goes on after a stop |
+| `/ask` | A quick question for a small creature. Write several and up to three look for the answers at the same time |
+| `/pet` | Calls the creature, hides it, lets it sit or walk, or gives it another colour |
+| `/spotify play jazz /limits /ask …` | Several commands in one line, up to six, one after the other |
 | `/update` | Looks for a new version, shows what is in it and installs it after your yes |
 | `/doctor` | Examines ClaudeDive. Add the problem: `/doctor it does not hear me` |
 | `/remove`, `/restore` | Takes one of your skills out, and brings it back |
@@ -314,9 +343,27 @@ You accept the terms of each app yourself. In the permissions of ClaudeDive each
 - Skills written by others are only guidance for a page here, and cannot press or send anything. In Claude Code they work with its own tools and questions, so use skills you trust.
 - Hand signs need extra files that this package does not include.
 
-## Mac and Linux
+## Windows, Mac and Linux
 
-It does not run there yet. The parts that see and press windows are written for Windows. `sh install.sh` recognises the system and offers to give your own Claude Code the job of adapting it, following [PORTING.md](PORTING.md), which says file by file what has to change. Nobody has tried this to the end, so expect real work.
+<div align="center"><img src="media/icons.png" width="600" alt="The icons of ClaudeDive for Windows, Mac and Linux, each with the same creature"></div>
+
+| | Windows 10 and 11 | Linux | Mac |
+|---|---|---|---|
+| **State** | Runs. Built and tested on Windows 11 | New. Tested on Debian with X11, in a container. Not yet on Wayland or on many real computers | Written, **not yet tried on a Mac** |
+| **Look** | On your desktop: button, drop, creature | A terminal window, and the `claudedive` command | A window of water and glass |
+| **Questions, web jobs, sites, video** | Yes | Yes | Written |
+| **Routines, `/battle`, dive, drop, creature** | Yes | Yes | Written |
+| **Looks at a window you choose** | Yes | Yes, one picture when you ask | Written |
+| **Listens to your voice** | Yes | Not yet, you type | Not yet, you type |
+| **Presses and types in your programs** | Yes | No | No |
+| **Camera program** | Photo Booth Pro | Snapshot or Cheese | Photo Booth |
+
+**Whichever system you download it on, it looks first at what your computer needs.** The check only reads:
+
+- `python setup-check.py` (on Mac and Linux: `python3 setup-check.py`) recognises the system and lists what is there, what is missing and which settings you have to give.
+- **On Windows** the installer then gets what is missing, after it asks once.
+- **On Mac and Linux** run `sh install.sh`. It says what it will put in your home folder, asks once, and never needs `sudo`. `sh install.sh check` only looks, `sh install.sh remove` takes it away again and keeps your files.
+- Something missing on your system? [PORTING.md](PORTING.md) tells your own Claude Code file by file what each part does.
 
 ## Help and contributing
 

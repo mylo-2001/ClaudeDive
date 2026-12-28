@@ -1,7 +1,7 @@
 # ClaudeDive on macOS or Linux: a job for Claude Code
 
 ClaudeDive is written for Windows. This page is a task for the Claude Code of the person who wants it on another system.
-It has not been tried by the author on a Mac or on Linux. Say so to the person at the start, and say what works at the end.
+There is a first version for both already: `app/scripts/unix.py` (window and terminal), `unix_setup.py` (installer), `veil.py` and `waves.py` (effects), `backends/` (looking at a window). Start from it. On Linux it was tested in a Debian container with X11, not on Wayland. On a Mac nobody has tried it yet. Say so to the person at the start, and say what works at the end.
 
 ## Before you write anything
 0. Run `python3 setup-check.py`: it shows the system, the session type and what is missing. It only reads.
@@ -50,11 +50,28 @@ Everything is in `app/scripts`. "Same" means: only the common changes under the 
 | `stage.py`, `meeting.py` | WASAPI loopback: the sound of the computer | macOS needs ScreenCaptureKit audio or a loopback device; Linux has the `.monitor` source of PulseAudio |
 | `duck.py`, `spot.py`, `watch.py` | Core Audio, media keys | step 6 |
 | `desk.py`, `files.py`, `laptop.py`, `windows.py` | Start menu, registry, recycle bin, brightness | step 7; `windows.py` is about Windows itself: answer in one sentence that it does not exist here |
+| `battle.py` | `window()` asks user32 where the mouse is and starts Chrome through `chrome.py` with Windows handles; the key of the creator is only on Windows | centre the window with the screen size of this system; start Chrome with `--remote-debugging-pipe` on file descriptors 3 and 4. `battle_rules.py`, `battle_net.py` and the page have parts for these systems that nobody has run there: start with `tests/battle` |
 | `office.py`, `slides.py` | COM through PowerShell | step 8 |
 | `sight.py`, `play.py`, `eyes.py` | take pictures through `screen.py` and gdi32 | after step 1; keep `private()` and the limits of looks per minute as they are |
 | `coder.py`, `work.py`, `joined.py`, `remote.py`, `doctor.py` | a new console window, `.cmd` programs | open Terminal (`osascript`) or `$TERMINAL -e`; the orders for `claude` stay |
 | `update.py` | fetches the Windows release and copies its files over `app` | refuse with one sentence: an update would write the Windows files over the port |
 | `brain.py`, `skills.py`, `links.py`, `maker.py`, `dev.py`, `jobs.py`, `papers.py`, `phone.py` | only the common changes | same |
+
+### The same kind of program on each system
+Some parts are written for one Windows program. Use what the person already has; otherwise offer these and ask before you install one.
+Their buttons have other names, so read them again with the tools of step 2. None of these was tried with ClaudeDive yet.
+
+| For | Windows | macOS | Linux |
+|---|---|---|---|
+| Photos, video and effects from the camera (`booth.py`, `extras.py`) | Photo Booth Pro | Photo Booth, already on the Mac | Cheese on GNOME, Kamoso on KDE, or Webcamoid |
+| Notes that it writes and reads (`vault.py`, `extras.py`) | Obsidian | Obsidian | Obsidian |
+| Music (`spot.py`) | Spotify | Spotify or Music | Spotify, or any player with MPRIS |
+| Documents and tables (`office.py`, `slides.py`) | Word, Excel, PowerPoint | Office, or Pages, Numbers, Keynote | LibreOffice |
+| Files (`files.py`) | File Explorer | Finder | Files (Nautilus), Dolphin or Nemo |
+| Terminal for Claude Code (`coder.py`) | Windows Terminal or PowerShell | Terminal or iTerm2 | GNOME Terminal, Konsole or what `$TERMINAL` says |
+| Passwords and keys (`keys.py`) | Credential Manager | Keychain | Secret Service (GNOME Keyring, KWallet) |
+
+What a program does not have, such as a GIF or a photo strip in Cheese, gets one clear sentence instead of a try. The question about the camera stays on every system.
 
 Common changes, everywhere: `creationflags=0x08000000` (no console window) and `0x10` (new console) exist only on Windows; `os.startfile` becomes `open` or `xdg-open`; `ctypes.windll` must not be touched when a file is imported;
 names of programs come without `.exe`; fonts are looked for by path in `fx.py`; `Path.home() / "Desktop"` and the downloads can have other names (`xdg-user-dir`).
