@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Crab &amp; Bubbles</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#06283d;color:#eafaf6;font-family:"Trebuchet MS",system-ui,sans-serif}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  #hud{position:fixed;top:16px;left:20px;right:20px;display:flex;justify-content:space-between;font-size:20px;font-weight:700;pointer-events:none}
+  #panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(4,27,43,.72)}
+  #panel[hidden]{display:none}
+  h1{font-size:clamp(36px,8vw,68px);margin:0 0 12px;color:#ff8a3d}
+  p{max-width:420px;line-height:1.6;margin:0 0 28px}
+  button{font:700 20px inherit;font-family:inherit;border:0;border-radius:40px;padding:14px 40px;background:#ff8a3d;color:#06283d;cursor:pointer;transition:transform .2s}
+  button:hover{transform:scale(1.06)}
+  button:focus-visible{outline:3px solid #eafaf6;outline-offset:4px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="score">Score 0</span><span id="lives">Lives 3</span></div>
+<div id="panel">
+  <h1 id="title">Crab &amp; Bubbles</h1>
+  <p id="text">Catch the bubbles with your little crab. Golden ones are worth 5. Avoid the spiky urchins.<br>Move with arrows or A/D, jump with Space or ↑. On touch, drag to move and tap to jump.</p>
+  <button id="play">Dive in</button>
+</div>
+<script>
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+let W, H, floor, S;
+let crab = {x:0, y:0, vy:0, dir:0, walk:0};
+let things = [], pops = [], keys = {}, target = null;
+let running = false, score = 0, lives = 3, time = 0, spawn = 0, safe = 0, best = 0;
+
+function resize() {
+  const d = devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  cv.width = W * d; cv.height = H * d;
+  g.setTransform(d, 0, 0, d, 0, 0);
+  S = Math.max(.65, Math.min(1.3, Math.min(W, H) / 600));
+  floor = H - Math.max(50, H * .1);
+  crab.x = Math.min(crab.x || W / 2, W);
+}
+addEventListener('resize', resize);
+resize();
+
+function start() {
+  things = []; pops = []; score = 0; lives = 3; time = 0; spawn = 0; safe = 0;
+  crab.x = W / 2; crab.y = 0; crab.vy = 0; target = null;
+  running = true;
+  $('panel').hidden = true;
+  $('play').blur();
+  hud();
+}
+$('play').onclick = start;
+
+function hud() {
+  $('score').textContent = 'Score ' + score;
+  $('lives').textContent = 'Lives ' + lives;
+}
+function jump() {
+  if (running && crab.y === 0) crab.vy = 620 * Math.sqrt(S);
+}
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (running && ['Space','ArrowUp','KeyW'].includes(e.code)) { e.preventDefault(); jump(); }
+  if (['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code)) target = null;
+});
+addEventListener('keyup', e => keys[e.code] = false);
+addEventListener('blur', () => keys = {});
+
+let downX = 0, downT = 0;
+cv.addEventListener('pointerdown', e => { target = e.clientX; downX = e.clientX; downT = performance.now(); });
+cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) target = e.clientX; });
+cv.addEventListener('pointerup', e => {
+  if (performance.now() - downT < 250 && Math.abs(e.clientX - downX) < 15) jump();
+});
+
+function update(dt) {
+  time += dt; spawn -= dt; safe -= dt;
+  if (spawn <= 0) {
+    const r = Math.random();
+    const type = r < Math.min(.3, .1 + time / 400) ? 'urchin' : r > .92 ? 'gold' : 'bubble';
+    const size = (type === 'urchin' ? 18 : type === 'gold' ? 17 : 20 + Math.random() * 10) * S;
+    // everything sinks from the surface, faster as time goes on
+    things.push({type, r:size, x:size + Math.random() * (W - size * 2), y:-size,
+      v:(H * .17 + Math.random() * 50) * (1 + Math.min(1.2, time / 90)), p:Math.random() * 6});
+    spawn = Math.max(.35, .9 - time / 150);
+  }
+  let dir = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
+  const speed = Math.max(380, W * .55);
+  if (!dir && target !== null) {
+    const d = target - crab.x;
+    dir = Math.abs(d) < 4 ? 0 : Math.max(-1, Math.min(1, d / 30));
+  }
+  crab.dir = dir;
+  crab.walk += Math.abs(dir) * dt * 18;
+  crab.x = Math.max(45 * S, Math.min(W - 45 * S, crab.x + dir * speed * dt));
+  crab.vy -= 1500 * dt;
+  crab.y = Math.max(0, crab.y + crab.vy * dt);
+  if (crab.y === 0) crab.vy = 0;
+
+  const cx = crab.x, cy = floor - 28 * S - crab.y;
+  for (const t of things) {
+    t.y += t.v * dt;
+    t.x += Math.sin(time * 2 + t.p) * 18 * dt;
+    const dx = (t.x - cx) / 1.5, dy = t.y - cy;
+    if (Math.hypot(dx, dy) < t.r * .8 + 28 * S) {
+      if (t.type === 'urchin') {
+        if (safe > 0) continue;
+        lives--; safe = 1.2;
+      } else score += t.type === 'gold' ? 5 : 1;
+      t.gone = true;
+      pops.push({x:t.x, y:t.y, r:t.r, a:1, c:t.type === 'urchin' ? '#ff5d73' : t.type === 'gold' ? '#ffd166' : '#bff5ee'});
+      hud();
+    }
+  }
+  things = things.filter(t => !t.gone && t.y < floor + 10);
+  if (lives <= 0) {
+    running = false;
+    best = Math.max(best, score);
+    $('title').textContent = 'Game over';
+    $('text').textContent = 'You scored ' + score + '. Best this visit: ' + best + '.';
+    $('play').textContent = 'Play again';
+    $('panel').hidden = false;
+    $('play').focus();
+  }
+}
+
+function circle(x, y, r, fill) {
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = fill; g.fill();
+}
+function line(pts, w, c) {
+  g.beginPath(); g.moveTo(pts[0], pts[1]);
+  g.quadraticCurveTo(pts[2], pts[3], pts[4], pts[5]);
+  g.lineWidth = w; g.strokeStyle = c; g.lineCap = 'round'; g.stroke();
+}
+
+function scene(t) {
+  const sea = g.createLinearGradient(0, 0, 0, H);
+  sea.addColorStop(0, '#12809a'); sea.addColorStop(1, '#06283d');
+  g.fillStyle = sea; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(190,245,238,.06)';
+  for (let i = 0; i < 5; i++) {
+    const x = W * (i + .3) / 5 + Math.sin(t * .4 + i) * 30;
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 50, 0); g.lineTo(x + 180, H); g.lineTo(x + 30, H); g.fill();
+  }
+  for (let i = 0; i < W / 90 + 1; i++) {
+    const x = i * 90 + (i * 37) % 50, h = (60 + (i * 53) % 90) * S, sway = Math.sin(t + i) * 18;
+    line([x, floor + 10, x - sway, floor - h / 2, x + sway, floor - h], 9 * S, '#0f5c5a');
+  }
+  g.fillStyle = '#e6c48f';
+  g.beginPath(); g.moveTo(0, H); g.lineTo(0, floor + 10);
+  for (let x = 0; x <= W + 60; x += 60) g.quadraticCurveTo(x + 30, floor - 4, x + 60, floor + 10);
+  g.lineTo(W, H); g.fill();
+  for (let i = 0; i < W / 40; i++) circle((i * 97) % W, floor + 18 + (i * 31) % Math.max(1, H - floor - 20), 2 + i % 3, '#c9a26d');
+}
+
+function drawCrab(t) {
+  g.save();
+  g.translate(crab.x, floor - 24 * S - crab.y);
+  g.scale(S, S);
+  if (safe > 0 && Math.floor(safe * 10) % 2) g.globalAlpha = .35;
+  const o = '#ff8a3d', dk = '#d95d1e';
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const k = Math.sin(crab.walk + i * 2 + s) * 4;
+      line([s * 24, i * 6, s * (46 + i), i * 7 - 4, s * (40 + i * 2) + k, 23 + (i - 1) * 2], 6, dk);
+    }
+    const lift = Math.sin(t * 3 + s) * 3 - (crab.y > 0 ? 10 : 0);
+    line([s * 26, -6, s * 50, -10, s * 45, -28 + lift], 8, o);
+    g.beginPath();
+    const a = s < 0 ? -1.2 : -1.9;
+    g.moveTo(s * 45, -38 + lift);
+    g.arc(s * 45, -38 + lift, 15, a + .5, a - .2 + Math.PI * 2);
+    g.fillStyle = o; g.fill();
+    line([s * 10, -15, s * 12, -24, s * 12, -30], 5, o);
+    circle(s * 12, -33, 8, '#fff');
+    circle(s * 12 + crab.dir * 3, -33, 4, '#06283d');
+  }
+  g.beginPath(); g.ellipse(0, 0, 36, 23, 0, 0, 7); g.fillStyle = o; g.fill();
+  circle(-20, 3, 5, '#ff6b5e'); circle(20, 3, 5, '#ff6b5e');
+  line([-8, 4, 0, 13, 8, 4], 3, '#06283d');
+  g.restore();
+}
+
+function drawThing(o, t) {
+  if (o.type === 'urchin') {
+    for (let i = 0; i < 14; i++) {
+      const a = i * Math.PI / 7 + t * .6;
+      line([o.x, o.y, o.x + Math.cos(a) * o.r, o.y + Math.sin(a) * o.r, o.x + Math.cos(a) * o.r * 1.45, o.y + Math.sin(a) * o.r * 1.45], 3, '#1b0f2e');
+    }
+    circle(o.x, o.y, o.r * .85, '#1b0f2e');
+    circle(o.x - 5 * S, o.y - 2, 3 * S, '#ff5d73'); circle(o.x + 5 * S, o.y - 2, 3 * S, '#ff5d73');
+    return;
+  }
+  const gold = o.type === 'gold';
+  circle(o.x, o.y, o.r, gold ? 'rgba(255,209,102,.55)' : 'rgba(190,245,238,.18)');
+  g.lineWidth = 2; g.strokeStyle = gold ? '#ffd166' : '#bff5ee'; g.stroke();
+  circle(o.x - o.r * .35, o.y - o.r * .35, o.r * .2, '#fff');
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.033, (now - last) / 1000), t = now / 1000;
+  last = now;
+  if (running) update(dt);
+  scene(t);
+  for (let i = 0; i < 18; i++) {
+    const y = H - ((t * (15 + i % 5 * 8) + i * 131) % (H + 20));
+    circle((i * 173) % W + Math.sin(t + i) * 8, y, 2 + i % 3, 'rgba(190,245,238,.25)');
+  }
+  drawCrab(t);
+  for (const o of things) drawThing(o, t);
+  for (const p of pops) {
+    p.a -= dt * 2.5; p.r += 60 * dt;
+    g.globalAlpha = Math.max(0, p.a);
+    for (let i = 0; i < 8; i++) circle(p.x + Math.cos(i * .785) * p.r, p.y + Math.sin(i * .785) * p.r, 3, p.c);
+    g.globalAlpha = 1;
+  }
+  pops = pops.filter(p => p.a > 0);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

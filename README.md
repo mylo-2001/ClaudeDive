@@ -1,8 +1,8 @@
 <div align="center">
 
-<a href="media/claudedive.mp4"><img src="media/film.webp" width="640" alt="A 52 second film: a small orange creature dives into water, and on the way down fills in a form, makes a table, turns up the music, runs tests and opens the visualizer"></a>
+<a href="https://mylo-2001.github.io/ClaudeDive/"><img src="media/film.webp" width="720" alt="ClaudeDive in 67 seconds: one sentence makes a website, others turn up Spotify, sort 40 files, add up receipts in Excel, plan a trip and write a game"></a>
 
-<a href="media/claudedive.mp4">Watch it with sound</a>
+<a href="https://mylo-2001.github.io/ClaudeDive/">Watch the film with sound, and play the game it wrote</a>
 
 # ClaudeDive
 
@@ -136,5 +136,7 @@ To remove everything, double click **Remove ClaudeDive**. It asks separately whe
 ## Thanks
 
 [whisper.cpp](https://github.com/ggml-org/whisper.cpp) for speech, [FFmpeg](https://ffmpeg.org) for sound, and [auto-backlight-for-thinkpad](https://github.com/pspatel321/auto-backlight-for-thinkpad) and [kb_light](https://github.com/valinet/kb_light) for how ThinkPad keyboard lights are reached.
+
+Film music: "Happy Beats, Business Moves Vol. 1" by Sascha Ende, [ende.app](https://ende.app/en), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), rearranged. Sounds: Kenney and unicae_games, CC0. The site, the game, the trip plan and the painted scenes in it are real results; files are samples, some windows are redrawn and waiting time is cut.
 
 [MIT](LICENSE) © 2026 mylo-2001

@@ -1,8 +1,8 @@
 <div align="center">
 
-<a href="media/claudedive.mp4"><img src="media/film.webp" width="640" alt="Βίντεο 52 δευτερολέπτων: ένα πορτοκαλί ζωάκι βουτάει στο νερό και στον δρόμο συμπληρώνει φόρμα, φτιάχνει πίνακα, δυναμώνει τη μουσική, τρέχει τεστ και ανοίγει τη σκηνή"></a>
+<a href="https://mylo-2001.github.io/ClaudeDive/"><img src="media/film.webp" width="720" alt="Το ClaudeDive σε 67 δευτερόλεπτα: μια πρόταση φτιάχνει site, άλλες δυναμώνουν το Spotify, τακτοποιούν 40 αρχεία, αθροίζουν αποδείξεις στο Excel, σχεδιάζουν ταξίδι και γράφουν παιχνίδι"></a>
 
-<a href="media/claudedive.mp4">Δες το με ήχο</a>
+<a href="https://mylo-2001.github.io/ClaudeDive/">Δες την ταινία με ήχο και παίξε το παιχνίδι που έγραψε</a>
 
 # ClaudeDive
 
@@ -136,5 +136,7 @@
 ## Ευχαριστίες
 
 [whisper.cpp](https://github.com/ggml-org/whisper.cpp) για την ομιλία, [FFmpeg](https://ffmpeg.org) για τον ήχο, και [auto-backlight-for-thinkpad](https://github.com/pspatel321/auto-backlight-for-thinkpad) και [kb_light](https://github.com/valinet/kb_light) για τα φώτα του πληκτρολογίου στα ThinkPad.
+
+Μουσική της ταινίας: «Happy Beats, Business Moves Vol. 1» του Sascha Ende, [ende.app](https://ende.app/en), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), με αλλαγές. Ήχοι: Kenney και unicae_games, CC0. Το site, το παιχνίδι, το πλάνο ταξιδιού και οι ζωγραφισμένες σκηνές είναι πραγματικά αποτελέσματα· τα αρχεία είναι δείγματα, κάποια παράθυρα είναι ξανασχεδιασμένα και ο χρόνος αναμονής είναι κομμένος.
 
 [MIT](LICENSE) © 2026 mylo-2001

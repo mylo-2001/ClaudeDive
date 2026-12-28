@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blue Depth Diving School</title>
+<style>
+:root{--abyss:#020b14;--sea:#0a2a3c;--foam:#e3f1f4;--coral:#ff7a54;--glow:#7ff5d4}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font:17px/1.65 system-ui,sans-serif;background:var(--abyss);color:var(--foam);color-scheme:dark}
+h1,h2,h3{font-family:Georgia,serif;font-weight:400;line-height:1.1}
+h1{font-size:clamp(3rem,10vw,7.5rem);letter-spacing:-.02em}
+h2{font-size:clamp(2rem,5vw,3.4rem);margin-bottom:24px}
+h3{font-size:1.6rem}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--coral);outline-offset:3px}
+nav{position:absolute;top:0;left:0;right:0;display:flex;flex-wrap:wrap;gap:12px 28px;padding:24px 7vw;z-index:2;color:var(--foam)}
+nav b{margin-right:auto;font:1.25rem Georgia,serif}
+nav a{text-decoration:none}
+nav a:hover{text-decoration:underline}
+header{min-height:100vh;position:relative;display:flex;flex-direction:column;justify-content:flex-end;padding:120px 7vw 10vh;color:var(--foam);background:linear-gradient(#01060d,#0b1d33 24%,#0a3346 24%,#051a29 60%,var(--abyss));overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+header>*:not(canvas):not(nav){position:relative}
+header p{max-width:34ch;font-size:1.2rem;margin:20px 0 32px}
+.btn{display:inline-block;align-self:flex-start;background:var(--coral);color:var(--abyss);border:0;border-radius:40px;padding:14px 28px;font:600 1rem system-ui,sans-serif;text-decoration:none;cursor:pointer;transition:transform .2s}
+.btn:hover{transform:translateY(-3px)}
+section{padding:100px 7vw}
+.deep{background:var(--sea);color:var(--foam)}
+.abyss{background:var(--abyss);color:var(--foam)}
+.course{display:grid;grid-template-columns:140px 1fr auto;gap:16px 32px;align-items:center;padding:32px 0;border-top:1px solid #e3f1f433}
+.depth{font:3rem Georgia,serif;color:var(--glow);text-shadow:0 0 18px #7ff5d466}
+.course p{max-width:52ch}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:40px}
+.cols div{border-top:3px solid var(--coral);padding-top:16px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;max-width:640px}
+.wide{grid-column:1/-1}
+label{display:grid;gap:4px}
+input,select,textarea{font:inherit;padding:12px;border:0;border-radius:8px;background:var(--foam);color:var(--abyss);width:100%}
+#out{white-space:pre-wrap;margin-top:20px;max-width:560px}
+footer{background:var(--abyss);color:var(--foam);padding:32px 7vw;border-top:1px solid #eaf5f233}
+#gauge{position:fixed;right:12px;bottom:12px;background:var(--abyss);color:var(--foam);border:2px solid var(--coral);border-radius:50%;width:72px;height:72px;display:grid;place-content:center;text-align:center;font:1.2rem Georgia,serif;z-index:3}
+@media(max-width:700px){.course{grid-template-columns:1fr}section{padding:72px 7vw}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+<canvas id="c" aria-hidden="true"></canvas>
+<nav><b>Blue Depth</b><a href="#courses">Courses</a><a href="#first">Your first dive</a><a href="#contact">Contact</a></nav>
+<h1>Breathe<br>under water.</h1>
+<p>Blue Depth Diving School. When the sun goes down, the sea wakes up. Learn step by step, then follow your torch into the night.</p>
+<a class="btn" href="#contact">Book a dive</a>
+</header>
+
+<section id="courses">
+<h2>Choose your depth</h2>
+<div class="course"><span class="depth">12 m</span><div><h3>Discover diving</h3><p>No experience needed. A short briefing, practice in shallow water and a guided dive beside your instructor.</p></div><button class="btn" data-c="Discover diving">Ask about this</button></div>
+<div class="course"><span class="depth">18 m</span><div><h3>Open water beginner</h3><p>Theory, skills in sheltered water and open water dives. You learn to plan and dive with a buddy.</p></div><button class="btn" data-c="Open water beginner">Ask about this</button></div>
+<div class="course"><span class="depth">30 m</span><div><h3>Advanced diver</h3><p>For certified divers. Deep diving, underwater navigation and better buoyancy control.</p></div><button class="btn" data-c="Advanced diver">Ask about this</button></div>
+</section>
+
+<section class="deep" id="first">
+<h2>Your first dive</h2>
+<div class="cols">
+<div><h3>Before</h3><p>Bring swimwear and a towel. Tell us about any health conditions, especially of the heart, lungs or ears. Some need a doctor's approval.</p></div>
+<div><h3>In the water</h3><p>We start where you can stand. You practise breathing, hand signals and clearing your mask before going any deeper.</p></div>
+<div><h3>After</h3><p>Do not fly for at least 12 hours after a single dive, and 18 hours or more after several dives. Plan your trip with that in mind.</p></div>
+</div>
+</section>
+
+<section class="abyss" id="contact">
+<h2>Book a dive</h2>
+<form id="f">
+<label>Your name<input name="n" required autocomplete="name"></label>
+<label>Email<input type="email" name="e" required autocomplete="email"></label>
+<label>Phone (optional)<input type="tel" name="p" autocomplete="tel"></label>
+<label>Course<select name="c" id="sel"><option>Discover diving</option><option>Open water beginner</option><option>Advanced diver</option><option>Night dive (certified divers)</option></select></label>
+<label>Number of divers<input type="number" name="q" min="1" max="12" value="1" required></label>
+<label>Experience<select name="x"><option>Never dived</option><option>Tried it once or twice</option><option>Certified diver</option></select></label>
+<label>Preferred date<input type="date" name="d" id="date" required></label>
+<label class="wide">Anything we should know?<textarea name="m" rows="3"></textarea></label>
+<button class="btn wide">Prepare my booking request</button>
+</form>
+<p id="out" role="status"></p>
+</section>
+<footer>© <span id="y"></span> Blue Depth Diving School</footer>
+<div id="gauge" aria-hidden="true">0 m</div>
+
+<script>
+// Put the school's email address between the quotes to receive requests by email
+const SCHOOL_EMAIL='';
+const $=id=>document.getElementById(id);
+$('y').textContent=new Date().getFullYear();
+$('date').min=new Date().toLocaleDateString('en-CA');
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{$('sel').value=b.dataset.c;$('contact').scrollIntoView()});
+$('f').onsubmit=e=>{
+  e.preventDefault();
+  const v=Object.fromEntries(new FormData(e.target));
+  const text=`Hello, my name is ${v.n}.\nI would like to book: ${v.c}\nDate: ${v.d}\nDivers: ${v.q}\nExperience: ${v.x}\nEmail: ${v.e}\nPhone: ${v.p||'-'}\n${v.m}`;
+  if(SCHOOL_EMAIL){
+    location.href=`mailto:${SCHOOL_EMAIL}?subject=${encodeURIComponent('Dive request: '+v.c)}&body=${encodeURIComponent(text)}`;
+    $('out').textContent='Your email app should open. Press send to finish.';
+  }else{
+    const show=m=>$('out').textContent=m+'\n\n'+text;
+    const fail=()=>show('Copy this message and send it to the school:');
+    navigator.clipboard?navigator.clipboard.writeText(text).then(()=>show('Copied. Now send it to the school:'),fail):fail();
+  }
+};
+addEventListener('scroll',()=>{
+  const p=scrollY/(document.documentElement.scrollHeight-innerHeight||1);
+  $('gauge').textContent=Math.round(p*30)+' m';
+},{passive:true});
+
+// Bubbles and water surface
+const c=$('c'),x=c.getContext('2d');
+let W,H,last=0;
+const bubbles=Array.from({length:45},()=>({x:Math.random(),y:Math.random(),r:2+Math.random()*7,s:.03+Math.random()*.07}));
+function size(){W=c.width=c.clientWidth;H=c.height=c.clientHeight}
+addEventListener('resize',size);size();
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let tx=.7,ty=.55;
+document.querySelector('header').addEventListener('pointermove',e=>{tx=e.clientX/W;ty=(e.clientY+scrollY)/H});
+function night(){
+  x.fillStyle='#e3f1f4';
+  for(let i=0;i<50;i++)x.fillRect((i*137.5%100)/100*W,(i*61.8%100)/100*H*.21,1.5,1.5);
+  x.beginPath();x.arc(W*.82,H*.14,24,0,7);x.fill();
+  const g=x.createRadialGradient(tx*W,ty*H,0,tx*W,ty*H,200);
+  g.addColorStop(0,'#7ff5d455');g.addColorStop(1,'#7ff5d400');
+  x.fillStyle=g;x.fillRect(0,H*.25,W,H*.75);
+}
+function draw(t){
+  const dt=Math.min((t-last)/1000,.05);last=t;
+  x.clearRect(0,0,W,H);
+  night();
+  x.strokeStyle='#eaf5f2';x.lineWidth=3;x.beginPath();
+  for(let i=0;i<=W+10;i+=10)x.lineTo(i,H*.24+Math.sin(i/60+t/900)*6);
+  x.stroke();
+  x.lineWidth=1.5;x.strokeStyle='#eaf5f288';
+  for(const b of bubbles){
+    b.y-=b.s*dt;if(b.y<.25)b.y=1.02;
+    x.beginPath();x.arc(b.x*W+Math.sin(t/700+b.r)*8,b.y*H,b.r,0,7);x.stroke();
+  }
+  if(!still)requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
