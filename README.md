@@ -58,7 +58,6 @@ ClaudeDive is a free, open source assistant for Windows. It works in the program
 | "draw what we talk about" | turns your conversation into a diagram as it grows |
 | "why is the sky blue?", "tell me a joke", "I have exams and I am stressed" | talks with you about anything, remembers what you said before, and looks on the web when it needs facts of today |
 | "I want to go to Paris", "help me buy a phone", "where can I go in Thessaloniki?" | asks one question first, then gives ideas with the weather, prices it found and a list to pack |
-| "take a snip", "record my screen", "record this window for 5 seconds" | uses the Windows Snipping Tool, or films the window by itself |
 
 **Music, video and pictures**
 
@@ -67,6 +66,7 @@ ClaudeDive is a free, open source assistant for Windows. It works in the program
 | "turn Spotify up", "next song" | without opening its window |
 | "cut the pauses and add subtitles", "make my last video vertical" | edits the video on your PC and puts the result in a new file beside it |
 | "take my photo", "record a video", "use the fisheye effect" | presses the buttons of Photo Booth Pro (a separate app from the Microsoft Store) while it is open |
+| "take a snip", "record my screen", "record this window for 5 seconds" | uses the Windows Snipping Tool, or films the window by itself |
 | "open the visualizer" | paints a moving scene from your words, in time with your music |
 
 **Automation, games and camera**
@@ -107,22 +107,10 @@ To remove everything, double click **Remove ClaudeDive**. It asks separately whe
 
 ## How it works
 
-```mermaid
-flowchart TD
-    A["You speak or type"] --> B["Speech to text<br>on your PC"]
-    B --> C{"Simple command?"}
-    C -- "yes" --> E["Safety checks"]
-    C -- "no" --> D["Your Claude sees the window<br>and answers with steps"]
-    D --> E
-    E -- "sends, publishes, deletes" --> F["Asks you first"]
-    E -- "the rest" --> G["Works in your program"]
-    F -- "you say yes" --> G
-```
-
-- **Speech** is turned into text by Whisper, on your computer. Typed requests skip this step.
-- **Simple commands** run at once, without asking Claude.
-- **For the rest** Claude gets a picture of one window and the names of its buttons, and answers with steps. It has no tools of its own there: ClaudeDive checks every step and carries it out.
-- **Buttons and fields** are used through Windows itself where possible, so your mouse stays where it is.
+1. **It hears you.** Whisper turns your voice into text on your computer. Typed requests skip this step.
+2. **It decides who does the job.** Simple commands run at once, without asking Claude. For the rest your Claude gets a picture of one window and the names of its buttons, and answers with steps. It has no tools of its own there.
+3. **It checks every step.** Sending, publishing and deleting wait for your yes.
+4. **It works in your program.** Buttons and fields are used through Windows itself where possible, so your mouse stays where it is.
 
 ## Privacy and permissions
 
