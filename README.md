@@ -4,7 +4,7 @@
 
 **Say or type what you want. Your own Claude does it on your Windows PC.**
 
-<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v0.2.0"><img src="https://img.shields.io/badge/version-0.2.0-8250df" alt="Version 0.2.0"></a>
+<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/version-0.3.0-8250df" alt="Version 0.3.0"></a>
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-1f6feb" alt="Windows 10 | 11">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043" alt="MIT"></a>
 <a href="#known-limits"><img src="https://img.shields.io/badge/status-early-d29922" alt="Status: early"></a>
@@ -32,6 +32,8 @@ ClaudeDive is a free, open source assistant for Windows. It works in the program
 | **Planning and answers** | Talks with you, searches the web when it needs facts of today, plans a trip with prices it found |
 | **Music and screen** | Controls Spotify, takes snips, records the screen, draws diagrams and scenes while you talk |
 | **Your own skills** | Uses the skills of your Claude Code: type `/` and choose, or name one |
+| **At a set time** | "Every day at 9 check my emails and write a PDF with those that need an answer" |
+| **From your phone** | Ask this computer for things from the Claude app while you are away, after you turn it on |
 | **Undo** | Puts a whole job back, and names what cannot go back |
 
 <details>
@@ -86,9 +88,39 @@ A small creature sits on your screen and shows whether it listens, thinks or wor
 
 <div align="center"><img src="media/visualizer.webp" width="300" alt="The visualizer: a galaxy, a lake with northern lights, small figures playing with a ball, a dragon over a castle, fireworks"><br><sub>The visualizer. Waiting time is cut from this film, usually 1 to 4 seconds a sentence.</sub></div>
 
-## Your own skills
+## Commands
 
-<div align="center"><img src="media/skills-menu.webp" width="430" alt="Typing a slash opens a list of skills; the words filter it, a small creature rides on the chosen line, and Enter puts the skill in the field"></div>
+<div align="center"><img src="media/skills-menu.webp" width="430" alt="Typing a slash opens a list of commands and skills; choosing model shows the models of the plan; then a skill is chosen and a job is written next to it"></div>
+
+Type `/` in the field and choose, or say it. The names work in English, Greek, French, German, Spanish, Italian and Portuguese, and Greek in Latin letters.
+
+| Command | What it does |
+|---|---|
+| `/create` | Writes a new skill from what you tell it. You read it in Notepad, change it if you like, and it is saved after your yes |
+| `/download` | Brings skills from a GitHub link. It runs nothing, shows the licence, the files and what stands out, and asks |
+| `/install` | "npm install …" or the name of a program: shows what it is, then Claude Code installs it with you and teaches you to use it |
+| `/plan` | Claude Code writes first what it will do. You approve it or say what to change, and then it starts |
+| `/goal` | Goes on until something is reached, like "all tests here pass". It is asked to stop after 20 turns, or the number you say |
+| `/continue` | Shows your last Claude Code conversations and opens the one you choose |
+| `/fix` | Gives the error you copied, or the window that shows it, to Claude Code to repair |
+| `/routine` | Does something by itself at a time you say, and can write the result as PDF, Excel, Word or text |
+| `/remote` | Turns on Claude Code's Remote Control, so you can ask this computer from your phone. `/remote off` ends it |
+| `/model`, `/effort` | The models your own plan has, and how much ClaudeDive thinks before it answers |
+| `/usage` | How much of your plan is used, and when it renews |
+| `/update` | Looks for a new version, shows what is in it and installs it after your yes |
+| `/doctor` | Examines ClaudeDive. Add the problem: `/doctor it does not hear me` |
+| `/remove`, `/restore` | Takes one of your skills out, and brings it back |
+| `/language`, `/permissions`, `/skills`, `/help` | What they say |
+
+**Before you use them**
+
+- **`/download`:** the check finds known signs only. It does not prove that a skill is safe, so take them from people you trust.
+- **`/plan`, `/goal`, `/fix`:** each opens a Claude Code window after your yes, and Claude Code asks its own permissions there. `/goal` uses your plan while it works, and Claude Code counts the turns itself, so look in now and then. For `/fix` without a copied error, Claude Code gets a picture of that window.
+- **`/routine`:** the computer has to be on, with ClaudeDive open. When they come on up to three hours late, it does the job then. When you say it in free words, it shows the day, the hour and the job for your yes first. It can only read: it never sends, changes or deletes anything at a set time. Files go to `Desktop\ClaudeDive\Routines`.
+- **`/remote`:** whoever is signed in to your Claude account can use it while it is on. Clicks in windows need an unlocked screen. Claude Code asks for its permissions on the phone.
+- **`/update`:** ClaudeDive asks GitHub once a day for the number of the newest version. `/update off` stops that.
+
+## Your own skills
 
 If you have skills in Claude Code, ClaudeDive can use them. Turn on **My skills** in the permissions, then:
 
@@ -137,6 +169,7 @@ Everything except the screen starts switched off.
 
 - **Sent to Anthropic, with your account:** a picture of the window you work in, the names of its buttons, and your request, when it has to think.
 - **With "My skills" on:** the names and descriptions of your skills, and the text of the ones it chooses, go there too.
+- **Asked elsewhere:** GitHub once a day for the newest version number, and GitHub or npm when you use `/download`, `/install` or `/update`. They get the name you asked for, nothing about you.
 - **Stays on your PC:** the sound of your voice, and what you ask it to remember.
 - **Always asks first:** before it sends, publishes or deletes.
 - **Never does:** passwords, payments, accepting terms, signing in, installing programs.

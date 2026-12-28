@@ -39,8 +39,8 @@ PARTS = [
     ("code", say("VS Code και Claude Code", "VS Code and Claude Code"),
      say("Γράφω prompt, κώδικα και εντολές. Πριν ξεκινήσει κάτι, σου δείχνω τι ακριβώς και ρωτάω.", "I write prompts, code and commands. Before anything starts I show you exactly what, and ask.")),
     ("skills", say("Τα skills μου", "My skills"),
-     say("Διαβάζω τα skills που έχεις στο Claude Code και διαλέγω ένα ή δύο όταν φτιάχνω σελίδες. Ονόματα, περιγραφές και όσα διαλέξω πάνε στο Claude σου.",
-         "I read the skills you have in Claude Code and choose one or two when I make pages. Names, descriptions and the ones I choose go to your Claude.")),
+     say("Διαβάζω τα skills που έχεις στο Claude Code και διαλέγω ένα ή δύο όταν φτιάχνω σελίδες. Νέα γράφω ή κατεβάζω μόνο αφού πεις ναι. Όσα διαβάζω πάνε στο Claude σου.",
+         "I read the skills you have in Claude Code and choose one or two when I make pages. I write or download new ones only after your yes. What I read goes to your Claude.")),
     ("links", say("Συνδέσεις και αναζήτηση", "Connections and search"),
      say("Διαβάζω Gmail, Ημερολόγιο, Drive, GitHub και ό,τι άλλο έχεις συνδέσει στο Claude, και ψάχνω στο ίντερνετ. Πριν στείλω ή αλλάξω κάτι, σου το δείχνω και ρωτάω.",
          "I read Gmail, Calendar, Drive, GitHub and whatever else is connected to your Claude, and search the web. Before I send or change anything I show it and ask.")),
@@ -64,6 +64,9 @@ NOTES = [
 ]
 
 
+WHOLE, ROWS = ("claude", "command", "skill", "away", "update", "routine"), 15  # questions that show all of their text, and the lines of one page
+
+
 class Panel:
     def __init__(self, o: dict):
         self.o, self.ask, self.still = o, o["mode"] == "ask", fx.calm()
@@ -78,6 +81,7 @@ class Panel:
         ctypes.windll.shcore.GetDpiForMonitor(ctypes.c_void_p(u.MonitorFromPoint(w.POINT(int(at[0]), int(at[1])), 2)), 0, ctypes.byref(dx), ctypes.byref(dy))
         self.k = min(dx.value / 96, (y2 - y1 - 30) / (860 if self.ask else 845))
         self.fonts = {}
+        self.page, self.pages = 0, 1
         self.on = {n: bool(o.get("have", {}).get(n)) for n, _, _ in PARTS} | {"screen": True}
         self.knob = {n: float(v) for n, v in self.on.items()}
         self.warm: dict[str, float] = {}
@@ -142,6 +146,15 @@ class Panel:
                 lines[-1] = (lines[-1] + " " + word).strip()
         return lines
 
+    def whole(self, put, y: float) -> float:
+        """Every word that the yes is for. What does not fit goes on over the next pages, and only the last one has the yes."""
+        rows = [x for line in self.o["what"].split("\n") for x in self.wrap(line, 13.5, 296)]
+        self.pages = max(1, -(-len(rows) // ROWS))
+        for line in rows[self.page * ROWS:(self.page + 1) * ROWS]:
+            put(line or " ", 78, y, 13.5, INK, 400)
+            y += 13.5 * 1.35
+        return y if self.pages == 1 else y + (ROWS - len(rows[self.page * ROWS:(self.page + 1) * ROWS])) * 13.5 * 1.35  # the window keeps its size
+
     def lay(self) -> None:
         """Every text with its place, and every button with its rectangle, in units of 100%."""
         self.texts, self.spots, self.lines = [], {}, []
@@ -155,11 +168,10 @@ class Panel:
             what = "" if self.o["what"] == "?" else f"«{self.o['what'].strip(chr(39))[:60]}»"
             kind = self.o.get("kind")
             y = put({"delete": say(f"Να σβήσω {what};", f"Delete {what}?"), "run": say(f"Να ανοίξω το πρόγραμμα {what};", f"Start the program {what}?"),
-                          "claude": say("Να το ξεκινήσω στο Claude Code;", "Start this in Claude Code?"), "command": say("Να τρέξω αυτή την εντολή;", "Run this command?"), "link": say("Να το κάνω;", "Shall I do this?")}.get(
+                          "claude": say("Να το ξεκινήσω στο Claude Code;", "Start this in Claude Code?"), "command": say("Να τρέξω αυτή την εντολή;", "Run this command?"), "link": say("Να το κάνω;", "Shall I do this?"), "routine": say("Να το προγραμματίσω;", "Schedule this?"), "skill": say("Να το βάλω στα skills σου;", "Add this to your skills?"), "update": say("Να βάλω τη νέα έκδοση;", "Install the new version?"), "away": say("Να το βγάλω από τα skills σου;", "Take this out of your skills?")}.get(
                 kind, say(f"Να πατήσω {what or 'αυτό το κουμπί χωρίς όνομα'};", f"Press {what or 'this button without a name'}?")), 78, 18, 17, INK, 296, True)
-            if kind in ("claude", "command"):  # all of it, so the yes is for what is really written here
-                whole = self.o["what"]
-                y = put(whole[:420] + (f"… ({len(whole)})" if len(whole) > 420 else ""), 78, y + 3, 14, INK, 296) + 4
+            if kind in WHOLE:  # all of it, so the yes is for what is really written here
+                y = self.whole(put, y + 3) + 4
             if kind == "link":  # every word of it: longer things never get here
                 for line in self.o["what"].split("\n"):
                     y = put(line or " ", 78, y + 2, 13.5, INK, 296)
@@ -212,6 +224,11 @@ class Panel:
         elif name == "all":
             self.on = dict.fromkeys(self.on, not all(self.on.values()))
             self.on["screen"] = True
+        elif name == "yes" and self.page < self.pages - 1:
+            self.page += 1
+            self.born = time.time()  # a double click must not also press the yes that comes now
+            self.lay()
+            self.base = None
         elif name in ("yes", "no"):
             self.answer = {"no": 1} if name == "no" else {"yes": 1} if self.ask else {"agree": self.on}
             self.out = time.time()
@@ -278,8 +295,10 @@ class Panel:
                 if focus == name or self.warm.get(name, 0) > 0.05:
                     d.rounded_rectangle((0, 0, W - 1, H - 1), H / 2, outline=INK if focus == name else mix(PAPER, TEAL, self.warm[name]), width=round(1.3 * z))
             piece(x + wide - 64, y + tall / 2 - 15, 50, 30, switch)
-        labels = {"no": say("Όχι", "No") if self.ask else say("Όχι τώρα", "Not now"), "yes": {"delete": say("Ναι, σβήσ’ το", "Yes, delete it"), "run": say("Ναι, άνοιξέ το", "Yes, start it"), "claude": say("Ναι, ξεκίνα", "Yes, start"), "command": say("Ναι, τρέξ’ την", "Yes, run it"), "link": say("Ναι, κάν’ το", "Yes, do it")}.get(self.o.get("kind"), say("Ναι, πάτα το", "Yes, press it")) if self.ask else say("Συμφωνώ", "I agree"),
+        labels = {"no": say("Όχι", "No") if self.ask else say("Όχι τώρα", "Not now"), "yes": {"delete": say("Ναι, σβήσ’ το", "Yes, delete it"), "run": say("Ναι, άνοιξέ το", "Yes, start it"), "claude": say("Ναι, ξεκίνα", "Yes, start"), "routine": say("Ναι", "Yes"), "skill": say("Ναι, βάλ' το", "Yes, add it"), "update": say("Ναι, βάλ' τη", "Yes, install it"), "away": say("Ναι, βγάλ' το", "Yes, take it out"), "command": say("Ναι, τρέξ’ την", "Yes, run it"), "link": say("Ναι, κάν’ το", "Yes, do it")}.get(self.o.get("kind"), say("Ναι, πάτα το", "Yes, press it")) if self.ask else say("Συμφωνώ", "I agree"),
                   "all": say("Κλείσ’ τα όλα", "All off") if all(self.on.values()) else say("Άνοιξέ τα όλα", "Turn all on")}
+        if self.page < self.pages - 1:
+            labels["yes"] = say(f"Συνέχεια {self.page + 1}/{self.pages}", f"Go on {self.page + 1}/{self.pages}")
         for name, text in labels.items():
             if name not in self.spots:
                 continue

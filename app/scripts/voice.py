@@ -625,11 +625,15 @@ def meaning(text: str) -> tuple[str, str]:
 
 def order(text: str) -> tuple[str, str]:
     """('click', 'Αποθήκευση') for a simple command, ('ask', text) for everything that needs thinking."""
+    if how := __import__("commands").parse(text):
+        return "command", "\n".join(how)
     if text.lstrip().startswith("/") and (how := __import__("skills").parse(text)):
         return "skills", "\n".join(how)
     text = greek(text)
     if lang.OTHER:
         text = SPOKEN.get(s.plain(text).strip(" .!?"), text)
+    if re.fullmatch(r"(?:βαλε|κανε|πατα|vale|kane|do|put)? ?(?:το |τη |την |to |the )?(?:pause|stop|παυση)(?: (?:στο|στη|στην|το|τη|την|on|in|sto|stin|the) (?:spotify|σποτιφαι|σποτιφαϊ|youtube|μουσικη|music|mousiki|τραγουδι|song|βιντεο|video))", s.plain(text).strip(" .!?")):
+        return "pause", text  # two languages in one sentence, and never a song named "pause"
     if how := lang.parse(s.plain(text)):
         return "lang", how
     if (how := __import__("doctor").parse(s.plain(text))) is not None:
@@ -1022,7 +1026,7 @@ INSTANT = {"watch", "sound", "down", "up", "louder", "quieter", "mute", "play", 
 # What stays a fixed rule: the person's own yes, their memory, permissions and things that need the exact words.
 HARMLESS = {"stop", "ask", "close", "pause", "quieter", "mute", "resume", "next", "previous", "louder",
             "unwind", "revert", "pet", "tone", "stage", "dev", "today", "slides", "board", "claps", "capture", "booth"}  # said mostly while something plays, or words that no film says: never held back for that
-FIXED = INSTANT | {"skills", "artifact", "cuts", "game", "engine", "board", "claps", "capture", "booth", "pal", "vault", "extras", "lang", "doctor", "stop", "ask", "links", "crowd", "eyes", "digits", "jobs", "daily", "dev", "today", "slides", "make", "closed", "send", "remember", "forget", "recall", "rights", "revert", "camera", "look", "explain", "clock", "timer", "off", "key", "unwind",
+FIXED = INSTANT | {"skills", "command", "artifact", "cuts", "game", "engine", "board", "claps", "capture", "booth", "pal", "vault", "extras", "lang", "doctor", "stop", "ask", "links", "crowd", "eyes", "digits", "jobs", "daily", "dev", "today", "slides", "make", "closed", "send", "remember", "forget", "recall", "rights", "revert", "camera", "look", "explain", "clock", "timer", "off", "key", "unwind",
                    "type", "tone", "pet", "phone", "wait", "teach", "save", "paste", "screens", "tab", "stage", "playlist"}
 REQUEST = re.compile(r"^(claude|κλοντ|κλωντ|κλωδ|κλοουντ)\b|^(?:ελα |ωραια |και |μπορεισ να |θελω να |τωρα |please |can you |could you )*"
                      r"(φτιαξε|δημιουργησε|ετοιμασε|συνοψισε|ελεγξε|συνεχισε|συγκρινε|μετρησε|βρεσ|κανε|δεσ|πεσ|διαβασε|γραψε|βαλε|βγαλε|αλλαξε|ανοιξε|κλεισε|στειλε|παιξε|παρε|πηγαινε|δειξε|"
@@ -1111,7 +1115,9 @@ class Live:
         self.heard: dict[int, tuple] = {}
         self.on, self.face = False, None
         self.brain = __import__("brain").Brain(self) if brain else None
-        if self.brain and self.keep.get("model") in __import__("brain").MODELS:
+        if self.brain and self.keep.get("effort"):
+            __import__("brain").EFFORT = str(self.keep["effort"])
+        if self.brain and re.fullmatch(r"[a-z0-9][a-z0-9.\[\]-]{1,60}", str(self.keep.get("model") or "")):
             self.brain.use(self.keep["model"])
         self.pen, self.pen_at = False, 0.0  # pen: the next words are for Claude Code in the project that is open
         self.strays: deque = deque(maxlen=12)
@@ -1140,10 +1146,14 @@ class Live:
         return s.tie(subprocess.Popen([sys.executable, str(Path(__file__).with_name("panel.py")), json.dumps(o)], stdin=subprocess.DEVNULL,
                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", creationflags=QUIET))
 
+    wish = None  # a command that waits for its words: (name, when)
+
     def agreed(self, have: dict) -> None:
         self.keep["agreed"] = {**have, "date": time.strftime("%Y-%m-%d")}
         self.save()
         self.rights(have)
+        if self.maker and self.maker.skills and not have.get("skills"):
+            self.maker.forget()
         if not self.on:
             return self.switch(True)
         if not have["mic"] and self.ears:
@@ -1166,7 +1176,7 @@ class Live:
         self.drop.send(say=say("Περιμένω το ναι σου", "Waiting for your yes"), mood="yours")
         here = lambda: self.window(mode="ask", what=e.what, kind=kind, app=where or (s.title(h) if h else "Windows"), at=[x + self.face.w // 2, y - round(340 * self.face.k) if self.drop.out() and y > 400 * self.face.k else y + self.face.h + round(58 * self.face.k)])
         p = None if self.drop.link and self.drop.link.shows() else here()
-        end, self.spoken, self.question = time.time() + (100 if kind == "link" else 35), "", not kind
+        end, self.spoken, self.question = time.time() + (100 if kind == "link" else 600 if kind == "skill" else 35 + len(e.what) / 12), "", not kind
         link = self.drop.link  # the same question may be answered there with a click; here it stays open too
         if link:
             link.ask(e.what, kind, where or (s.title(h) if h else "Windows"))
@@ -1391,11 +1401,71 @@ class Live:
             days, at, what = rest.split("|", 2)
             if len(jobs) >= 20:
                 raise s.Stop(say("Έχεις ήδη 20, σβήσε πρώτα κάποια", "There are 20 already, remove some first"))
-            jobs.append({"days": days, "at": at, "what": what[:200], "born": time.time() - 61})
+            jobs.append({"days": days, "at": at, "what": what[:500], "born": time.time() - 61})
             text = daily.words(jobs[-1])
         self.keep["daily"] = jobs
         self.save()
         self.told(text)
+
+    def choices(self, which: str) -> list:
+        try:
+            return __import__("engines").options(self, which) if which in ("model", "effort", "language") or which == "continue" and self.allowed("code") else []
+        except (s.Stop, OSError):
+            return []
+
+    def routine(self, text: str, turn: int, job: str = "") -> None:
+        """/routine: in any words. Without words the list of what is there."""
+        import daily
+        import papers
+        if not text and not job:
+            self.wish = ("routine", time.time())
+            return self.day("list", "")
+        if job:
+            pass
+        elif how := daily.parse(text):
+            if how[0] != "add":
+                return self.day(*how)
+            job = how[1]
+        else:
+            self.show(say("Το προγραμματίζω", "Scheduling it"), "work")
+            job = daily.understand(text, lambda: turn == self.turn)
+            if job and turn == self.turn:  # free words can be understood wrongly: the person sees the day, the hour and the job first
+                days, at, w = job.split("|", 2)
+                if not self.sure("routine", daily.words({"days": days, "at": at, "what": ""}) + "\n" + w, "ClaudeDive"):
+                    raise s.Stop(say("Εντάξει, δεν το προγραμμάτισα", "All right, not scheduled"))
+        if turn != self.turn:
+            return
+        if not job:
+            raise s.Stop(say("Πες μου και πότε, π.χ. κάθε μέρα στις 9", "Tell me when too, like every day at 9"))
+        what = job.split("|", 2)[2]
+        need = [x for x in ("links", "files") if not self.allowed(x)] if papers.kind(what) else [] if self.allowed("links") or not daily.question(what) else ["links"]
+        if need:
+            self.permit()
+            raise s.Stop(say("Άνοιξε «Συνδέσεις» και «Αρχεία» στις άδειες και πες το ξανά", "Turn on “Connections” and “Files” in the permissions and say it again"))
+        self.day("add", job)
+        if papers.kind(what):
+            self.answer(say(f"Έγινε: {daily.words(self.keep['daily'][-1])}\nΘα γράψω αρχείο {papers.kind(what).upper()} στην επιφάνεια εργασίας, ClaudeDive\\Routines. Πρέπει να είναι ανοιχτός ο υπολογιστής και το ClaudeDive. Αν ανοίξει ως τρεις ώρες μετά, το κάνω τότε.",
+                            f"Done: {daily.words(self.keep['daily'][-1])}\nI will write a {papers.kind(what).upper()} file on the desktop, ClaudeDive\\Routines. The computer and ClaudeDive have to be on. If they come on up to three hours later, I do it then."), hold=18)
+
+    def report(self, what: str) -> str:
+        """The answer to a job at a set time. It has a Claude of its own that can only read."""
+        import coder
+        import links
+        import papers
+        kind, one = papers.kind(what), links.Links(self)
+        one.alone = True
+        try:
+            if not kind:
+                return one.ask(what, self.turn)
+            got = one.ask(f"For a file: {what}\nThe file itself is written by the program: give only its text, no word about the file. Up to 900 words. When there are several things of a kind, one per line with | between the parts and a first line that names the parts; "
+                          "for mails: Answer? (yes, no) | From | Subject | What they want | What to answer, those that need an answer first, and nothing invented. Other lines plain.", self.turn, 240, 12_000)
+            if not got:
+                return ""
+            f = papers.save(kind, re.sub(r"\s+", " ", what)[:46], got, coder.home() / "Routines")
+            n = max(0, len(papers.cells(got)) - 1)
+            return say(f"Έτοιμο το αρχείο, {n} γραμμές:\n{f}", f"The file is ready, {n} lines:\n{f}")
+        finally:
+            one.stop()
 
     def due(self) -> None:
         """Called by the main loop. What is due is said on a card; a question is answered first."""
@@ -1412,9 +1482,8 @@ class Live:
                 try:
                     if (__import__("today").parse(text) or ("",))[0] == "brief" and self.allowed("links"):
                         text = "\n" + __import__("today").brief(self)
-                    elif daily.question(j["what"]) and self.allowed("links"):
-                        self.links = self.links or __import__("links").Links(self)
-                        text = self.links.ask(j["what"], self.turn) or text
+                    elif self.allowed("links") and (daily.question(j["what"]) or __import__("papers").kind(j["what"]) and self.allowed("files")):
+                        text = self.report(j["what"]) or text
                 except (s.Stop, OSError):
                     text = say("Δεν το βρήκα τώρα: ", "I could not look it up: ") + text
                 self.drop.show(self.face and self.face.dot())
@@ -2003,6 +2072,9 @@ class Live:
         if "find" in m:
             seek = lambda: self.to_box(find=m["find"], found=__import__("skills").search(str(m["find"])[:200]) if self.allowed("skills") else [])
             return threading.Thread(target=seek, daemon=True).start()
+        if "options" in m:
+            give = lambda: self.to_box(options=m["options"], rows=self.choices(str(m["options"])))
+            return threading.Thread(target=give, daemon=True).start()
         if "rights" in m:
             return self.permit()
         if "text" not in m and "halt" not in m:
@@ -2533,6 +2605,8 @@ class Live:
             return self.show(say(f"Χωρίς παράθυρο, τρέχει πίσω: {rest}", f"No window, runs behind: {rest}") if running(rest) else say(f"Είναι ήδη κλειστό: {rest}", f"Already closed: {rest}"), "done")
         elif kind == "make":
             return self.craft(*rest.split("|", 1), self.turn)
+        elif kind == "command":
+            return __import__("commands").do(self, *rest.split("\n", 1), self.turn)
         elif kind == "skills":
             return self.skill(*rest.split("\n", 2), self.turn)
         elif kind == "dev":
@@ -2543,6 +2617,8 @@ class Live:
             self.slides = self.slides or __import__("slides").Slides(self)
             return self.told(self.slides.begin())
         elif kind == "daily":
+            if rest.startswith("add|") and __import__("papers").kind(rest.split("|", 3)[3]):  # one that writes a file looks at the permissions first
+                return self.routine("", self.turn, rest[4:])
             return self.day(*rest.split("|", 1))
         elif kind == "digits":
             return self.numbers(*rest.split())
@@ -3012,6 +3088,10 @@ class Live:
             if kind == "ask" and not self.film:
                 text, typed = rest, True
                 self.aim = next((h for h in s.windows() if s.exe(h) == "msedge" and "netflix" in s.plain(s.title(h))), 0)
+        if self.wish and kind != "command":  # "/create" and then, in a sentence of its own, what for
+            if time.time() - self.wish[1] < 90 and kind in ("ask", "make", "skills", "pal", "code", "web"):
+                kind, rest = "command", f"{self.wish[0]}\n{text}"
+            self.wish = None
         if kind == "ask" and self.pal and self.pal.waits(text):  # the answer to what it asked a moment ago
             kind, rest = "pal", "more\n" + text
         elif kind == "ask" and self.pal and self.pal.goes_on(text):  # still the same talk
@@ -3073,7 +3153,7 @@ class Live:
                 h = self.target() if kind in ("ask", "click", "type", "down", "up", *KEYS) else 0
                 try:
                     self.last_h = h or self.last_h
-                    self.busy = kind in ("ask", "links", "eyes", "make", "skills")
+                    self.busy = kind in ("ask", "links", "eyes", "make", "skills", "command")
                     self.brain.ask(wish, turn) if kind == "ask" else self.act(kind, rest)
                     if self.going:
                         self.going = False
@@ -3270,6 +3350,12 @@ class Live:
             if self.button and time.time() > look_at:  # its own files changed: the new version takes over in a quiet moment
                 look_at = time.time() + 5
                 self.due()
+                if self.on and not self.busy and time.time() - self.keep.get("update_looked", 0) > 86_400:
+                    self.keep["update_looked"] = time.time()  # first, so that it is asked once and not every few minutes
+                    self.save()
+                    threading.Thread(target=__import__("update").look, args=(self,), daemon=True).start()
+                    if self.brain:
+                        threading.Thread(target=__import__("engines").check, args=(self,), daemon=True).start()
                 if self.anew and self.on and not self.busy and time.time() - self.ready_at > 0:  # another language: closed for a moment, open again with it
                     self.switch(False)
                 if newest() > self.born and (time.time() - newest() > 60 or not self.born) and self.idle():

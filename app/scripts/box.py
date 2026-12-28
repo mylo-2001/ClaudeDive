@@ -21,6 +21,7 @@ from PIL import Image, ImageDraw
 
 import button
 import fx
+import commands
 import menu
 
 u = ctypes.windll.user32
@@ -40,6 +41,7 @@ class Box:
         self.open, self.out, self.level, self.seen, self.warm = 0.0, None, 0.0, 0.0, 0.0
         self.heard, self.heard_at, self.busy, self.ear, self.mouse, self.old = "", 0.0, False, True, True, []
         self.drawn = None
+        self.choice = ("", None)  # the command whose choices are shown, and the choices
         self.menu, self.closed, self.asked, self.barred = menu.Menu(self.k, self.still), "", 0.0, False
         r = self.root = tk.Tk()
         r.title("screen-copilot")
@@ -78,8 +80,17 @@ class Box:
         return "break"
 
     def take(self, name: str) -> None:
+        if name and self.choice[1] and self.menu.few:
+            word = self.text.get().split()[0]
+            self.old.append(f"{word} {name}")
+            self.text.set("")
+            self.used = time.time()
+            return self.tell(text=f"{word} {next((x[2] for x in self.choice[1] if x[0] == name), name)}")
         if name:
+            row = next((x for x in self.menu.have or [] if x[0] == name), [])
             self.text.set(f"/{name} ")
+            if len(row) > 2 and not row[3]:  # a command that needs no more words
+                return self.enter()
             self.entry.icursor("end")
             self.entry.focus_force()
 
@@ -96,17 +107,27 @@ class Box:
             self.tell(skills=1)
         if self.closed or not self.shown:
             return self.menu.show(None)
-        if m and self.barred:
+        if m and self.barred and not menu.match(m[1], self.menu.have or []):
             return self.menu.show("", lang.say("Κλειστά στις άδειες. Enter για να τα ανοίξεις", "Off in the permissions. Enter opens them"))
         if m:
             return self.menu.show(m[1])
-        if (m := re.match(r"/(\S+)\s+$", t)) and any(x[0] == m[1] for x in self.menu.have or []):
-            return self.menu.show("", lang.say("Γράψε τώρα τι να κάνει", "Now type what it should do"))
+        if (m := re.match(r"/(\S+)\s(.*)$", t)) and (which := commands.called(m[1])) in ("model", "effort", "language", "continue"):
+            if self.choice[0] != which:
+                self.choice = (which, None)
+                self.tell(options=which)
+            if self.choice[1]:
+                return self.menu.show(m[2], "", self.choice[1])
+        else:
+            self.choice = ("", None)
+        if (m := re.match(r"/(\S+)\s+$", t)) and (row := next((x for x in self.menu.have or [] if x[0] == m[1]), None)):
+            return self.menu.show("", row[3] if len(row) > 2 else lang.say("Γράψε τώρα τι να κάνει", "Now type what it should do"))
         self.menu.show(None)
 
     def enter(self, _=None) -> None:
         if (t := self.text.get()).startswith("/") and not self.closed:
-            if self.barred and " " not in t:
+            if self.menu.few and self.menu.chosen():
+                return self.take(self.menu.chosen())
+            if self.barred and " " not in t and not self.menu.chosen():
                 self.text.set("")
                 return self.tell(rights=1)
             if " " not in t and self.menu.chosen():
@@ -114,7 +135,7 @@ class Box:
             if " " not in t and len(t) > 2 and self.menu.have and t[1:] not in self.menu.found and not self.menu.seeks:
                 self.menu.seeks = t[1:]
                 return self.tell(find=t[1:200])
-            if re.fullmatch(r"/\S*\s*", t):  # no job yet: the words stay
+            if re.fullmatch(r"/\S*\s*", t) and not any(x[0] == t[1:].strip() and len(x) > 2 and not x[3] for x in self.menu.have or []):  # no job yet: the words stay
                 return
         if t := self.text.get().strip():
             self.old.append(t)
@@ -134,7 +155,9 @@ class Box:
             self.busy, self.ear = m.get("busy", self.busy), m.get("ear", self.ear)
             if "skills" in m:
                 self.barred = m["skills"] is False
-                self.menu.fill(m["skills"] or [])
+                self.menu.fill(commands.rows() + (m["skills"] or []))
+            if "options" in m and m["options"] == self.choice[0]:
+                self.choice = (self.choice[0], m["rows"])
             if "found" in m:
                 self.menu.answer(m["find"], m["found"])
             if "heard" in m:

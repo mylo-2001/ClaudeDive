@@ -229,6 +229,8 @@ class Maker:
         q.put({"error": "ended"})
 
     def ask(self, text: str, going, show: bool) -> str:
+        if self.skills and not self.live.allowed("skills"):
+            self.forget()
         self.warm()
         if self.code and not self.told:  # a new process does not know the file yet
             import skills
@@ -254,6 +256,13 @@ class Maker:
             out += x
             if show:
                 self.tell("code", add=x)
+
+    def forget(self) -> None:
+        """My skills was turned off: the Claude that has read them ends, and the next one does not get them."""
+        self.skills = []
+        if self.p and self.p.poll() is None:
+            self.p.kill()
+            self.p.wait(5)
 
     def save(self) -> None:
         import coder

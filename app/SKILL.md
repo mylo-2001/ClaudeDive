@@ -123,6 +123,10 @@ python ~/.claude/skills/screen-copilot/scripts/voice.py live --button | [--brain
 - `monitors.py`: "άλλαξε τις οθόνες" swaps all windows of two monitors, "πήγαινε το Chrome στην πρώτη οθόνη" moves one. Also minimise, bring back, full size, half, front and close a window; tabs, time, timer, shut down (after a click on yes).
 - `skills.py`: the skills of the person's own Claude Code, only with the permission "My skills". A new page gets at most two that a Haiku chose from names and descriptions, "με το skill X" the one they name; other jobs start Claude Code after a yes. Their text is guidance for the workshop, which has no tools: never give it to `brain.py`, it can press buttons.
   `menu.py`: "/" in the field opens the list. Greek words and Greek keys find English names; Enter on nothing lets Claude search.
+- `commands.py`: the commands of `/`, also in plain words. Download reads a GitHub archive in memory, never runs it, and asks; a check for known signs is not proof. Nothing of the person's is replaced, removed skills go to `~/.claude/skills-removed`.
+  `work.py`: /plan, /goal (always with a limit of turns), /continue and /fix; each opens a Claude Code window that asks its own permissions.
+  `daily.py` + `papers.py`: jobs at a set time and their file. They get a `Links` of their own with `alone = True`: only reading, never a question. `engines.py`: models, effort and limits from Claude Code itself. `remote.py`: Claude Code's Remote Control after a yes; it ends only a `claude.exe` with exactly its own order. `update.py`: the new version, checked before it is copied.
+  A release needs the same number in `system.py` (VERSION), both READMEs and the tag; new packages go in `install.ps1` and `system.py` (PACKAGES).
 - `duck.py`: other programs play lower while the microphone is open.
 - Sending: a clear "στείλε το email" is the yes and presses Send in the open mail window; otherwise a yes/no window, answered by click or voice. Deleting and commands need the click.
 - New work goes to `Desktop\ClaudeDive` in a new VS Code window. Claude Code's question about trust is answered by the person, once for that folder.

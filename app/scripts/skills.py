@@ -55,9 +55,24 @@ def header(raw: str) -> dict[str, str]:
         if a := re.match(r"([A-Za-z][\w-]*):\s*(.*)$", line):
             key = a[1].lower()
             out[key] = "" if re.fullmatch(r"[>|][+-]?", a[2].strip()) else a[2].strip()
-        elif key and line[:1] in " \t":
+        elif key and (line[:1] in " \t" or line.startswith("- ")):
             out[key] = f"{out[key]} {line.strip()}".strip()
     return {a: b[1:-1] if len(b) > 1 and b[0] == b[-1] and b[0] in "\"'" else b for a, b in out.items()}
+
+
+def clear(raw: str) -> bool:
+    """The header is in the plain form that header() reads completely: 'key: value', lines that go on, lists. Anything else could hide a setting."""
+    m = re.match(r"\ufeff?---[ \t]*\r?\n(.*?)\n---[ \t]*(?:\r?\n|$)", raw, re.S)
+    keys = []
+    for line in m[1].splitlines() if m else ():
+        a = re.match(r"([A-Za-z][\w-]*):(?=\s|$)", line)
+        if a:
+            keys.append(a[1].lower())
+            if keys[-1] != "description" and re.match(r'\s*"[^"]*\\', line[a.end():]):
+                return False  # letters written as codes
+        elif line.strip() and not (keys and (line[0] in " \t" or re.match(r"-\s", line))) and not line.startswith("#"):
+            return False
+    return bool(keys) and len(set(keys)) == len(keys)
 
 
 def places() -> list[Path]:
@@ -103,6 +118,8 @@ def parse(raw: str) -> tuple[str, str, str] | None:
         return "list", "", ""
     if re.fullmatch(rf"(?:welche|quel(?:le)?s|que|cuales|quali|quais|zeig(?: mir)?|montre(?:[- ]moi)?|muestra(?:me)?|mostra(?:mi|[- ]me)?)\b[\w' -]{{0,18}}\b{WORD}\b[\w' -]{{0,18}}", t):
         return "list", "", ""  # the other languages that ClaudeDive speaks
+    if re.fullmatch(r"(?:ti|poia|pia|τι|τη|ποια|πια) skills? (?:exo|exw|eho|exv|echo)", t):
+        return "list", "", ""  # Greek in Latin letters
     cut = lambda m, n: raw[m.start(n):m.end(n)].strip(" ,:«»\"'“”") if m[n] else ""
     which = rf"(?:{FREE}{WORD}(?: (?:μου|που λεγεται|called|named))?(?: (?P<a>.{{2,60}}?))?|{FREE}(?P<b>[\w .:+-]{{2,60}}?) {WORD})"
     for rule in (rf"(?P<job>.{{4,}}?),? (?:με|with|using|χρησιμοποιωντασ) {which}",
@@ -178,29 +195,34 @@ the name copied exactly from the list, then at most 9 words in {lang.NAME if lan
 
 
 def ask(rules: str, text: str, going=lambda: True) -> list:
-    """One question to the fast Claude, which has no tools. A list, empty when nothing usable came in time."""
+    """One question to the fast Claude. A list, empty when nothing usable came in time."""
+    a = talk(rules, text, going)
+    try:
+        out = json.loads(a[a.index("["):a.rindex("]") + 1])
+    except ValueError:
+        return []
+    return out if isinstance(out, list) else []
+
+
+def talk(rules: str, text: str, going=lambda: True, model: str = "haiku", wait: int = 30) -> str:
+    """One question to a Claude that has no tools; '' when nothing came in time."""
     exe = shutil.which("claude")
     if not exe:
-        return []
+        return ""
     f = s.STATE / f"skills-{time.time_ns()}.txt"  # a file: claude.cmd would cut a long text with signs in it
     f.write_text(rules, encoding="utf-8")
-    p = s.tie(subprocess.Popen([exe, "-p", "--model", "haiku", "--effort", "low", "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence", "--system-prompt-file", str(f)],
+    p = s.tie(subprocess.Popen([exe, "-p", "--model", model, "--effort", "low", "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence", "--system-prompt-file", str(f)],
                                cwd=s.STATE, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=0x08000000))
     got: list[bytes] = []
     t = threading.Thread(target=lambda: got.append(p.communicate(text.encode())[0]), daemon=True)
     t.start()
-    end = time.time() + 30
+    end = time.time() + wait
     while t.is_alive() and time.time() < end and going():
         t.join(0.1)
     if t.is_alive():
         p.kill()
     f.unlink(missing_ok=True)
-    try:
-        a = got[0].decode("utf-8", "replace")
-        out = json.loads(a[a.index("["):a.rindex("]") + 1])
-    except (ValueError, IndexError):
-        return []
-    return out if isinstance(out, list) else []
+    return got[0].decode("utf-8", "replace") if got else ""
 
 
 def pick(job: str, have: list[Skill], going=lambda: True, most: int = 2, page: bool = True) -> list[Skill]:

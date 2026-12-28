@@ -31,7 +31,12 @@ KEYS = str.maketrans("ςερτυθιοπασδφγηξκλζχψωβνμ", "wert
 
 
 def match(q: str, have: list[list[str]]) -> list[list[str]]:
-    """The same for Greek letters: first the English words for them, then the keys that were pressed."""
+    """First the commands, then the skills. For Greek letters: the English words for them, then the keys that were pressed."""
+    if any(len(x) > 2 for x in have):
+        if not (p := plain(q)):
+            return have
+        first = [x for x in have if len(x) > 2 and any(w.startswith(p) for w in (plain(x[0]), *x[2].split()))]
+        return first + match(q, [x for x in have if len(x) < 3])
     if not re.search("[α-ω]", plain(q)):
         return names(q, have)
     p, out = plain(q).strip(), []
@@ -70,22 +75,24 @@ class Menu:
         self.high = round((self.TOP + self.ROW * self.SEEN + self.FOOT + 2 * self.EDGE) * k)
         self.layer = None
         self.have, self.rows, self.q, self.note = None, [], None, ""
+        self.few = 0  # how many choices a command has
         self.found, self.seeks = {}, ""  # what Claude found for these letters; what it looks for now
         self.at, self.pos, self.roll, self.size, self.grow = 0, 0.0, 0.0, 0.0, 0.0
         self.on, self.since, self.then, self.moved = False, 0.0, time.time(), 0.0
         self.point, self.down, self.up, self.words, self.drawn = None, True, False, {}, None
 
     # --- what it shows
-    def show(self, q: str | None, note: str = "") -> None:
-        """q: the letters after the /, None closes it. note: one line instead of the list."""
+    def show(self, q: str | None, note: str = "", rows: list[list[str]] | None = None) -> None:
+        """q: the letters after the /, None closes it. note: one line instead of the list. rows: the choices of one command instead of the skills."""
         now = time.time()
         if q is None and not note:
             self.on = False
             return
         if not self.on:
             self.on, self.since, self.at, self.pos, self.roll, self.q = True, now, 0, 0.0, 0.0, None
-        if (q, note) != (self.q, self.note):
-            self.rows = (match(q, self.have) or self.found.get(q, [])) if self.have and not note else []
+        if (q, note, len(rows or [])) != (self.q, self.note, self.few):
+            self.few = len(rows or [])
+            self.rows = [x for x in rows if plain(q).strip() in plain(" ".join(x))] if rows else (match(q, self.have) or self.found.get(q, [])) if self.have and not note else []
             self.q, self.note, self.at, self.pos, self.roll, self.moved = q, note, 0, 0.0, 0.0, now
 
     def fill(self, have: list[list[str]] | None) -> None:
@@ -230,7 +237,7 @@ class Menu:
     def lines(self, body, d, now: float, top: float, fresh: float) -> None:
         k, e = self.k, self.EDGE
         head, about, tiny = self.font(14.5, True), self.font(12.5), self.font(12)
-        d.text(((e + 16) * k, (top + 20) * k), say("Τα skills μου", "My skills"), font=self.font(12.5, True), fill=SOFT, anchor="lm")
+        d.text(((e + 16) * k, (top + 20) * k), say("Διάλεξε", "Choose") if self.few else say("Εντολές και skills", "Commands and skills"), font=self.font(12.5, True), fill=SOFT, anchor="lm")
         d.text(((e + self.W - 16) * k, (top + 20) * k), f"{self.at + 1} / {len(self.rows)}", font=tiny, fill=FAINT, anchor="rm")
         y0, high = top + self.TOP, self.ROW * min(self.SEEN, len(self.rows))
         area = Image.new("RGB", (round(self.W * k), max(1, round(high * k))), DARK)
@@ -265,7 +272,7 @@ class Menu:
             a.text((x * k, (y + 16) * k), self.cut(self.rows[i][0], head, wide), font=head, fill=mix(INK, late), anchor="lm")
             a.text((x * k, (y + 34) * k), self.cut(self.rows[i][1] or " ", about, wide), font=about, fill=mix(soft, late), anchor="lm")
             if lit < 0.5:
-                a.text((26 * k, (y + 23) * k), "/", font=head, fill=mix(FAINT, late), anchor="mm")
+                a.text((26 * k, (y + 23) * k), "›" if len(self.rows[i]) > 2 else "/", font=head, fill=mix(FAINT, late), anchor="mm")
         # the creature rides on the chosen line and jumps when it moves
         n, c = 3, 32
         jump = 0 if self.still else math.sin(min(1, pace) * math.pi) * 5

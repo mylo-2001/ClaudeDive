@@ -129,6 +129,9 @@ def engine(t: str) -> str | None:
     return None
 
 
+EFFORT = ""  # what the person chose with /effort; '' means quick
+
+
 def launch(model: str, effort: str, rules: Path):
     """A Claude without tools and without settings of the person: it can only answer."""
     exe = shutil.which("claude")
@@ -162,7 +165,7 @@ class Brain:
     @property
     def DEEP(self) -> str:
         """Who takes over a hard job: always a stronger one than the one that does the small things."""
-        return {"haiku": "sonnet", "sonnet": "opus"}.get(self.quick, self.quick)
+        return "sonnet" if "haiku" in self.quick else "opus" if "sonnet" in self.quick else self.quick
 
     def use(self, model: str) -> None:
         self.stop()
@@ -192,7 +195,7 @@ class Brain:
                          + (f"\n\nCall the person: {self.live.keep['name']}" if self.live.keep.get("name") else "")
                          + ("\n\nWhat they asked lately, oldest first (for words like \"that song again\" or \"go on from yesterday\"; never do it again by yourself):\n- " + "\n- ".join(recent) if recent else ""),
                          encoding="utf-8")
-        self.p = launch(self.model, "low" if self.model == self.quick else "medium", rules)
+        self.p = launch(self.model, (EFFORT or "low") if self.model == self.quick else EFFORT if EFFORT in ("high", "xhigh", "max") else "medium", rules)
         self.q, self.asked, self.open = queue.Queue(), 0, False
         threading.Thread(target=self.read, args=(self.p, self.q), daemon=True).start()
 
@@ -552,7 +555,7 @@ class Brain:
         return ", ".join(f'{s.exe(x)} "{s.title(x)[:50]}"' for x in self.live.opened() if x not in shown)[:700] or "nothing"
 
     def next(self, turn: int) -> str | None:
-        end = time.time() + (25 if self.model == self.quick else 90)
+        end = time.time() + (25 if self.model == self.quick and EFFORT in ("", "medium") else 90)
         while time.time() < end:
             if any(typed or self.live.changes(said) for said, typed in list(self.live.adds.queue)):  # a correction stops the answer; other words wait for its end, or the job would never get on
                 raise Added
