@@ -59,8 +59,8 @@ def verdict(tool: str, private: bool, x: dict | None = None, alone: bool = False
     words = re.sub(r"([a-z])([A-Z])", r"\1_\2", tool.split("__")[-1]).lower().replace("-", "_")
     if WRITE.search(words) or not set(words.split("_")) & READ or alone and not ALONE.fullmatch(tool):
         return "ask"
-    if private and (OUT.search(tool) or re.search(r"://|\bwww\.", json.dumps(x or {}, ensure_ascii=False))):
-        return "ask"  # an address can carry away what was read
+    if private and (not ALONE.fullmatch(tool) or OUT.search(tool) or re.search(r"://|\bwww\.", json.dumps(x or {}, ensure_ascii=False))):
+        return "ask"  # after something private was read only the person's own mail, calendar and files are read on; an address can carry it away
     return "go"
 
 

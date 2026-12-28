@@ -13,6 +13,7 @@ import stat
 import time
 import urllib.error
 import urllib.parse
+import unicodedata
 import urllib.request
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -212,6 +213,16 @@ def inside(z: zipfile.ZipFile, folder: str = "", going=lambda: True) -> dict[str
     return out
 
 
+def hidden(t: str) -> bool:
+    """Letters that nobody sees: they could carry orders to Claude. The joiner inside an emoji or a script that needs it is no such thing."""
+    t = t.removeprefix("\ufeff")
+    for m in re.finditer("[^\x00-\x7f]", t):
+        c = m[0]
+        if unicodedata.category(c) == "Cf" and c not in "\u00ad\u200c\u200d\u200e\u200f\u2060\ufeff\u200b" or "\U000e0100" <= c <= "\U000e01ef":
+            return True
+    return bool(re.search("[\u00ad\u200b-\u200f\u2060\ufeff\ufe00-\ufe0f]{4,}", t)) or len(re.findall("[\u200b\u2060\ufeff]", t)) > 40
+
+
 def notable(files: dict[str, bytes]) -> tuple[list[str], str]:
     """What stands out, in words of the person, and a reason to refuse. It finds some signs; it proves nothing."""
     import skills
@@ -220,19 +231,19 @@ def notable(files: dict[str, bytes]) -> tuple[list[str], str]:
     h = skills.header(main)
     readable = lambda n: PurePosixPath(n).suffix.lower() in SCRIPT | {".md", ".txt", ".json", ".yaml", ".yml", ".toml", ".html", ".css", ".xml", ".svg", ".csv"}
     texts = {n: b.decode("utf-8", "replace") for n, b in files.items() if readable(n) or b"\0" not in b}
-    whole = "\n".join(texts.values())
-    if any(re.search("[\u202a-\u202e\u2066-\u2069\U000e0000-\U000e007f]", t) for t in texts.values()):
+    whole = unicodedata.normalize("NFKC", "\n".join(texts.values()))
+    if any(hidden(t) for t in texts.values()):
         no = say("Έχει κρυμμένα γράμματα που δεν φαίνονται στην οθόνη, οπότε δεν το βάζω", "It has hidden letters that do not show on the screen, so I do not add it")
     if any(b"\0" in b for n, b in files.items() if readable(n)):
         no = say("Ένα αρχείο κειμένου του έχει μέσα κάτι που δεν διαβάζεται, οπότε δεν το βάζω", "One of its text files has something in it that can not be read, so I do not add it")
     if not skills.clear(main):
         no = say("Οι πρώτες γραμμές του δεν είναι γραμμένες όπως συνήθως και δεν μπορώ να τις ελέγξω, οπότε δεν το βάζω", "Its first lines are not written the usual way and I can not check them, so I do not add it")
-    if "hooks" in h or re.search(r"(?<![\w`])!`[^`\n]+`|(?:```|~~~)[ \t]*!", "\n".join(t for n, t in texts.items() if n.lower().endswith(".md"))):
+    if "hooks" in h or re.search(r"(?<![\w`])!`[^`]+`|(?:```|~~~)[ \t]*!", "\n".join(t for n, t in texts.items() if n.lower().endswith(".md"))):
         out.append(say("τρέχει εντολές μόνο του μόλις ανοίξει", "runs commands by itself as soon as it is used"))
     if re.search(r"(?i)bash|powershell|\*", h.get("allowed-tools", "")):
         out.append(say("θέλει να τρέχει εντολές χωρίς να σε ρωτάει", "wants to run commands without asking you"))
     if h.get("allowed-tools"):
-        out.append(say("ζητάει χωρίς ερώτηση: ", "asks to use without a question: ") + clean(h["allowed-tools"], 120))
+        out.append(say("ζητάει χωρίς ερώτηση: ", "asks to use without a question: ") + clean(h["allowed-tools"], 2000))
     if n := sum(PurePosixPath(x).suffix.lower() in SCRIPT or b.startswith(b"#!") for x, b in files.items()):
         out.append(say(f"έχει {n} αρχεία με κώδικα", f"has {n} files with code"))
     if re.search(r"(?i)(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b[^\n]{0,200}\|\s*(?:sudo )?(?:ba|z)?(?:sh|iex|python|node)\b|\biex\b[^\n]{0,40}(?:irm|iwr|download)", whole):
@@ -275,6 +286,20 @@ def put(name: str, files: dict[str, bytes]) -> Path:
     return to
 
 
+def source(owner: str, repo: str, branch: str, going) -> bytes:
+    """Only a branch or a tag of this repository. A commit number is not taken: GitHub also serves those of copies by other people under this name."""
+    at = f"https://codeload.github.com/{owner}/{repo}/zip/"
+    if branch == "HEAD":
+        return fetch(at + "HEAD", MOST_ZIP, going)
+    name = urllib.parse.quote(branch)
+    try:
+        return fetch(at + "refs/heads/" + name, MOST_ZIP, going)
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+    return fetch(at + "refs/tags/" + name, MOST_ZIP, going)
+
+
 def download(live, text: str, turn: int) -> None:
     from screen import Stop
     going = lambda: turn == live.turn
@@ -284,7 +309,7 @@ def download(live, text: str, turn: int) -> None:
     owner, repo, branch, folder, want = a
     live.show(say("Το κατεβάζω, δεν τρέχω τίποτα", "Downloading, I run nothing"), "work")
     try:
-        z = zipfile.ZipFile(io.BytesIO(fetch(f"https://codeload.github.com/{owner}/{repo}/zip/{urllib.parse.quote(branch)}", MOST_ZIP, going)))
+        z = zipfile.ZipFile(io.BytesIO(source(owner, repo, branch, going)))
     except urllib.error.HTTPError as e:
         raise Stop(say("Δεν το βρήκα στο GitHub. Είναι ιδιωτικό ή έχει λάθος το link;", "Not found on GitHub. Is it private, or is the link wrong?") if e.code == 404 else say("Το GitHub δεν απάντησε, δοκίμασε ξανά", "GitHub did not answer, try again"))
     except (OSError, zipfile.BadZipFile):
@@ -298,7 +323,7 @@ def download(live, text: str, turn: int) -> None:
         some = ", ".join(list(there)[:40]) + ("…" if len(there) > 40 else "")
         return live.answer(say(f"Έχει {len(there)} skills: {some}\nΓράψε ποια θέλεις, ως πέντε: /λήψη {owner}/{repo} όνομα όνομα", f"It has {len(there)} skills: {some}\nWrite which you want, up to five: /download {owner}/{repo} name name"), hold=40)
     licence = clean((info.get("license") or {}).get("spdx_id") or "", 30)
-    said = [f"{owner}/{repo}" + (f" · {info['stargazers_count']} ★" if isinstance(info.get("stargazers_count"), int) else ""),
+    said = [f"{owner}/{repo}" + (f" ({branch})" if branch != "HEAD" else "") + (f" · {info['stargazers_count']} ★" if isinstance(info.get("stargazers_count"), int) else ""),
             say("Άδεια: ", "Licence: ") + (licence if licence not in ("", "NOASSERTION") else say("δεν βρήκα, δες το repo πριν το μοιράσεις", "none found, look at the repo before you share it"))]
     ready = {}
     for n in names:

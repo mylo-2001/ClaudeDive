@@ -64,12 +64,12 @@ def clear(raw: str) -> bool:
     """The header is in the plain form that header() reads completely: 'key: value', lines that go on, lists. Anything else could hide a setting."""
     m = re.match(r"\ufeff?---[ \t]*\r?\n(.*?)\n---[ \t]*(?:\r?\n|$)", raw, re.S)
     keys = []
+    if m and any("\\" in x for x in re.sub(r"(?m)^description:.*(?:\n[ \t]+.*)*", "", m[1]).splitlines() if '"' in x):
+        return False  # letters written as codes
     for line in m[1].splitlines() if m else ():
         a = re.match(r"([A-Za-z][\w-]*):(?=\s|$)", line)
         if a:
             keys.append(a[1].lower())
-            if keys[-1] != "description" and re.match(r'\s*"[^"]*\\', line[a.end():]):
-                return False  # letters written as codes
         elif line.strip() and not (keys and (line[0] in " \t" or re.match(r"-\s", line))) and not line.startswith("#"):
             return False
     return bool(keys) and len(set(keys)) == len(keys)
