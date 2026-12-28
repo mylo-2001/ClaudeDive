@@ -115,7 +115,7 @@ class Meeting:
                 self.told = time.time()
                 self.live.show(say("Κρατάω ακόμα σημειώσεις", "Still taking notes"), "work")
 
-    def write(self) -> None:
+    def write(self) -> bool:
         import coder
         import papers
         try:
@@ -124,8 +124,9 @@ class Meeting:
                 papers.txt(self.file, name, papers.cells(self.text()))
             else:
                 self.file = papers.save("txt", name, self.text(), coder.home() / "Meetings")
-        except OSError:
-            pass  # it is tried again with the next words, and at the end
+            return True
+        except (OSError, ValueError, s.Stop):
+            return False  # it is tried again with the next words, and at the end
 
     def stop(self) -> None:
         for x in self.sources:
@@ -165,8 +166,7 @@ def finish(live, m: Meeting, turn: int) -> None:
         raise s.Stop(say("Δεν άκουσα αρκετά λόγια για σημειώσεις", "I did not hear enough words for notes"))
     at = coder.home() / "Meetings"
     name = m.title or say("Σύσκεψη", "Meeting")
-    m.write()  # first, so nothing is lost when Claude does not answer
-    whole = m.file or papers.save("txt", name + say(" όλα τα λόγια", " all words"), text, at)
+    whole = m.file if m.write() and m.file else papers.save("txt", name + say(" όλα τα λόγια", " all words"), text, at)
     live.show(say("Φτιάχνω τις σημειώσεις", "Making the notes"), "work")
     got = skills.talk(rules(), "The transcript:\n" + text[-300_000:], lambda: turn == live.turn, "sonnet", 240).strip()
     if not got:

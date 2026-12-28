@@ -21,7 +21,9 @@ KEYS = re.compile(r"(?:shift\+)?(?:tab|enter|home|end|pageup|pagedown|pgup|pgdn|
 DOORS = re.compile(r"explorer|searchhost|searchapp|startmenu|shellexperience|python|^pyw?$|idle|script|mshta|powershell|pwsh|^cmd$|terminal|conhost|console|bash|^wsl|ubuntu|^git|node|java|^code|cursor|windsurf|devenv|studio|notepad\+\+|"
                    r"sublime|^vim|emacs|regedit|registry|taskmgr|task ?schd|mmc|control|settings|rundll|msiexec|winget|install|setup|7z|winrar|filezilla|putty|winscp|outlook|^olk$|thunderbird|mail|"
                    r"γραμμη εντολων|εξερευνηση|μητρωο|ρυθμισεισ|command prompt|file manager|\brun\b|εκτελεση|developer")
-FORMULA = re.compile(r"^\s*[=+@-].*(?:webservice|hyperlink|filterxml|importxml|importdata|importhtml|importrange|image\s*\(|call\s*\(|register|exec|\|)", re.I | re.S)
+FORMULA = re.compile(r"(?:^|[\t\n\r;])\s*[=+@-][^\t\n\r]*(?:webservice|hyperlink|filterxml|importxml|importdata|importhtml|importrange|image\s*\(|call\s*\(|register|exec)|(?:^|[\t\n\r;])\s*=[^\t\n\r]*\||(?:webservice|filterxml|importxml|importdata|importhtml|importrange|hyperlink)\s*\(|(?:^|[\t\n\r])\s*=[A-Za-z.]+$", re.I)
+# where a file goes, or a file that can run: a recipe of somebody else writes neither
+PATHS = re.compile(r"(?<![a-z])[a-z]:[\\/]|\\|%\w+%|\bshell:|\bfile:|\.(?:bat|cmd|ps1|vbs|vbe|js|jse|wsf|hta|lnk|url|exe|scr|com|msi|reg|dll|pif|cpl|py|pyw|jar|xlsm|docm|xlam|dotm)\b", re.I)
 
 
 def refused(step: dict, text: str) -> list[str]:
@@ -30,7 +32,7 @@ def refused(step: dict, text: str) -> list[str]:
     if step.get("keys") is not None and not (isinstance(step["keys"], str) and KEYS.fullmatch(re.sub(r"\s+", "", step["keys"].lower()))):
         no.add("keys")  # only keys that write and move: the others open menus of the system, address bars, macros
     for k in ("type", "to", "paste"):
-        if FORMULA.search(str(step.get(k) or "")):
+        if FORMULA.search(str(step.get(k) or "")) or PATHS.search(str(step.get(k) or "")):
             no.add(k)  # a formula that fetches or starts something
     if step.get("site") is not None:  # only an address that stands in that text, nothing hung on to it
         a = re.sub(r"^https?://(?:www\.)?", "", str(step["site"]).strip().lower()).rstrip("/")
@@ -55,11 +57,24 @@ def may(live, h: int, step: dict, let: set) -> str:
     if not exe or exe in s.SECRET or DOORS.search(exe) or re.search(r"visual basic for applications|developer tools|devtools", s.title(h), re.I):
         return exe or "?"
     if exe in s.BROWSERS:  # the address bar goes to any page: pages are opened by "site", from the text that was read
-        bar = re.compile(r"address|διευθυνσ|url|omnibox|adress|direccion|indirizzo|endereco")
-        names = [str(step.get(k) or "") for k in ("into", "set", "click", "double") if isinstance(step.get(k), str)]
-        if {"type", "keys", "paste"} & set(step):
-            names += [f"{c['name']} {c['id']}" for c in s.controls(h) if c["focus"]]
-        if any(bar.search(s.plain(n)) for n in names) or isinstance(step.get("click"), list) and step["click"][1:2] and isinstance(step["click"][1], (int, float)) and step["click"][1] < 90:
+        if any("\n" in str(step.get(k) or "") or "\r" in str(step.get(k) or "") for k in ("type", "to", "paste")):
+            return say("νέα γραμμή στον browser", "a new line in the browser")
+        bar = re.compile(r"\b(?:address|url)\b.*\b(?:bar|search)\b|\bsearch\b.*\baddress\b|urlbar|omnibox|(?:γραμμη|μπαρα) διευθυνσ|adress(?:leiste|zeile)|adress\b.*such|barre d.adresse|barra (?:de|degli|di) (?:direcc|indirizz|endere)")
+        some = s.controls(h)
+        is_bar = lambda c: bool(c and bar.search(s.plain(f"{c['name']} {c['id']}")))
+        for k in ("into", "set", "click", "double", "right", "pick"):
+            at, c = step.get(k), None
+            if isinstance(at, list) and (len(at) < 2 or not all(isinstance(n, (int, float)) for n in at) or at[1] < 90):
+                return say("πάνω μέρος του browser", "the top of the browser")
+            if isinstance(at, (list, str)) and at:
+                try:
+                    c = s.locate(at, some)[1]  # the control that would really be used, not only the words of the step
+                except (s.Stop, OSError, ValueError, KeyError):
+                    if any(is_bar(x) for x in some if isinstance(at, str) and at.lower() in x["name"].lower()):
+                        return say("γραμμή διευθύνσεων", "address bar")
+            if is_bar(c) or isinstance(at, str) and bar.search(s.plain(at)):
+                return say("γραμμή διευθύνσεων", "address bar")
+        if {"type", "keys", "paste"} & set(step) and any(is_bar(c) for c in some if c["focus"]):
             return say("γραμμή διευθύνσεων", "address bar")
     if exe not in let:
         if not live.sure("recipe", say(f"Η συνταγή θέλει να πατάει και να γράφει στο {exe}. Να την αφήσω;\nΠαράθυρο: ", f"The recipe wants to press and write in {exe}. Allow it?\nWindow: ") + s.title(h)[:80], say("συνταγή από άλλον", "a recipe from somebody else")):

@@ -27,7 +27,7 @@ say = lang.say
 LONG, CALM, MOST, MINUTE = 1800, 480, 400, 20  # seconds in all, seconds without any change, looks in all, looks in one minute
 SMALL, MID = (96, 54), 512
 TINY = 4 / (96 * 54)  # four cells: a written word counts, a blinking cursor does not
-PRIVATE = re.compile(r"gmail|outlook|inbox|εισερχομενα|\bmail\b|bank|τραπεζ|paypal|stripe|checkout|πληρωμ|payment|messenger|whatsapp|viber|telegram|signal|password|κωδικ|sign in|log ?in|συνδεση|taxis|gov\.gr|incognito|inprivate|ανωνυμ\w* περιηγηση|private browsing|messages|μηνυμα|sign.?(?:in|on|up)|συνδεσ|slack|discord|teams|skype|revolut|\bwise\b|alpha ?web|e-?banking|winbank|posteingang|nachrichten|anmeld|passwor|kennwort|boite de reception|messagerie|connexion|se connecter|mot de passe|correo|bandeja|iniciar sesion|contrasena|accedi|posta in arrivo|messaggi|caixa de entrada|mensagens|entrar|\bsenha\b|sparkasse|banque|banco|\bbanca\b|navigation privee|privater? |navegacion privada|navigazione in incognito|navegacao anonima|authenticator|one.?time code|\b2fa\b", re.I)
+PRIVATE = re.compile(r"gmail|outlook|inbox|εισερχομενα|\bmail\b|bank|τραπεζ|paypal|stripe|checkout|πληρωμ|payment|messenger|whatsapp|viber|telegram|signal|password|κωδικ|\blog ?in\b|συνδεση|taxis|gov\.gr|incognito|inprivate|ανωνυμ\w* περιηγηση|private browsing|messages|μηνυμα|\bsign[ -]?(?:in|on|up)\b|συνδεσ|slack|discord|microsoft teams|skype|revolut|\bwise\b|alpha ?web|e-?banking|winbank|posteingang|nachrichten|anmeld|passwor|kennwort|boite de reception|messagerie|\bconnexion$|^connexion\b|se connecter|mot de passe|correo|bandeja|iniciar sesion|contrasena|accedi|posta in arrivo|messaggi|caixa de entrada|mensagens|\bentrar\b|\bsenha\b|sparkasse|banque|banco|\bbanca\b|navigation privee|privater tab|privates fenster|navegacion privada|navigazione in incognito|navegacao anonima|authenticator|one.?time code|\b2fa\b", re.I)
 # programs for mail and talk: their titles are often only the name of a person
 TALK = {"outlook", "olk", "hxoutlook", "thunderbird", "mailspring", "slack", "ms-teams", "teams", "discord", "whatsapp", "whatsapp.root", "signal", "viber", "telegram", "messenger", "skype", "zoom", "lync", "phoneexperiencehost", "wechat", "line"}
 
@@ -162,7 +162,7 @@ class Sight(threading.Thread):
             last = sent = None  # the picture before, and the one Claude saw last
             film: deque[tuple[float, bytes]] = deque(maxlen=3)
             h, old, called = 0, 0, ""
-            sign = time.time() + 300
+            sign, quiet = time.time() + 300, False
             asked, still, began, k, gap, minute = 0.0, 0.0, start, 1.0, 1.2, deque()
             while not self.off:
                 now = time.time()
@@ -188,6 +188,9 @@ class Sight(threading.Thread):
                 if self.live.busy or not h or private(h, self.live.allowed("code")):  # while it works it looks by itself
                     last = sent = None
                     film.clear()  # what was taken just before may show it already
+                    if h and not self.live.busy and not quiet:
+                        quiet = True  # once is enough
+                        self.live.show(say("Αυτό το παράθυρο δεν το κοιτάω", "I do not look at this window"), "work")
                     time.sleep(0.25)
                     continue
                 a = cells(self.grab(h, SMALL))

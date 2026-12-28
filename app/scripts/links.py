@@ -39,7 +39,10 @@ def reads(words: str, own: bool = False) -> bool:
     w = words.split("_")
     w = w[1:] if len(w) > 1 and w[0] in FAMILY else w
     if own and w and w[0] not in READ:
-        w = next((w[n:] for n in (1, 2) if len(w) > n and w[n] in READ), w)
+        n = next((n for n in (1, 2) if len(w) > n and w[n] in READ), 0)
+        if n and WRITE.search("_".join(w[:n])):
+            return False
+        w = w[n:]
     if not w or w[0] not in READ or MORE.search(words):
         return False
     rest = "_".join(w)
@@ -156,7 +159,7 @@ class Links:
     def ask(self, words: str, turn: int, wait: float = 120, most: int = 700) -> str:
         self.warm()
         at, last = getattr(self.live, "linked_last", (0.0, ""))
-        if last and time.time() - at < 300 and last != self.mine:  # an answer of an earlier helper goes along with the request: it may hold a mail
+        if not self.alone and last and time.time() - at < 300 and last != self.mine:  # an answer of an earlier helper goes along with the request: it may hold a mail
             self.private = True
             self.seen.add("earlier")
         while not self.q.empty():
