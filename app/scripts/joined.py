@@ -3,9 +3,10 @@ A connection is only an https address. The person signs in on the page of that s
 What ClaudeDive then does through it goes by the rules of links.py: reading goes on, anything that makes, sends, changes or costs shows its exact words and waits for a yes."""
 from __future__ import annotations
 
+import ipaddress
 import json
 import re
-import shutil
+import socket
 import subprocess
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -45,9 +46,20 @@ def address(text: str) -> str:
     if not re.fullmatch(r"https://[A-Za-z0-9.-]+(?::443)?(?:/[A-Za-z0-9._~/-]*)?", text) or len(text) > 200:
         return ""
     host = (urlsplit(text).hostname or "").rstrip(".")
-    if not re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]+", host) or host.endswith((".local", ".internal", ".localhost", ".lan", ".home")):
+    if not re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]+", host) or host.endswith((".local", ".internal", ".localhost", ".lan", ".home", ".corp", ".intranet", ".private", ".home.arpa", ".test", ".example", ".invalid", ".onion", ".nip.io", ".sslip.io", ".xip.io")):
         return ""
+    if any(len(x) > 40 or len(x) >= 16 and re.search(r"[0-9]", x) and re.search(r"[A-Za-z]", x) for x in urlsplit(text).path.split("/")):
+        return ""  # it looks like a key inside the address
     return text
+
+
+def public(url: str) -> bool:
+    """The name leads to the open internet, not into the person's own network."""
+    try:
+        some = {x[4][0] for x in socket.getaddrinfo(urlsplit(url).hostname, 443, proto=socket.IPPROTO_TCP)}
+    except OSError:
+        raise s.Stop(say("Δεν βρίσκω αυτή τη διεύθυνση στο ίντερνετ", "I can not find this address on the internet"))
+    return bool(some) and all(ipaddress.ip_address(x.split("%")[0]).is_global for x in some)
 
 
 def theirs() -> dict:
@@ -66,10 +78,10 @@ def names() -> set:
         return set()
 
 
-def config(live) -> list[str]:
-    """What links.py adds when it starts its Claude."""
-    have = {n: {"type": "http", "url": u} for n, u in (live.keep.get("mcp") or {}).items() if re.fullmatch(r"[a-z0-9-]{2,30}", n) and address(str(u))}
-    return ["--mcp-config", json.dumps({"mcpServers": have})] if have else []
+def config(mine: dict | None) -> list[str]:
+    """What links.py adds when it starts its Claude. Also when it is empty: without this option Claude Code leaves out the connections of the claude.ai account too."""
+    have = {n: {"type": "http", "url": u} for n, u in (mine or {}).items() if re.fullmatch(r"[a-z0-9][a-z0-9-]{1,29}", n) and address(str(u))}
+    return ["--mcp-config", json.dumps({"mcpServers": have})]
 
 
 def rows(live) -> list[list[str]]:
@@ -98,7 +110,7 @@ def connect(live, text: str, turn: int) -> None:
     words = text.split()
     url = next((a for w in words if (a := address(w))), "")
     if not url and "://" in text:
-        raise s.Stop(say("Θέλω μόνο μια απλή διεύθυνση https, χωρίς κλειδί μέσα", "I need a plain https address, without a key in it"))
+        raise s.Stop(say("Θέλω μόνο μια απλή διεύθυνση https, χωρίς κλειδί μέσα. Αν η υπηρεσία δίνει μόνο διεύθυνση με κλειδί, βάλε την εσύ στο Claude Code", "I need a plain https address, without a key in it. If the service only gives an address with a key, add it in Claude Code yourself"))
     if len(words) > (2 if url else 1):
         raise s.Stop(say("Γράψε /mcp και ένα όνομα ή μια διεύθυνση, χωρίς κλειδιά", "Write /mcp and a name or an address, without keys"))
     have = theirs()
@@ -111,10 +123,12 @@ def connect(live, text: str, turn: int) -> None:
         url = KNOWN[name][0] if name in KNOWN else have.get(name) or mine.get(name) or ""
     if not url:
         raise s.Stop(say("Δεν το ξέρω. Γράψε /mcp και τη διεύθυνση https που δίνει η υπηρεσία", "I do not know it. Write /mcp and the https address that the service gives"))
-    if not re.fullmatch(r"[a-z0-9-]{2,30}", name):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,29}", name):
         raise s.Stop(say("Δώσε του κι ένα απλό όνομα: /mcp όνομα https://…", "Give it a simple name too: /mcp name https://…"))
     if name in names() and have.get(name) != url or name in mine and mine[name] != url:
         raise s.Stop(say(f"Υπάρχει ήδη άλλη σύνδεση με το όνομα {name}. Γράψε: /mcp άλλο-όνομα {url}", f"There is another connection named {name}. Write: /mcp other-name {url}"))
+    if not public(url):
+        raise s.Stop(say("Αυτή η διεύθυνση οδηγεί σε ιδιωτικό δίκτυο, οπότε δεν τη συνδέω", "This address leads into a private network, so I do not connect it"))
     if not live.sure("mcp", f"{name}\n{url}\n" + ("" if name in KNOWN and KNOWN[name][0] == url else say("Δεν είναι στη λίστα μου. Βεβαιώσου ότι η διεύθυνση είναι από την ίδια την υπηρεσία.\n", "It is not on my list. Make sure the address is from the service itself.\n"))
                      + say("Μπαίνει στο Claude Code σου και τη χρησιμοποιώ κι εγώ. Θα ανοίξει ο browser για να συνδεθείς εσύ εκεί.\nΔιαβάζω ελεύθερα. Για ό,τι φτιάχνει, στέλνει, αλλάζει ή ξοδεύει credits θα σε ρωτάω κάθε φορά.",
                            "It goes into your Claude Code and I use it too. The browser opens and you sign in there.\nI read freely. For anything that makes, sends, changes or uses credits I ask you each time."), ""):
@@ -151,7 +165,7 @@ def shops() -> dict:
                 src = p.get("source")
                 src = (src.get("url") or src.get("repo") or src.get("package") or "") if isinstance(src, dict) else str((x.get("source") or {}).get("repo") or shop)
                 key = f"{p['name']}@{shop}"
-                if re.fullmatch(r"[\w.-]+@[\w.-]+", key):
+                if re.fullmatch(r"\w[\w.-]*@\w[\w.-]*", key):
                     out[key] = (clean(p.get("description"), 300), clean(src, 160))
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue

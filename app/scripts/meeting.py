@@ -67,6 +67,8 @@ class Meeting:
         self.rows: list[tuple[float, str, str]] = []
         self.have = {"me": [], "others": []}
         self.since = {"me": 0.0, "others": 0.0}
+        self.file: Path | None = None  # the words, written as they come: nothing is lost when the program ends
+        self.told = time.time()
         self.lock, self.q = threading.Lock(), queue.Queue()
         self.hear = hear or (lambda pcm: __import__("voice").words(pcm, "small"))
         self.sources = [Voice(source, self.take), Speakers(self.take)] if source else []
@@ -108,6 +110,22 @@ class Meeting:
                 continue
             if text := " ".join((text if isinstance(text, str) else " ".join(text)).split()):
                 self.rows.append((job[0], job[1], text))
+                self.write()
+            if not self.off and time.time() - self.told > 600:  # nobody forgets that it hears
+                self.told = time.time()
+                self.live.show(say("Κρατάω ακόμα σημειώσεις", "Still taking notes"), "work")
+
+    def write(self) -> None:
+        import coder
+        import papers
+        try:
+            name = (self.title or say("Σύσκεψη", "Meeting")) + say(" όλα τα λόγια", " all words")
+            if self.file:
+                papers.txt(self.file, name, papers.cells(self.text()))
+            else:
+                self.file = papers.save("txt", name, self.text(), coder.home() / "Meetings")
+        except OSError:
+            pass  # it is tried again with the next words, and at the end
 
     def stop(self) -> None:
         for x in self.sources:
@@ -147,7 +165,8 @@ def finish(live, m: Meeting, turn: int) -> None:
         raise s.Stop(say("Δεν άκουσα αρκετά λόγια για σημειώσεις", "I did not hear enough words for notes"))
     at = coder.home() / "Meetings"
     name = m.title or say("Σύσκεψη", "Meeting")
-    whole = papers.save("txt", name + say(" όλα τα λόγια", " all words"), text, at)  # first, so nothing is lost when Claude does not answer
+    m.write()  # first, so nothing is lost when Claude does not answer
+    whole = m.file or papers.save("txt", name + say(" όλα τα λόγια", " all words"), text, at)
     live.show(say("Φτιάχνω τις σημειώσεις", "Making the notes"), "work")
     got = skills.talk(rules(), "The transcript:\n" + text[-300_000:], lambda: turn == live.turn, "sonnet", 240).strip()
     if not got:

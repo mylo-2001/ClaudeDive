@@ -1157,6 +1157,8 @@ class Live:
             self.maker.forget()
         if have.get("screen"):
             threading.Timer(6, lambda: self.on and not self.busy and __import__("tour").offer(self)).start()
+        if self.meeting and not have.get("mic"):  # no microphone, no notes: what was said until now is written
+            threading.Thread(target=self.act, args=("command", "meeting\noff"), daemon=True).start()
         if not self.on:
             return self.switch(True)
         if not have["mic"] and self.ears:
@@ -2085,6 +2087,7 @@ class Live:
         kind, rest = ("stop", "") if "halt" in m else meaning(m["text"])
         if kind == "stop":
             self.halt()
+            self.unwatch()
             return self.show(say("Σταμάτησα", "Stopped"), "stop")
         if kind in ("faster", "slower"):  # also while something runs: the next step is already in the new speed
             return self.act(kind, rest)
@@ -2169,6 +2172,11 @@ class Live:
         if self.clap and self.on and not self.busy:
             text = self.clap
             self.do(turn, *self.meaning(text), text, time.time())
+
+    def unwatch(self) -> None:
+        """"Stop" also ends the live watching. Notes of a meeting go on: they end with their own word, or with the microphone."""
+        if self.sight:
+            self.sight.off, self.sight.goal = True, ""
 
     def halt(self) -> None:
         self.turn += 1  # whatever waits is dropped, whatever runs stops
@@ -2268,6 +2276,7 @@ class Live:
             return None
         if kind == "stop":
             self.halt()
+            self.unwatch()
             self.ears.used = i
             out("STOPPED by voice")
             self.show(say("Σταμάτησα", "Stopped"), "stop")

@@ -247,9 +247,9 @@ def hidden(t: str) -> bool:
     t = t.removeprefix("\ufeff")
     for m in re.finditer("[^\x00-\x7f]", t):
         c = m[0]
-        if unicodedata.category(c) == "Cf" and c not in "\u00ad\u200c\u200d\u200e\u200f\u2060\ufeff\u200b" or "\U000e0000" <= c <= "\U000e0fff":
+        if unicodedata.category(c) == "Cf" and c not in "\u00ad\u200c\u200d\u200e\u200f\u2060\ufeff\u200b" or "\U000e0000" <= c <= "\U000e0fff" or c in "\u3164\u115f\u1160\uffa0\u2800\u17b4\u17b5\u180e":
             return True
-    return bool(re.search("[\u00ad\u200b-\u200f\u2060\ufeff\ufe00-\ufe0f]{4,}", t)) or len(re.findall("[\u200b\u2060\ufeff]", t)) > 40
+    return bool(re.search("[\u00ad\u200b-\u200f\u2060\ufeff\ufe00-\ufe0f]{3,}", t)) or len(re.findall("[\u200b\u2060\ufeff\u00ad\u200e\u200f]", t)) > 20 or len(re.findall("(?<=[\x21-\x7e])[\u200c\u200d]|[\u200c\u200d](?=[\x21-\x7e])", t)) > 5
 
 
 def notable(files: dict[str, bytes]) -> tuple[list[str], str]:

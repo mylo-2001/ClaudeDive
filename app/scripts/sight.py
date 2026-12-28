@@ -27,7 +27,9 @@ say = lang.say
 LONG, CALM, MOST, MINUTE = 1800, 480, 400, 20  # seconds in all, seconds without any change, looks in all, looks in one minute
 SMALL, MID = (96, 54), 512
 TINY = 4 / (96 * 54)  # four cells: a written word counts, a blinking cursor does not
-PRIVATE = re.compile(r"gmail|outlook|inbox|εισερχομενα|\bmail\b|bank|τραπεζ|paypal|stripe|checkout|πληρωμ|payment|messenger|whatsapp|viber|telegram|signal|password|κωδικ|sign in|log ?in|συνδεση|taxis|gov\.gr|incognito|inprivate|ανωνυμ\w* περιηγηση|private browsing", re.I)
+PRIVATE = re.compile(r"gmail|outlook|inbox|εισερχομενα|\bmail\b|bank|τραπεζ|paypal|stripe|checkout|πληρωμ|payment|messenger|whatsapp|viber|telegram|signal|password|κωδικ|sign in|log ?in|συνδεση|taxis|gov\.gr|incognito|inprivate|ανωνυμ\w* περιηγηση|private browsing|messages|μηνυμα|sign.?(?:in|on|up)|συνδεσ|slack|discord|teams|skype|revolut|\bwise\b|alpha ?web|e-?banking|winbank|posteingang|nachrichten|anmeld|passwor|kennwort|boite de reception|messagerie|connexion|se connecter|mot de passe|correo|bandeja|iniciar sesion|contrasena|accedi|posta in arrivo|messaggi|caixa de entrada|mensagens|entrar|\bsenha\b|sparkasse|banque|banco|\bbanca\b|navigation privee|privater? |navegacion privada|navigazione in incognito|navegacao anonima|authenticator|one.?time code|\b2fa\b", re.I)
+# programs for mail and talk: their titles are often only the name of a person
+TALK = {"outlook", "olk", "hxoutlook", "thunderbird", "mailspring", "slack", "ms-teams", "teams", "discord", "whatsapp", "whatsapp.root", "signal", "viber", "telegram", "messenger", "skype", "zoom", "lync", "phoneexperiencehost", "wechat", "line"}
 
 RULES = """You keep your eyes on the screen of a person while they work. You get a look only when something changed: small pictures of how it moved, oldest first, and last one sharp picture of the window as it is now.
 Answer with ONE line of JSON and nothing else: {"see": "what just happened or what is there now, at most 16 words", "say": ""}
@@ -46,7 +48,7 @@ Guide them to it one small step at a time, by the names that stand on the screen
 def private(h: int, code: bool = False) -> bool:
     """code: the person allowed the code editors. Terminals and system tools can show keys, so they are never watched."""
     exe = s.exe(h) if h else ""
-    return not exe or exe in s.SECRET or exe in s.NO_HANDS - s.BROWSERS - ({"code", "cursor", "windsurf"} if code else set()) or bool(PRIVATE.search(s.plain(s.title(h))))
+    return not exe or exe in s.SECRET | TALK or exe in s.NO_HANDS - s.BROWSERS - ({"code", "cursor", "windsurf"} if code else set()) or bool(PRIVATE.search(s.plain(s.title(h))))
 
 
 def jpeg(a: np.ndarray, quality: int) -> bytes:
@@ -159,10 +161,14 @@ class Sight(threading.Thread):
             start = change = time.time()
             last = sent = None  # the picture before, and the one Claude saw last
             film: deque[tuple[float, bytes]] = deque(maxlen=3)
-            h = old = 0
+            h, old, called = 0, 0, ""
+            sign = time.time() + 300
             asked, still, began, k, gap, minute = 0.0, 0.0, start, 1.0, 1.2, deque()
             while not self.off:
                 now = time.time()
+                if now > sign and not self.live.busy:  # nobody forgets that it looks
+                    sign = now + 300
+                    self.live.show(say("Κοιτάω ακόμα ζωντανά", "Still looking live"), "work")
                 if now - start > LONG or self.looks >= MOST:
                     self.why = say("Κοιτάω αρκετή ώρα, κάνω παύση. Γράψε /ζωντανά για να συνεχίσω", "I have been looking for long, I take a break. Write /live to go on")
                     return
@@ -180,12 +186,16 @@ class Sight(threading.Thread):
                     sent = None
                 h = self.window()
                 if self.live.busy or not h or private(h, self.live.allowed("code")):  # while it works it looks by itself
-                    last = None
+                    last = sent = None
+                    film.clear()  # what was taken just before may show it already
                     time.sleep(0.25)
                     continue
                 a = cells(self.grab(h, SMALL))
-                if h != old:
-                    old, last, sent, self.names = h, None, None, set()
+                name = s.title(h)
+                if h != old or name != called:  # another window or another tab: older pictures are not about this one
+                    if h != old:
+                        last, sent, self.names = None, None, set()
+                    old, called = h, name
                     film.clear()
                 part = moved(last, a)
                 last = a
@@ -205,7 +215,9 @@ class Sight(threading.Thread):
                     sharp = self.grab(h, size, True)
                     k = size[0] / max(1, s.rect(h)[2])
                     new = self.fresh(h) if rest > 0.35 else []
-                    if self.window() != h or private(h, self.live.allowed("code")):  # it changed while the picture was taken
+                    time.sleep(0.15)  # the title of a page comes a little after its picture
+                    if self.off or self.window() != h or s.title(h) != called or private(h, self.live.allowed("code")):  # it changed while the picture was taken
+                        last = None
                         continue
                     text = f"App: {s.exe(h)}, window: {s.title(h)[:90]}\n" + (f"New on it: {'; '.join(new)}\n" if new else "") \
                         + (f"Before that:\n{self.before(90)}\n" if mind.n < 1 and self.log else "") + (f"You said {now - self.told_at:.0f} s ago: \"{self.told}\". They heard it: while it still waits to be done, \"say\" is empty.\n" if self.told else "") + ("It is still moving." if rest <= 0.35 else "It is calm now.")

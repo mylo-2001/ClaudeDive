@@ -29,6 +29,25 @@ NEVER = re.compile(r"pay|purchase|buy|billing|checkout|transfer|upgrade_plan|sub
 OUT = re.compile(r"fetch|browse|crawl|scrape|navigate|url|http|website|webpage|screenshot", re.I)  # tools that go to an address of anyone's choice
 # at a set time nobody can say no, so a name that merely sounds like reading is not enough: only these, from the person's own Claude account
 ALONE = re.compile(r"mcp__claude_ai_(?:Gmail|Google_Calendar|Google_Drive|GitHub|Microsoft_365|Outlook)__(?:get|list|search|read)_[a-z_]+")
+MORE = re.compile(r"(?:^|_)(?:and|or|make|charge|order|refund|grant|revoke|subscribe|unsubscribe|check_?in|check_?out|rotate|commit|enable|disable|accept|reject|spend|redeem|vote|like|follow|unfollow|sync|trigger|notify|dismiss|close|lock|unlock)(?:_|$)")
+FAMILY = {"creative", "account", "voices", "agents", "workspace", "notion", "figma", "canva", "slack", "jira", "confluence", "linear", "sentry", "hub", "recordings", "capabilities", "my", "notes"}  # names of products before the verb
+
+
+def reads(words: str, own: bool = False) -> bool:
+    """A tool whose name begins with reading and has nothing else in it. What is not surely reading is asked.
+    own: a connection of the person's claude.ai account; there up to two words may stand before the verb."""
+    w = words.split("_")
+    w = w[1:] if len(w) > 1 and w[0] in FAMILY else w
+    if own and w and w[0] not in READ:
+        w = next((w[n:] for n in (1, 2) if len(w) > n and w[n] in READ), w)
+    if not w or w[0] not in READ or MORE.search(words):
+        return False
+    rest = "_".join(w)
+    if w[0] == "get" and w[-1] == "status":  # the state of a job: "run" is a thing there
+        rest = "_".join(x for x in w[1:-1] if x not in ("run", "status"))
+    return not WRITE.search(rest)
+
+
 SEEN = 1000  # as many letters as the question can show: a longer one could hide something
 
 
@@ -58,7 +77,7 @@ def verdict(tool: str, private: bool, x: dict | None = None, alone: bool = False
     if not tool.startswith("mcp__") or NEVER.search(tool.split("__")[-1]):
         return "never"
     words = re.sub(r"([a-z])([A-Z])", r"\1_\2", tool.split("__")[-1]).lower().replace("-", "_")
-    if WRITE.search(words) and not re.fullmatch(r"(?:[a-z]+_)?get_[a-z_]*status", words) or not set(words.split("_")) & READ or alone and not ALONE.fullmatch(tool):
+    if not reads(words, tool.startswith("mcp__claude_ai_")) or alone and not ALONE.fullmatch(tool):
         return "ask"
     if private and (not (same or ALONE.fullmatch(tool)) or OUT.search(tool) or re.search(r"://|\bwww\.", json.dumps(x or {}, ensure_ascii=False))):
         return "ask"  # after something private was read only the person's own mail, calendar and files are read on; an address can carry it away
@@ -79,6 +98,7 @@ def lines(x, name: str = "") -> str:
 class Links:
     def __init__(self, live):
         self.live, self.p, self.q, self.at, self.private, self.lock = live, None, None, 0.0, False, threading.Lock()
+        self.mine = None  # the last answer that this process gave itself
         self.seen: set[str] = set()  # the connections that were used since it started
         self.alone = False  # a job at a set time: nobody is there to say yes, so it only reads, and other work does not stop it
 
@@ -96,10 +116,10 @@ class Links:
         s.STATE.mkdir(exist_ok=True)
         rules = s.STATE / "links.txt"
         rules.write_text(RULES + f"\nToday is {time.strftime('%A %Y-%m-%d')}.", encoding="utf-8")
-        self.private, self.q, self.at, self.seen = False, queue.Queue(), time.time(), set()
+        self.private, self.q, self.at, self.seen, self.mine = False, queue.Queue(), time.time(), set(), None
         self.p = s.tie(subprocess.Popen(
             [exe, "-p", "--model", "sonnet", "--effort", "low", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-             "--tools", "WebSearch,ToolSearch", "--setting-sources", "", "--permission-mode", "default", "--permission-prompt-tool", "stdio", "--no-session-persistence", "--system-prompt-file", str(rules), *([] if self.alone else __import__("joined").config(self.live))],
+             "--tools", "WebSearch,ToolSearch", "--setting-sources", "", "--permission-mode", "default", "--permission-prompt-tool", "stdio", "--no-session-persistence", "--system-prompt-file", str(rules), *__import__("joined").config({} if self.alone else self.live.keep.get("mcp"))],
             cwd=s.STATE, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", creationflags=0x08000000))
         p, q = self.p, self.q
         threading.Thread(target=lambda: ([q.put(x) for x in p.stdout], q.put(None)), daemon=True).start()
@@ -135,6 +155,10 @@ class Links:
 
     def ask(self, words: str, turn: int, wait: float = 120, most: int = 700) -> str:
         self.warm()
+        at, last = getattr(self.live, "linked_last", (0.0, ""))
+        if last and time.time() - at < 300 and last != self.mine:  # an answer of an earlier helper goes along with the request: it may hold a mail
+            self.private = True
+            self.seen.add("earlier")
         while not self.q.empty():
             self.q.get_nowait()
         self.at = time.time()
@@ -173,6 +197,7 @@ class Links:
             elif x.get("type") == "result":
                 self.at = time.time()
                 text = re.sub(r"\n+Sources:.*", "", str(x.get("result") or ""), flags=re.S)
-                return re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text).replace("**", "").strip()[:most]
+                self.mine = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text).replace("**", "").strip()[:most]
+                return self.mine
         self.stop()
         raise s.Stop(say("Άργησε πολύ και το σταμάτησα", "It took too long, I stopped it"))

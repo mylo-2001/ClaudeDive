@@ -53,7 +53,7 @@ Everything is in `app/scripts`. "Same" means: only the common changes under the 
 | `office.py`, `slides.py` | COM through PowerShell | step 8 |
 | `sight.py`, `play.py`, `eyes.py` | take pictures through `screen.py` and gdi32 | after step 1; keep `private()` and the limits of looks per minute as they are |
 | `coder.py`, `work.py`, `joined.py`, `remote.py`, `doctor.py` | a new console window, `.cmd` programs | open Terminal (`osascript`) or `$TERMINAL -e`; the orders for `claude` stay |
-| `update.py` | starts `install.ps1` | refuse with one sentence: an update would write the Windows files over the port |
+| `update.py` | fetches the Windows release and copies its files over `app` | refuse with one sentence: an update would write the Windows files over the port |
 | `brain.py`, `skills.py`, `links.py`, `maker.py`, `dev.py`, `jobs.py`, `papers.py`, `phone.py` | only the common changes | same |
 
 Common changes, everywhere: `creationflags=0x08000000` (no console window) and `0x10` (new console) exist only on Windows; `os.startfile` becomes `open` or `xdg-open`; `ctypes.windll` must not be touched when a file is imported;
