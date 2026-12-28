@@ -85,7 +85,7 @@ def parts_of(o, left: list[int], going, start, end, text) -> None:
         while left[0] > 0 and going() and (b := o.read(min(65_536, left[0]))):
             left[0] -= len(b)  # one budget for all parts together
             p.Parse(b)
-    except (Full, expat.ExpatError):
+    except (Full, expat.ExpatError, LookupError):
         pass
 
 
@@ -114,6 +114,8 @@ def office(f: Path, going=lambda: True) -> str:
         if n == "c":
             now["cell"], now["kind"] = "", a.get("t", "")
         now["in"] = now["in"] or n in ("t", "v")
+        if n in ("tab", "br") and kind != ".xlsx":
+            now["cell"] += " "
 
     def shut(n) -> None:
         n = tag(n)
@@ -142,6 +144,8 @@ def office(f: Path, going=lambda: True) -> str:
             if size[0] > 3_000_000 or len(shared) > 200_000:
                 raise Full
     with zipfile.ZipFile(f) as z:
+        if any(i.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED) for i in z.infolist()):
+            raise zipfile.BadZipFile  # no Office program writes that, and the others swell without a limit
         if kind == ".xlsx" and "xl/sharedStrings.xml" in z.namelist():
             with z.open("xl/sharedStrings.xml") as o:
                 parts_of(o, left, going, open_, shut_si, text)
@@ -168,6 +172,31 @@ def words(f: Path, going=lambda: True) -> str:
             except UnicodeDecodeError:
                 continue
     return office(f, going) if kind in (".docx", ".pptx", ".xlsx") else ""
+
+
+TOKEN = re.compile(r"\b(?:sk|pk|rk|gh[a-z]|github_pat|glpat|npm|hf|xox[a-z]|AKIA|ASIA|AIza|SG)[-_.][-_.A-Za-z0-9]{12,}|\b(?:AKIA|ASIA|AIza)[A-Za-z0-9_-]{12,}|\beyJ[\w-]{20,}\.|://[^/\s:@]{1,80}:[^/\s@]{1,200}@")
+LEFT = "[left out here: looks like a password]"
+
+
+def tidy_up(text: str) -> str:
+    """Without the lines that look like a password. A bank number stays: people ask for it, and it is no secret."""
+    secret = lambda x: s.hush(re.sub(r"(?i)iban", "", x))
+    rows, out, beside = text.split("\n"), [], False
+    for i, x in enumerate(rows):
+        cells = [c.strip(" \"'") for c in re.split(r"[,;|\t]", x[:2000])]
+        if 1 < len(cells) < 60 and any(0 < len(c) <= 30 and not re.search(r"[:=]", c) and secret(c) for c in cells) and any(len(re.split(r"[,;|\t]", y[:2000])) >= len(cells) - 1 for y in rows[i + 1:i + 3] if y.strip()):
+            raise s.Stop(say("Έχει στήλη με κωδικούς, δεν το διαβάζω", "It has a column of passwords, I do not read it"))
+        bad = secret(x[:4000])
+        if beside and x.strip():
+            out.append(LEFT)
+            beside = False
+            continue
+        if TOKEN.search(x) or bad and (re.search(r"[:=]\s*\S", x) or len(x) <= 60):
+            out.append(LEFT)
+        else:
+            out.append(x)
+        beside = beside and not x.strip() or bad and len(x) <= 40 and not re.search(r"[:=]\s*\S", x)  # the value stands on the next line
+    return "\n".join(out)
 
 
 def handle(live, text: str, turn: int) -> bool:
@@ -254,16 +283,13 @@ def handle(live, text: str, turn: int) -> bool:
         else:
             try:
                 got = words(p, going)
-            except (OSError, zipfile.BadZipFile, ValueError):
+            except (OSError, zipfile.BadZipFile, ValueError, LookupError, RuntimeError, NotImplementedError):  # also locked with a password
                 got = ""
             if not got.strip():
                 raise s.Stop(say(f"Δεν ξέρω να διαβάσω «{p.name[:30]}». Μπορώ να το βάλω σε φάκελο ή να το μετονομάσω", f"I cannot read “{p.name[:30]}”. I can put it in a folder or rename it"))
             if INSIDE.search(got):
                 raise s.Stop(say("Μέσα έχει κλειδί, δεν το διαβάζω", "There is a key in it, I do not read it"))
-            rows = got.split("\n")
-            if s.hush(rows[0]) and len(re.findall(r"[,;|\t]", rows[0])) and len(rows) > 1:  # a list with a column of passwords
-                raise s.Stop(say("Έχει στήλη με κωδικούς, δεν το διαβάζω", "It has a column of passwords, I do not read it"))
-            got = "\n".join("[left out here: looks like a password]" if s.hush(x) and re.search(r"[:=|]\s*\S", x) else x for x in rows)
+            got = tidy_up(got)
             body.append(f"--- {p.name}\n{got}")
     live.show(say("Το διαβάζω", "Reading it"), "work")
     used()

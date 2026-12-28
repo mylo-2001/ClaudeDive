@@ -45,6 +45,10 @@ SHELLS = {"putty", "kitty", "conemu", "conemu64", "mobaxterm", "tabby", "hyper",
 PLAIN = {1, 7, 13, 16}  # the clipboard holds words and nothing else
 
 
+class Unread(s.Stop):
+    """There may be marked words, but they can not be read. Never the same as "nothing is marked"."""
+
+
 def shell(h: int) -> bool:
     b = ctypes.create_unicode_buffer(80)
     s.u.GetClassNameW(c_void_p(h), b, 80)
@@ -152,16 +156,19 @@ def simple(x: int) -> tuple[str, bool]:
     t = ctypes.create_unicode_buffer(65_536)
     if z == 0xFFFF or not ask(0x0D, 65_536, t):  # WM_GETTEXT
         return "", False
-    return t.value[a:z], False
+    return t.value.encode("utf-16-le", "surrogatepass")[2 * a:2 * z].decode("utf-16-le", "ignore"), False  # Windows counts an emoji as two
 
 
-def marked(live, h: int) -> tuple[str, bool]:
+def marked(live, h: int, again: bool = False) -> tuple[str, bool]:
     """The words that are marked in a window. What does not tell them is asked with Ctrl+C, and the clipboard gets back what it had."""
     import once
     exe = s.exe(h) if h else ""
     if not h or exe in s.SECRET or exe in s.BROWSERS and not live.allowed("browsers"):
         return "", False
-    if s.u.GetForegroundWindow() != h:
+    now = s.u.GetForegroundWindow() or 0
+    if again and now != h and not s.ours(now):
+        return "", False  # they went on to another program: it is not taken away from them
+    if now != h:
         s.Hands.front(SimpleNamespace(h=h, pid=s.pid_of(h)))
         time.sleep(.25)
     if s.u.GetForegroundWindow() != h:
@@ -179,37 +186,43 @@ def marked(live, h: int) -> tuple[str, bool]:
     was, before = live.clip, s.u.GetClipboardSequenceNumber()
     kinds = formats()
     had = once.copied() if kinds else ""
-    if kinds is None or kinds - PLAIN or kinds and not had:
-        return "", False  # a picture, words with their looks, or something private is there: it is not lost for this
-    mine = [0]
+    if kinds is None or kinds - PLAIN or kinds and not had:  # a picture, words with their looks, or something private is there: it is not lost for this
+        live.waits = (before, time.time())
+        raise Unread(say("Αυτό το πρόγραμμα δεν μου δίνει ό,τι μάρκαρες. Κάνε Ctrl+C και ξαναπές το", "This program does not give me what you marked. Press Ctrl+C and say it again"))
+    theirs = lambda: s.u.GetAsyncKeyState(0x11) & 0x8000 and any(s.u.GetAsyncKeyState(x) & 0x8000 for x in (0x43, 0x58))  # they copy something themselves
+    changed = lambda: s.u.GetClipboardSequenceNumber() != before
 
     def back() -> None:
         """The clipboard as it was. What the person copied themselves in the meantime stays."""
         once.copy(had) if had else once.empty()
         live.clip = (s.u.GetClipboardSequenceNumber(), was[1])  # not something they copied just now
+
+    def late() -> None:
+        """A slow program may still answer."""
+        end = time.time() + 4
+        while time.time() < end and not theirs():
+            if changed():
+                time.sleep(.05)
+                try:
+                    return back()
+                except s.Stop:
+                    return None
+            time.sleep(.02)
+    own = False
     try:
         s.run(h, [{"keys": "ctrl+c"}], 3, False, False)
-        mine[0] = s.Hands.last_input()
         end = time.time() + .7
-        while time.time() < end and s.u.GetClipboardSequenceNumber() == before:
+        while time.time() < end and not changed() and not (own := bool(theirs())):
             time.sleep(.02)
-        if s.u.GetClipboardSequenceNumber() != before:
+        if changed():
             time.sleep(.05)
             got = once.copied()
     finally:
-        if s.u.GetClipboardSequenceNumber() != before:
+        if own:
+            pass
+        elif changed():
             back()
-        else:  # a slow program may still answer
-            def late() -> None:
-                end = time.time() + 4
-                while time.time() < end and s.Hands.last_input() == mine[0]:  # until they press something themselves
-                    if s.u.GetClipboardSequenceNumber() != before:
-                        time.sleep(.05)
-                        try:
-                            return back()
-                        except s.Stop:
-                            return None
-                    time.sleep(.03)
+        else:
             threading.Thread(target=late, daemon=True).start()
     return got, write and exe not in ("code", "cursor", "windsurf")
 
@@ -218,8 +231,12 @@ def typed(got: str, words: str, exe: str) -> str:
     """What may be written over the marked words with the keyboard, or "" when a key in it could do more than write."""
     got = re.sub(r"[^\S\n ]", " ", got.replace("\r\n", "\n").replace("\r", "\n")) if "\t" not in got else "\t"
     got = "".join(c for c in got if c == "\n" or c.isprintable() or c in "\u200d\ufe0f")
+    if "\n" in got.strip() and "\n" not in words:
+        return ""  # a field of one line: Enter would press something
+    clean = lambda x: re.sub(r"[^\S\n\t ]", " ", x.replace("\r\n", "\n").replace("\r", "\n"))
+    words = clean(words)
     lead, tail = words[:len(words) - len(words.lstrip())], words[len(words.rstrip()):]
-    out = lead.replace("\r\n", "\n") + got.strip() + tail.replace("\r\n", "\n").replace("\r", "\n")
+    out = lead + got.strip() + tail
     if not got.strip() or "\t" in out or "\r" in out or "\n" in out and exe not in LINES or len(out) > 4000:
         return ""
     return out
@@ -230,17 +247,23 @@ def do(live, text: str, turn: int) -> None:
     how, _, asked = text.partition("\n")
     going = lambda: turn == live.turn and not s.HALT.is_set()
     h = live.front()
-    words, write, where = "", False, "marked"
+    asked_at = live.waits if live.waits and time.time() - live.waits[1] < 180 else None  # the clipboard when they were asked to copy
+    words, write, where, unread = "", False, "marked", None
     if time.time() - live.marked[0] < 90 and live.marked[2].strip():  # caught when the keys were pressed
         _, h, words, write = live.marked
         live.marked = (0.0, 0, "", False)
     else:
         try:
             words, write = marked(live, h)
+        except Unread as e:
+            unread = e
         except s.Stop as e:
             if "κωδικ" in str(e) or "password" in str(e):
                 raise  # any other reason: what they copied can still be meant
     if not words.strip():
+        said = re.search(r"αντεγραψα|copied", s.plain(asked))
+        if unread and not said and (not asked_at or asked_at[0] == s.u.GetClipboardSequenceNumber()):  # what lies on the clipboard is not what they marked
+            raise unread
         words, write, where = once.copied(), False, "copied"
         if not re.search(r"αντεγραψα|copied", s.plain(asked)) and time.time() - live.clip[1] > 600:  # something old on the clipboard is not what they mean
             words = ""
@@ -268,7 +291,10 @@ def do(live, text: str, turn: int) -> None:
         return live.answer(say(f"Έτοιμο: {f.name}, στα Έγγραφα, ClaudeDive", f"Ready: {f.name}, in Documents, ClaudeDive"))
     new = typed(got, words, s.exe(h)) if how in CHANGES and where == "marked" and write else ""
     if new and s.u.IsWindow(ctypes.c_void_p(h)):
-        now, still = marked(live, h)
+        try:
+            now, still = marked(live, h, True)
+        except s.Stop:
+            now, still = "", False
         if now == words and still:  # the same words are still marked: they are replaced, and nothing else
             try:
                 live.step(h, {"type": new})

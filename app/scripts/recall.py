@@ -35,7 +35,7 @@ def clean(rows) -> str:
     return " · ".join(out)[:2500]
 
 
-def address(h: int) -> str:
+def address(h: int) -> str | None:
     """What stands in the address line of a browser, without what comes after the question mark."""
     import direct
     try:
@@ -45,7 +45,9 @@ def address(h: int) -> str:
         return ""
     t = t if "://" in t else "https://" + t
     m = re.fullmatch(r"(https?://(?:[\w-]+\.)+[a-z]{2,}(?::\d+)?(?:/[^\s?#]*)?)(\?v=[\w-]{6,20})?.*", t, re.I)  # the number of a video is needed to find it again
-    if not m or __import__("sight").PRIVATE.search(s.plain(m[1])) or s.hush(m[1]):
+    if t != "https://" and (__import__("sight").PRIVATE.search(s.plain(t[:300])) or s.hush(t[:300])):
+        return None  # a page that is nobody's business
+    if not m:
         return ""
     if KEYS.search(m[1]) or any(len(p) > 18 and re.search(r"\d", p) and "-" not in p for p in m[1].split("/")[3:]):  # a link that is itself a key
         return "/".join(m[1].split("/")[:3])
@@ -99,7 +101,7 @@ class Watch(threading.Thread):
             return None
         cs = [c for c in items[:500] if not c["password"] and c["name"] and c["type"] in ("Text", "Document", "Hyperlink", "ListItem", "DataItem", "TabItem", "Header", "Edit", "Custom", "Group")]
         text, url = clean(c["name"] for c in cs), address(h) if s.exe(h) in s.BROWSERS else ""
-        if s.title(h) != title or sight.private(h, self.live.allowed("code")) or not (self.live.keep.get("agreed") or {}).get("recall"):  # another page came while it was read
+        if s.title(h) != title or sight.private(h, self.live.allowed("code")) or not (self.live.keep.get("agreed") or {}).get("recall") or url is None:  # another page came while it was read
             self.last = (0, "", 0.0)
             return None
         if self.rows and self.rows[-1]["title"] == title and self.rows[-1]["app"] == s.exe(h):

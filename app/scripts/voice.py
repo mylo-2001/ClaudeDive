@@ -1155,6 +1155,7 @@ class Live:
 
     sight = meeting = tour = None  # /live, /meeting and /tour while they are on
     marked, clip, pointed = (0.0, 0, "", False), (0, 0.0), None  # words caught by the keys; the clipboard's number and when it changed; where the mouse last rested
+    waits = None  # the clipboard's number when they were asked to press Ctrl+C
     fore = 0  # the last window of the person that was in front, not one of ClaudeDive's own
     given, way, watch, ptt = (0.0, []), None, None, 0.0  # dropped files; the way back of a command; the quiet thread; until when the words come from keys that were held
 
@@ -1175,15 +1176,15 @@ class Live:
     def front(self) -> int:
         """The window the person is in, and no other: never the next one when this may not be read."""
         h = s.u.GetForegroundWindow() or 0
-        if not h or s.exe(h) in ("python", "pythonw") or s.title(h) == "screen-copilot":
+        if not h or s.ours(h) or s.title(h) == "screen-copilot":
             h = self.fore if self.fore and s.u.IsWindowVisible(ctypes.c_void_p(self.fore)) and not s.u.IsIconic(ctypes.c_void_p(self.fore)) else 0
         return h
 
     def catch(self, h: int) -> None:
         """Ctrl+Alt+W: the marked words are read while their window still has the keyboard, then the field opens."""
         import picked
-        if not self.on:
-            s.HALT.clear()  # left from when it was closed; nothing runs now
+        if not self.busy:
+            s.HALT.clear()  # left from the last stop; nothing runs now
         try:
             words, write = picked.marked(self, h) if self.keep.get("agreed") else ("", False)
         except Exception as e:  # whatever it was, they get an answer
@@ -3429,11 +3430,11 @@ class Live:
             if self.button and catch and not words_ and not any(s.u.GetAsyncKeyState(k) & 0x8000 for k in (0x11, 0x12, 0x57)):  # when the keys are up again, or Ctrl+C would arrive as Ctrl+Alt+C
                 self.hand.submit(self.catch, catch)
                 catch = False
-            if words_ and not catch and s.exe(at_ := s.u.GetForegroundWindow() or 0) not in ("photoshop", "illustrator", "indesign", "python", "pythonw"):  # there these keys close every file
+            if words_ and not catch and s.exe(at_ := s.u.GetForegroundWindow() or 0) not in ("photoshop", "illustrator", "indesign") and not s.ours(at_):  # there these keys close every file
                 catch = at_
             if (at_ := s.u.GetForegroundWindow() or 0) != seen:
                 seen = at_
-                if at_ and s.exe(at_) not in ("python", "pythonw", "") and s.title(at_) != "screen-copilot":
+                if at_ and s.exe(at_) and not s.ours(at_) and s.title(at_) != "screen-copilot":
                     self.fore = at_
             if (n := s.u.GetClipboardSequenceNumber()) != self.clip[0]:
                 self.clip = (n, time.time() if self.clip[0] else 0.0)
@@ -3441,7 +3442,7 @@ class Live:
             s.u.GetCursorPos(ctypes.byref(p_))
             if (p_.x, p_.y) != rest[:2]:
                 rest = (p_.x, p_.y, time.time())
-            elif self.button and .4 < time.time() - rest[2] < .6 and s.exe(over := __import__("point").under(p_.x, p_.y)) not in ("python", "pythonw", ""):
+            elif self.button and .4 < time.time() - rest[2] < .6 and s.exe(over := __import__("point").under(p_.x, p_.y)) and not s.ours(over):
                 self.pointed = (p_.x, p_.y, time.time(), over)
             held = keys
             while not self.typed.empty():

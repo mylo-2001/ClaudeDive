@@ -349,6 +349,34 @@ class GUI(ctypes.Structure):
     _fields_ = [("n", w.DWORD), ("flags", w.DWORD), ("active", ctypes.c_void_p), ("focus", ctypes.c_void_p), ("rest", ctypes.c_void_p * 4), ("caret", w.RECT)]
 
 
+def ours(h: int) -> bool:
+    """A window of ClaudeDive itself: of this process or of one it started. Another Python program is a program like every other."""
+    class ENTRY(ctypes.Structure):
+        _fields_ = [("size", ctypes.c_ulong), ("use", ctypes.c_ulong), ("pid", ctypes.c_ulong), ("heap", ctypes.c_size_t), ("mod", ctypes.c_ulong), ("threads", ctypes.c_ulong),
+                    ("parent", ctypes.c_ulong), ("base", ctypes.c_long), ("flags", ctypes.c_ulong), ("name", ctypes.c_wchar * 260)]
+    if not h or exe(h) not in ("python", "pythonw"):
+        return False
+    pid, me = pid_of(h), os.getpid()
+    if pid == me:
+        return True
+    k.CreateToolhelp32Snapshot.restype = ctypes.c_void_p
+    snap = ctypes.c_void_p(k.CreateToolhelp32Snapshot(2, 0))
+    up, e = {}, ENTRY()
+    e.size = ctypes.sizeof(ENTRY)
+    try:
+        more = k.Process32FirstW(snap, ctypes.byref(e))
+        while more:
+            up[e.pid] = e.parent
+            more = k.Process32NextW(snap, ctypes.byref(e))
+    finally:
+        k.CloseHandle(snap)
+    for _ in range(4):  # python.exe of an environment starts the real one
+        pid = up.get(pid, 0)
+        if pid == me:
+            return True
+    return False
+
+
 def focus(h: int) -> int:
     """The part of a window that gets the keyboard."""
     g = GUI(ctypes.sizeof(GUI))
