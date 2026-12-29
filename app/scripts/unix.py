@@ -39,7 +39,7 @@ import waves  # noqa: E402
 from rules import PRIVATE, SHUT, Stop, hush, plain  # noqa: E402
 
 say = lang.say
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 SHOWN = {".html", ".htm", ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".txt", ".md", ".csv", ".json", ".mp4", ".mov", ".webm", ".mkv", ".mp3", ".wav", ".docx", ".xlsx", ".pptx", ".odt", ".ods"}  # what one press may open
 SORT = """You get one wish of a person to an assistant on their computer. Answer ONLY one line of JSON, nothing else:
 {"kind": "ask", "text": "the wish, complete, in the words of the person"}

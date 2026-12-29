@@ -1,5 +1,14 @@
 # Changes
 
+## 1.0.2
+
+**Corrected: buttons that were pressed without a question**
+- Buttons such as "Make payment", "Überweisen" or "Εξόφληση" are now left to the person. "Reply", "Remove", "Σβήσιμο" and similar words in seven languages ask first. Until 1.0.1 ClaudeDive could press them without asking when they came up in a job.
+- Names of buttons are read as a person sees them: invisible letters and words written together no longer hide a "Pay" or a "Delete".
+- In the hidden browser a long name frees only a real link to another page, not something that is only called a link.
+
+Everybody who has an older version should update: say "update", or type `/update`.
+
 ## 1.0.1
 
 **Corrected**

@@ -12,7 +12,7 @@ import time
 import urllib.parse
 
 import chrome
-from rules import HARD, RISKY, VAGUE, hush, plain
+from rules import HARD, RISKY, VAGUE, even, hush, plain, read
 
 STEPS, LONG = 45, 900
 RULES = """You do a job for a person in a browser of your own that nobody sees. You get a picture of the page, its title and address, a numbered list of what can be used, and the start of its text.
@@ -91,18 +91,19 @@ SENDS = re.compile(r"\b(?:book|reserve|subscribe|unsubscribe|register|sign ?up|j
 
 def why(thing: dict, page: dict, wrote: dict | None = None) -> tuple[str, bool]:
     """(name, never): what a press may do that cannot be taken back. never: the person does that alone."""
-    name = plain(thing["name"])
-    if thing["kind"] in ("text", "search", "searchbox", "textbox", "textarea", "email", "tel", "checkbox", "radio", "option") and thing.get("own") and not HARD.search(name):
+    name, ways = plain(even(thing["name"])), read(thing["name"])
+    if thing["kind"] in ("text", "search", "searchbox", "textbox", "textarea", "email", "tel", "checkbox", "radio", "option") and thing.get("own") and not HARD.search(ways):
         return "", False
-    if RISKY.search(name):
+    if RISKY.search(ways):
         if re.fullmatch(r"(?:submit )?(?:search|αναζητηση|suche|buscar|rechercher|cerca|pesquisar)\W*(?:submit)?", name):
             return "", False
-        if thing["kind"] == "link" and len(name) > 28 and not thing.get("form"):  # a headline that has such a word in it
+        other = urllib.parse.urldefrag(thing.get("href") or page["url"])[0] != urllib.parse.urldefrag(page["url"])[0]
+        if thing["kind"] == "link" and thing.get("own") and other and len(name) > 28 and not thing.get("form") and not (wrote and HARD.search(ways)):  # a real link to another page: a headline that has such a word in it
             return "", False
-        return thing["name"], bool(HARD.search(name))
+        return thing["name"], bool(HARD.search(ways))
     if VAGUE.fullmatch(name) and thing.get("form") and re.search(r"checkout|payment|πληρωμ|register|sign.?up|εγγραφ", plain(page["url"] + " " + page["title"])):
         return f"{thing['name']} ({page['title'][:50]})", True
-    if SENDS.search(name) and not thing.get("own"):
+    if SENDS.search(ways) and not thing.get("own"):
         return thing["name"], False
     if wrote and not thing.get("own"):  # only real links and real fields are free; what a page calls a "tab" may be anything
         return thing["name"] or "?", False  # whatever the button is called: what was written would leave now

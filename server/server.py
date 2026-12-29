@@ -32,7 +32,7 @@ from rules import hush
 DATA = Path(os.environ.get("CLAUDEDIVE_DATA", "/data"))
 WEB = os.environ.get("CLAUDEDIVE_BROWSER", "http://web:8788")  # "here": this computer, without the second container
 MODEL = os.environ.get("CLAUDEDIVE_MODEL", "sonnet")
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 UNSIGNED = "Claude did not answer. Is this server signed in? docker compose exec brain claude"
 KINDS, BIG, KEEP, MOST = ("ask", "web", "site", "video"), 2_000_000_000, 60, 30
 ID = re.compile(r"[0-9]{10}-[0-9a-f]{8}")

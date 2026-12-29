@@ -912,7 +912,7 @@ def control(h: int, spoken: str) -> tuple[list[int], dict]:
     if not best or best[0][0] < 0.68:
         raise s.Stop(say(f"Δεν βρίσκω «{spoken}»", f"No '{spoken}' here"))
     c = best[0][2]
-    if (why := s.risky(h, c, items)) and s.HARD.search(s.plain(why)):
+    if (why := s.risky(h, c, items)) and s.HARD.search(s.read(why)):
         x, y, _, _ = s.rect(h)
         s.draw([{"kind": "circle", "at": [c["rect"][0] + x, c["rect"][1] + y, *c["rect"][2:]],
                  "text": say("Αυτό πάτα το εσύ, αν το θέλεις", "Press this yourself, if you want it")}], 6)

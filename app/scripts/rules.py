@@ -19,12 +19,35 @@ HARD = re.compile(  # of the risky ones, what the person always presses alone, e
     r"\b(pay|buy|purchase|order|transfer|accept|agree|sign|install|uninstall|format|reset|"
     r"payer|acheter|commander|accepter|kaufen|bestellen|bezahlen|akzeptieren|zustimmen|pagar|comprar|aceptar|paga|acquista|compra|ordina|accetta|aceitar)\b"
     r"|πληρωμ|πληρωσ|αγορ|παραγγελ|μεταφορ|αποδοχ|συμφων|υπογραφ|εγκαταστασ|μορφοποιησ|επαναφορ")
+HARD = re.compile(HARD.pattern + r"|\b(?:payments?|paying|purchas\w+|charge|checkout|withdraw\w*|deposit|uberweis\w*|\w*zahlung\w*|bezahl\w*|abheben|paiements?|virement|retirer de l.argent|pagos?|transferir|transferencia|pagament\w+|bonifico|trasferisci|preleva)\b|χρεωσ|εξοφλ|αναληψ|καταθεσ|καταθετ")
+RISKY = re.compile(RISKY.pattern + "|" + HARD.pattern + r"|\b(?:reply|forward|trash|wipe|removal|deleting|erasing|versend\w*|verschick\w*|antworten|weiterleit\w*|entfern\w*|verwerf\w*|repondre|transferer|retirer|jeter|responder|reenviar|quitar|descartar|borrar|rispondi|inoltra|rimuov\w*|elimin\w*|scarta|encaminhar|remover|apagar|descartar)\b|σβησ|σβην|καταργ|απαντησ|προωθησ|απορριψ|εκκαθαρ|αφαιρ")
 VAGUE = re.compile(r"(ok|yes|continue|next|apply|ναι|οκ|συνεχεια|εφαρμογη|ενταξει)\W*")  # its meaning is in the text around it
 
 
 def plain(t: str) -> str:
     """Lower case without accents, one letter for one letter, final sigma as sigma."""
     return "".join(unicodedata.normalize("NFD", c)[0].lower() for c in t).replace("ς", "σ")
+
+
+UNSEEN = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u3164\uffa0\ufe00-\ufe0f\U000e0000-\U000e0fff]")  # letters without a shape, beside the classes Cf and Cc
+
+
+def even(t: str, gap: str = "") -> str:
+    """Without letters that cannot be seen and marks over letters, and with plain spaces and dashes: the rules look at what a person would read. gap: what stands in their place."""
+    out = []
+    for c in unicodedata.normalize("NFKC", UNSEEN.sub("\u200b", t)):
+        k = unicodedata.category(c)
+        out.append(" " if k == "Zs" else "-" if k == "Pd" else gap if k in ("Cf", "Cc") and c not in "\n\t" else "" if k in ("Mn", "Me") else c)
+    return "".join(out)
+
+
+def ways(t: str) -> list[str]:
+    """All ways to read a label, for the rules that search in it: "Pay|Now" with something unseen between is one word or two, and PayNow is two."""
+    return list(dict.fromkeys(plain(x) for x in (even(t), even(t, " "), re.sub(r"(?<=[^\W\d_])(?=[A-ZΑ-Ω][a-zα-ω])", " ", even(t)))))
+
+
+def read(t: str) -> str:
+    return " \n ".join(ways(t))
 
 
 HUSH = re.compile(r"passw|passcode|passphrase|κωδικ\w*(?! ?(?:\w+ )?(?:παραγγελ|προιοντ|αποστολ|εκπτωσ|κουπον))|συνθηματικ|\bpins?\b|\bcv[vc]2?\b|\b[th]?otp\b|\b2fa\b|secret|credential|(?:api|private|access|recovery|security)[ _-]?(?:key|code)|token|\biban\b"

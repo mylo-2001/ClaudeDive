@@ -34,7 +34,7 @@ if sys.platform != "win32":  # everything below talks to Windows itself
     import system
     sys.exit(system.sorry(system.other()))
 import lang
-from rules import HARD, HUSH, KEYLIKE, RISKY, VAGUE, hush, plain  # noqa: F401 - also used as screen.plain and so on
+from rules import HARD, HUSH, KEYLIKE, RISKY, VAGUE, even, hush, plain, read  # noqa: F401 - also used as screen.plain and so on
 
 u, k, g = ctypes.windll.user32, ctypes.windll.kernel32, ctypes.windll.gdi32
 u.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
@@ -81,11 +81,11 @@ def risky(h: int, c: dict, items: list[dict]) -> str:
         return ""  # a row like "Order 5" is data, not a button that orders
     if film and c["type"] in ("Hyperlink", "Image") and plain(c["name"]) == plain(film) and exe(h) == "msedge" and "netflix" in plain(title(h)):
         return ""  # the picture of the film the person just chose: "Made to order" is its title
-    if RISKY.search(plain(c["name"])):
+    if RISKY.search(read(c["name"])):
         return f"'{c['name']}'"
-    if VAGUE.fullmatch(plain(c["name"])) and len(items) < 60:
+    if VAGUE.fullmatch(plain(even(c["name"]))) and len(items) < 60:
         for t in [title(h), *(i["name"] for i in items if i["type"] in ("Text", "Window", "Pane", "Group"))]:
-            if RISKY.search(plain(t)):
+            if RISKY.search(read(t)):
                 return f"'{c['name']}' under '{t[:80]}'"
     return ""
 
@@ -115,11 +115,11 @@ def guard(h: int, c: dict | None, items: list[dict], target, approved) -> None:
                   and i["rect"][1] <= y < i["rect"][1] + i["rect"][3]]
     for i in under:
         if why := risky(h, i, items):
-            about = " ".join([why, *(t["name"] for t in items)] if re.search(r"confirm|επιβεβαιωσ", plain(why)) else [why])
-            if approved is True or approved == why and not HARD.search(plain(about)):
+            about = " ".join([why, *(t["name"] for t in items)] if re.search(r"confirm|επιβεβαιωσ", read(why)) else [why])
+            if approved is True or approved == why and not HARD.search(read(about)):
                 return
             msg = f"{why} may be hard to undo: ask the person, then add \"approved\": true"
-            raise Stop(msg) if HARD.search(plain(about)) else Ask(msg, why)
+            raise Stop(msg) if HARD.search(read(about)) else Ask(msg, why)
     buttons = [i for i in under if i["type"] in CLICKABLE]
     if exe(h) in BROWSERS and buttons and not any(i["name"].strip() for i in buttons) and not approved \
             and not (time.time() < game and re.match(r"τριλιζα|tic.?tac|ναρκαλιευτησ|minesweeper|solitaire|πασιεντζα", plain(title(h)))):
