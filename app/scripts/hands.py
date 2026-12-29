@@ -271,7 +271,7 @@ class Linux:
 
 
 class Mac:
-    page = False
+    page, prompt = False, True
     BUTTONS = {"AXButton", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton", "AXLink", "AXDisclosureTriangle", "AXTab"}
     FIELDS, TEXTS = {"AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"}, {"AXStaticText", "AXHeading"}
 
@@ -279,7 +279,7 @@ class Mac:
         self.shut = shut
         import ApplicationServices as ax
         self.ax = ax
-        if not ax.AXIsProcessTrustedWithOptions({"AXTrustedCheckOptionPrompt": True}):
+        if not ax.AXIsProcessTrustedWithOptions({"AXTrustedCheckOptionPrompt": self.prompt}):
             raise Stop(say("Το Mac θέλει πρώτα το δικό σου «ναι»: Ρυθμίσεις συστήματος, Απόρρητο, Προσβασιμότητα, και άνοιξε το ClaudeDive. Μετά πες το ξανά.", "The Mac wants your yes first: System Settings, Privacy, Accessibility, and switch ClaudeDive on. Then say it again."))
         self.app = ax.AXUIElementCreateApplication(pid)
         ax.AXUIElementSetMessagingTimeout(self.app, 1.5)

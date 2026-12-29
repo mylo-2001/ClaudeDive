@@ -53,13 +53,28 @@ def _window(d, h):
     return d.create_resource_object("window", h)
 
 
+def _pid(d, win):
+    """What the window says of itself, else what the X server knows of the program that made it: old programs say nothing."""
+    ids = _prop(d, win, "_NET_WM_PID")
+    if len(ids):
+        return int(ids[0])
+    try:
+        from Xlib.ext import res
+        for x in d.res_query_client_ids([{"client": win.id, "mask": res.LocalClientPIDMask}]).ids:
+            if len(x.value):
+                return int(x.value[0])
+    except Exception:  # an X server without this part, or the window is gone
+        pass
+    return 0
+
+
 def _app(d, win):
     # Filter before reading a title. Do not reconnect to X for each window.
-    ids = _prop(d, win, "_NET_WM_PID")
-    if not len(ids):
+    pid = _pid(d, win)
+    if not pid:
         return "?"
     try:
-        return Path(os.readlink(f"/proc/{int(ids[0])}/exe")).name.lower()
+        return Path(os.readlink(f"/proc/{pid}/exe")).name.lower()
     except OSError:
         return "?"
 
@@ -216,8 +231,7 @@ class X11(ReadOnly):
 
     def pid_of(self, h):
         with _display() as d:
-            ids = _prop(d, _window(d, h), "_NET_WM_PID")
-            return int(ids[0]) if len(ids) else 0
+            return _pid(d, _window(d, h))
 
     def exe(self, h):
         with _display() as d:

@@ -18,6 +18,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 HERE, MAC = Path(__file__).resolve().parent, sys.platform == "darwin"
 KEEP = Path.home() / ("Library/Application Support/ClaudeDive" if MAC else ".local/share/claudedive-data")  # not below ~/.claude: there Claude Code writes only after a yes
@@ -37,7 +38,6 @@ try:
 except ModuleNotFoundError:
     if os.name != "nt":
         raise
-    from types import SimpleNamespace
     server = SimpleNamespace(KINDS=(), DO={})  # Windows never runs this file; an update there only loads it, and has no server folder
 import surf  # noqa: E402
 import talks  # noqa: E402
@@ -46,7 +46,7 @@ import stream  # noqa: E402
 from rules import PRIVATE, SHUT, Stop, hush, plain  # noqa: E402
 
 say = lang.say
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 SHOWN = {".html", ".htm", ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".txt", ".md", ".csv", ".json", ".mp4", ".mov", ".webm", ".mkv", ".mp3", ".wav", ".docx", ".xlsx", ".pptx", ".odt", ".ods"}  # what one press may open
 SORT = """You get one wish of a person to an assistant on their computer. Answer ONLY one line of JSON, nothing else:
 {"kind": "ask", "text": "the wish, complete, in the words of the person"}
@@ -234,6 +234,27 @@ def look(j: dict) -> str:
     if setting("look") and not closed(d.title(h), d.exe(h), d.names(h)):
         spot(d, h, part, word, 9)
     return said
+
+
+def front_picture(most: int) -> bytes:
+    """One picture of the window in front, for /table. The same rules as for looking."""
+    from backends.base import Stop as Refused
+    if not setting("look"):
+        raise Stop(say("Άνοιξε το «Ένα παράθυρο που διαλέγεις» στις άδειες και πες το ξανά", "Turn on “A window you choose” in the permissions and say it again"))
+    d, w = reader(), ahead()
+    if not w:
+        raise Stop(say("Δεν κοιτάω το παράθυρο που είναι μπροστά. Πάτα πρώτα αυτό με τον πίνακα.", "I do not look at the window in front. Click the one with the table first."))
+    try:
+        h = w["id"]
+        im = d.picture(h).convert("RGB")
+        if not setting("look") or closed(d.title(h), d.exe(h), d.names(h)):
+            raise Stop(say("Αυτό το παράθυρο δεν το κοιτάζω.", "I do not look at this window."))
+    except Refused as e:
+        raise Stop(say("Δεν πρόλαβα να δω το παράθυρο: ", "I could not see the window: ") + str(e)[:200]) from None
+    im.thumbnail((most, most))
+    b = io.BytesIO()
+    im.save(b, "PNG")
+    return b.getvalue()
 
 
 def eyes(j: dict) -> str:
@@ -428,8 +449,12 @@ def rights() -> list[dict]:
     return [{"id": "look", "on": has.get("look") is True, "name": say("Ένα παράθυρο που διαλέγεις", "A window you choose"), "about": texts()["may2"]},
             {"id": "hands", "on": has.get("hands") is True, "name": say("Να δουλεύω σε ένα πρόγραμμα", "To work in a program"), "about": texts()["mayd2"]},
             {"id": "mic", "on": has.get("mic") is True, "name": say("Μικρόφωνο", "Microphone"), "about": say("Μία πρόταση κάθε φορά που πατάς το κουμπί.", "One sentence each time you press the button.")},
+            {"id": "always", "on": has.get("always") is True and has.get("mic") is True, "name": say("Να ακούω συνέχεια", "Listen all the time"), "about": say("Χωρίς να πατάς: πες «Claude» και μετά τι θέλεις. Το μικρόφωνο μένει ανοιχτό όσο τρέχω, και στο ζωάκι ανάβει ένα φωτάκι. Τα λόγια διαβάζονται σε αυτόν τον υπολογιστή, και όσα δεν αρχίζουν με «Claude» ξεχνιούνται αμέσως.", "Without a press: say “Claude” and then what you want. The microphone stays open while I run, and a small light on the creature says so. The words are read on this computer, and what does not begin with “Claude” is forgotten at once.")},
             {"id": "tv", "on": has.get("tv") is True, "name": say("Τηλεόραση", "TV"), "about": say("Τηλεχειριστήριο για Google TV και Android TV στο ίδιο wifi. Η τηλεόραση δείχνει μία φορά έναν κωδικό.", "A remote for Google TV and Android TV in the same wifi. The TV shows a code once.")},
             {"id": "skills", "on": has.get("skills") is True, "name": say("Τα skills μου", "My skills"), "about": say("Διαβάζω τα skills του Claude Code σου και δουλεύω με όποιο ζητήσεις. Οι δικές τους εντολές δεν τρέχουν.", "I read the skills of your Claude Code and work with the one you ask for. Their own commands do not run.")},
+            {"id": "code", "on": has.get("code") is True, "name": "Claude Code", "about": say("Για /πλάνο, /στόχο, /συνέχεια, /διόρθωσε, /plugin και /remote. Ανοίγει σε δικό του παράθυρο και ρωτάει για κάθε άδεια εκεί.", "For /plan, /goal, /continue, /fix, /plugin and /remote. It opens in a window of its own and asks for each permission there.")},
+            {"id": "links", "on": has.get("links") is True, "name": say("Συνδέσεις και αναζήτηση", "Connections and search"), "about": say("Mail, ημερολόγιο και ό,τι σύνδεσες στο Claude ή με /mcp. Διαβάζω ελεύθερα. Πριν στείλω, αλλάξω ή ξοδέψω κάτι, βλέπεις τα ακριβή λόγια και λες ναι.", "Mail, calendar and what you connected in Claude or with /mcp. I read freely. Before I send, change or spend something you see the exact words and say yes.")},
+            {"id": "recall", "on": has.get("recall") is True, "name": say("Μνήμη οθόνης", "Memory of the screen"), "about": say("Τίτλοι και λέξεις από τα παράθυρα των τελευταίων 2 ωρών, για το /είδα. Μένουν μόνο στη μνήμη· όταν ρωτάς με /είδα, όσα ταιριάζουν πάνε στο Claude. Κωδικοί, mail, τράπεζες και ιδιωτικά παράθυρα μένουν έξω.", "Titles and words of the windows of the last 2 hours, for /seen. They stay only in memory; when you ask with /seen, the ones that fit go to Claude. Passwords, mail, banks and private windows are left out.")},
             {"id": "booth", "on": has.get("booth") is True, "name": name, "about": say("Το ανοίγω όταν λες «άνοιξε την κάμερα». Τις φωτογραφίες τις βγάζεις εσύ, και μένουν στη δική του συλλογή.", "I open it when you say “open the camera”. You take the pictures, and they stay in its own gallery.") if at else say("Δεν βρήκα πρόγραμμα κάμερας. Στο κατάστημα του συστήματός σου υπάρχει το Cheese ή το Snapshot.", "I found no camera program. The software centre of your system has Cheese or Snapshot.")},
             {"id": "pet", "on": has.get("pet") is not False, "name": say("Το ζωάκι στην οθόνη", "The creature on the desktop"), "about": say("Κάθεται όπου το αφήσεις. Πάτησέ το και μίλα: ό,τι ακούσω το δείχνω και ξεκινάω σε 2 δευτερόλεπτα, εκτός αν το ξαναπατήσεις.", "It sits where you leave it. Press it and speak: I show what I heard and start after 2 seconds, unless you press it again.")},
             {"id": "effects", "on": has.get("effects") is not False, "name": say("Εφέ στην οθόνη", "Effects on the screen"), "about": say("Η σταγόνα δίπλα στο ποντίκι, το ζωάκι και η κάρτα με την απάντηση.", "The drop beside the mouse, the creature and the card with the answer.")},
@@ -461,6 +486,10 @@ def commands_parse(text: str):
 def sort(text: str) -> dict:
     """Which kind of job this is. A command says it itself."""
     text = re.sub(r"^/(?:αδειες|άδειες|ρυθμισεις|ρυθμίσεις)\b", "/permissions", re.sub(r"^/(?:καμερα|κάμερα)\b", "/camera", text, flags=re.I), flags=re.I)
+    import look as looks
+    if m := re.match(r"/look\s+(\S.*)", text, re.I):
+        if len(m[1].split()) < 5 and looks.understand(m[1]):  # "/look night" is about ClaudeDive, "/look what is this" about a window
+            text = "/theme " + m[1]
     if m := re.match(r"/(ask|web|site|video|look|live|do|battle|routines?|score|effects|permissions?|booth|camera)\b\s*", text, re.I):
         kind = {"routines": "routine", "permission": "rights", "permissions": "rights", "effects": "rights", "camera": "booth"}.get(m[1].lower(), m[1].lower())
         if kind != "routine" or len(text) == m.end():
@@ -600,12 +629,12 @@ class App:
         self.page, self.q, self.files, self.last, self.wish = tell, queue.Queue(), [], "", None
         self.win, self.eyes, self.doing = NoPage(), False, {}
         self.waves = waves.Waves(settings().get("effects") is not False)
-        self.ear, self.deaf, self.one = threading.Event(), False, threading.Lock()
-        self.strict = self.dry = False
+        self.ear, self.deaf, self.one, self.open = threading.Event(), False, threading.Lock(), threading.Event()  # open: the ear of attend()
+        self.strict = self.dry = self.again = False
         self.wish_kind, self.asked, self.count = "look", {}, 0
         SURE[0] = self.sure
         server.WISHES[0] = lambda j: "" if j.get("strict") is True else __import__("ruled").always(deck.Live.keep)
-        MARK[0], POINT[0], LIFT[0] = lambda marks, long: self.waves.mark(marks, long), lambda x, y: self.waves.point(x, y), lambda: self.waves.lift()
+        MARK[0], POINT[0], LIFT[0] = lambda marks, long: self.waves.mark(marks, long), lambda x, y: self.waves.point(x, y, deck.Live.keep.get("speed") or 3.0), lambda: self.waves.lift()
         server.EYE[0] = lambda: self.waves.hole()
         import shown  # it needs what deck.install puts there
         REEL[0], self.full = shown.Reel(), shown.Full(self)
@@ -688,7 +717,7 @@ class App:
             return self.waves.leave()
         at = has.get("pet_sit")
         self.waves.stay(at if isinstance(at, list) and len(at) == 2 and all(type(v) is int for v in at) else None, self.touched)
-        self.waves.pet(rows=words())
+        self.waves.pet(rows=words(), awake=setting("mic") and setting("always") and not ear.missing(SPEECH))
 
     def touched(self, x: dict) -> None:
         if x.get("k") == "tap":
@@ -784,15 +813,17 @@ class App:
         if ear.missing(SPEECH) or not setting("mic"):
             return self.listen()
         text = self.listen(aloud=True)
-        if not text:
-            return None
+        return self.said(text) if text else None
+
+    def said(self, text: str, still=lambda: True) -> None:
+        """It is shown for a moment, and then it is done."""
         self.waves.pet(field=False)
         self.waves.pet(say=f"«{text}»" if lang.CODE != "en" else f"“{text}”", **{"for": 3.2})
         self.calls.set()
         end = time.time() + 2
         while time.time() < end and self.calls.is_set():
             time.sleep(.03)
-        if not self.calls.is_set() or not setting("mic"):
+        if not self.calls.is_set() or not setting("mic") or not still():
             self.calls.clear()
             return self.waves.pet(say=say("Εντάξει, το αφήνω.", "All right, I leave it."), mood="")
         self.calls.clear()
@@ -804,6 +835,79 @@ class App:
             self.loud = False
             self.waves.pet(say=str(e), mood="stop")
         return None
+
+    def hello(self, text: str) -> None:
+        """A word that nobody asked for: only at the creature, never over work or a game."""
+        import modes
+        if self.waves.here() and modes.now(deck.Live) != "gaming" and not any(j["state"] == "works" for j in list(server.JOBS.values())):
+            self.waves.pet(say=text)
+
+    def shy(self, on: bool) -> None:
+        """/mode gaming: the creature goes and the microphone closes, until it is called again."""
+        if on:
+            return self.beside(self.pet)
+        self.open.set()
+        self.waves.leave()
+
+    def renew(self) -> None:
+        """Another language or version: it closes and opens again by itself, after the words were read."""
+        def go() -> None:
+            time.sleep(4)
+            self.again = self.over = True
+        threading.Thread(target=go, daemon=True).start()
+
+    def attend(self) -> None:
+        """The microphone stays open while its two switches are on. Everything is read on this computer; only what is said to "Claude" is kept, the rest is forgotten at once."""
+        on = lambda: setting("mic") and setting("always") and not self.over and self.waves.here()  # without the creature nothing would say that the microphone is open, and nobody could take a wish back
+        while not self.over:
+            if not on() or ear.missing(SPEECH):
+                time.sleep(.4)
+                continue
+            self.open, reader, near = threading.Event(), None, 0.0
+            try:
+                reader = ear.Reader(SPEECH, lang.SPEECH)
+                self.waves.pet(awake=True)
+                for pcm in ear.ever(self.open, going=on):
+                    if not on():
+                        break
+                    if self.one.locked():  # they pressed: that sentence is heard there
+                        continue
+                    try:
+                        text = reader.ask(pcm)
+                    except ear.Trouble as e:
+                        if str(e) == "nothing":
+                            continue
+                        raise
+                    rest = ear.named(text)
+                    if rest is None:
+                        if time.time() > near:
+                            continue
+                        rest = text
+                    near = 0.0
+                    if not on() or self.one.locked():
+                        continue
+                    if not re.search(r"\w", rest):  # only the name: what comes next is meant for it
+                        near = time.time() + 8
+                        self.waves.pet(say=say("Ναι;", "Yes?"), mood="listen", **{"for": 3})
+                    elif re.fullmatch(r"(?:σταματα να ακουσ|μην ακουσ|κλεισε το μικροφωνο|stop listening|do not listen|don'?t listen|close the microphone)(?: .{0,12})?", plain(rest).strip(" .!")):
+                        self.hear({"k": "right", "id": "always", "on": False})
+                        self.waves.pet(say=say("Δεν ακούω πια. Το ανοίγεις από τις /άδειες.", "I stopped listening. Turn it on again in /permissions."), **{"for": 6})
+                    elif re.fullmatch(r"(?:σταματα|σταματησε|στοπ|ακυρο|stop|cancel|halt|arrete|para|basta|ferma|stopp)", plain(rest).strip(" .!")):
+                        self.calls.clear()
+                        for n in [n for n, j in list(server.JOBS.items()) if j["state"] in ("works", "waits")]:
+                            server.stop(n)
+                    elif not self.calls.is_set():
+                        self.beside(self.said, rest, on)
+            except ear.Trouble as e:
+                if on():
+                    self.waves.pet(say=say("Δεν έχω ήχο από το μικρόφωνο. Δοκιμάζω ξανά σε λίγο.", "I get no sound from the microphone. I try again in a while.") if str(e) in ("none", "closed") else say("Η ανάγνωση της φωνής σταμάτησε. Δοκιμάζω ξανά σε λίγο.", "Reading the voice stopped. I try again in a while."), mood="stop")
+                    end = time.time() + 20
+                    while on() and time.time() < end and not self.open.is_set():
+                        time.sleep(.3)
+            finally:
+                self.open.set()
+                reader and reader.close()
+                self.waves.pet(awake=False)
 
     def effects(self) -> None:
         """They were turned on or off."""
@@ -964,11 +1068,9 @@ class App:
 
     def listen(self, yes: bool = False, aloud: bool = False) -> str | None:
         """One sentence from the microphone into the field, where it is never sent by itself. aloud: it was the creature that was pressed, and it gets the words."""
-        if ear.NONE:
-            raise Stop(say("Σε Mac με επεξεργαστή Intel δεν υπάρχουν έτοιμα τα κομμάτια που διαβάζουν τη φωνή. Εδώ γράψε μου.", "For Macs with an Intel processor there are no ready-made parts that read the voice. Type to me here."))
         need = ear.missing(SPEECH)
         if not yes and (need or not setting("mic")):
-            return self.tell({"k": "may_hear", "size": (say("Την πρώτη φορά κατεβάζω 190 MB: το μοντέλο ομιλίας από το huggingface.co και τα κομμάτια του από το PyPI.", "The first time I download 190 MB: the speech model from huggingface.co and its parts from PyPI.")
+            return self.tell({"k": "may_hear", "size": (say(f"Την πρώτη φορά κατεβάζω {ear.ALL // 10**6} MB: το μοντέλο ομιλίας από το huggingface.co και τα κομμάτια του από το PyPI.", f"The first time I download {ear.ALL // 10**6} MB: the speech model from huggingface.co and its parts from PyPI.")
                                                          if "model" in need else say("Κατεβάζω πρώτα 10 MB από το PyPI, τα κομμάτια που διαβάζουν τη φωνή.", "First I download 10 MB from PyPI, the parts that read the voice.")) if need else ""})
         if not self.one.acquire(blocking=False):
             return None
@@ -1087,17 +1189,35 @@ class App:
         elif k == "window" and type(x.get("id")) is int and self.wish:
             (wish, self.wish), (strict, self.strict), (dry, self.dry) = (self.wish, None), (self.strict, False), (self.dry, False)
             self.beside(lambda: begin(self.wish_kind, wish, window=x["id"], strict=strict, dry=dry))
-        elif k == "right" and i in ("look", "hands", "mic", "tv", "skills", "booth", "pet", "effects", "splash"):
+        elif k == "right" and i in ("look", "hands", "mic", "always", "tv", "skills", "code", "links", "recall", "booth", "pet", "effects", "splash"):
             private()
-            server.write(KEEP / "settings.json", json.dumps({**settings(), i: x.get("on") is True, **({"film": x.get("on") is True} if i == "hands" else {})}))  # film: the yes was given to the text that names the pictures
+            if i == "always" and x.get("on") is True and (ear.missing(SPEECH) or not setting("mic")):  # the yes to the microphone and to its download comes first
+                self.tell({"k": "rights", "all": rights()})
+                self.tell({"k": "note", "text": say("Πάτα πρώτα μία φορά το μικρόφωνο και πες μου κάτι. Μετά το ανοίγεις εδώ.", "First press the microphone once and say something. Then turn this on here.")})
+                return None
+            server.write(KEEP / "settings.json", json.dumps({**settings(), i: x.get("on") is True, **({"always": False} if i == "mic" and x.get("on") is not True else {}), **({"film": x.get("on") is True} if i == "hands" else {})}))  # film: the yes was given to the text that names the pictures
             if x.get("on") is not True:  # what runs with it ends now
-                ends = {"hands": lambda j: j["kind"] == "do", "look": lambda j: j["kind"] in ("look", "live"), "skills": lambda j: j.get("uses") == "skills"}.get(i, lambda j: False)
+                ends = {"hands": lambda j: j["kind"] == "do", "look": lambda j: j["kind"] in ("look", "live") or j.get("uses") == "recall", "recall": lambda j: j.get("uses") == "recall", "skills": lambda j: j.get("uses") == "skills", "links": lambda j: j.get("uses") == "links", "code": lambda j: j.get("uses") == "code"}.get(i, lambda j: False)
                 for n in [n for n, j in list(server.JOBS.items()) if ends(j) and j["state"] in ("works", "waits")]:
                     server.stop(n)
+                if i in ("recall", "look") and getattr(self, "guard", None):
+                    self.guard.forget()
                 if i == "mic":  # a meeting looks at the switch itself
                     self.deaf = True
                     self.ear.set()
                     self.calls.clear()
+                if i in ("mic", "always"):
+                    self.open.set()
+                    self.calls.clear()
+                if i == "code":  # whoever has the phone loses this computer at once
+                    def far() -> None:
+                        import works
+                        try:
+                            if works.remote_off():
+                                self.tell({"k": "note", "text": say("Έκλεισε και το Remote Control.", "Remote Control was closed too.")})
+                        except (Stop, OSError, subprocess.SubprocessError) as e:
+                            self.tell({"k": "note", "text": str(e)})
+                    threading.Thread(target=far, daemon=True).start()
             if i == "pet":
                 keep(pet_away=0)
                 self.beside(self.pet)
@@ -1176,9 +1296,14 @@ def window() -> int:
     deck.HOST.replay = lambda: sys.modules["shown"].again(app.waves, setting("look"), REEL[0])
     deck.HOST.effects, deck.HOST.speech = lambda: app.waves.on, SPEECH
     deck.HOST.task = lambda kind, what, strict: app.beside(app.do, {"kind": kind, "text": what, "strict": strict}, [])
+    deck.HOST.again, deck.HOST.picture, deck.HOST.pet = app.renew, front_picture, app.shy
+    import guard
+    app.guard = deck.HOST.guard = guard.Guard(SimpleNamespace(keep=deck.Live.keep, hello=app.hello), reader, closed, setting, app.hello, None)
+    app.guard.start()
     deck.HOST.sure, deck.HOST.fill, deck.HOST.rights = app.sure, app.fill, lambda: app.tell({"k": "rights", "all": rights()})
     app.dive()
     app.pet()
+    threading.Thread(target=app.attend, daemon=True).start()
     if WORDS[:1] == ["window"] or not app.waves.here():  # without see-through windows, or without the creature, the page is the program
         if show_page(app):
             return 1
@@ -1222,15 +1347,20 @@ def window() -> int:
     except KeyboardInterrupt:
         pass
     finally:
-        app.deaf = True
+        app.deaf = app.over = True
         app.ear.set()  # the microphone closes first
+        app.open.set()
         for m in sys.modules["talks"].NOW if "talks" in sys.modules else ():
             m.off.set()
         app.waves.rest("stop")
         app.waves.leave()
         app.win.gone or app.win.close()
-        app.dive("bye")
+        app.again or app.dive("bye")
         end()
+    if app.again:  # the same start as from the icon; what was open here ends with this process
+        word = Path.home() / ".local" / "bin" / "claudedive"
+        sys.stdout.flush()
+        os.execv("/bin/sh", ["/bin/sh", str(word)]) if word.exists() else os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve())])
     return 0
 
 

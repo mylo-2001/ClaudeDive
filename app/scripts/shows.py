@@ -68,7 +68,7 @@ def arrow() -> None:
         if side not in looks:
             looks[side] = Pointer.picture(k, *side)
         rgb, alpha = looks[side]
-        born, long = time.time(), 0 if still else min(.32, .12 + float(np.hypot(px - x0, py - y0)) / 4000)
+        born, long = time.time(), 0 if still else min(.32, .12 + float(np.hypot(px - x0, py - y0)) / 4000) * 3 / max(1.0, float(x.get("pace") or 3))
         while (t := time.time() - born) < long:
             e = fx.ease(t / long)
             body.put(rgb, alpha, round(x0 + (px - x0) * e - tx), round(y0 + (py - y0) * e - ty))

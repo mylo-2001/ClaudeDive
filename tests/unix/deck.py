@@ -31,9 +31,9 @@ deck.HOST.task = lambda *a: tasks.append(a)
 def go(text: str) -> tuple[str, str]:
     try:
         x = unix.sort(text)
+        j = unix.begin(x["kind"], x["text"], [], whole=x.get("whole", ""))
     except unix.Stop as e:
         return "refused", str(e)
-    j = unix.begin(x["kind"], x["text"], [], whole=x.get("whole", ""))
     end = time.time() + 40
     while j["state"] in ("waits", "works") and time.time() < end:
         time.sleep(.05)
@@ -44,7 +44,9 @@ ok("a TV is asked for only with the permission", go("/tv netflix")[0] == "failed
 ok("plain words find the TV", deck.parse("turn off the tv") == ("tv", "off") and deck.parse("άνοιξε το netflix στην τηλεόραση") == ("tv", "app|netflix"))
 ok("Greek names of the commands", deck.parse("/μοντέλο opus") == ("model", "opus") and deck.parse("/όρια") == ("usage", ""))
 ok("a question stays a question", deck.parse("what is 5+5?") is None and deck.parse("ποια τηλεόραση να αγοράσω") is None)
-ok("a command that only Windows has says so", go("/hidden x")[0] == "refused")
+import commands  # noqa: E402
+own = {n: unix.sort("/" + n)["kind"] for n in ("live", "pet", "routine", "battle", "permissions")}
+ok(f"every command of Windows is known here {own}", not set(commands.ALL) - set(deck.KNOWN) - set(own) - {"server", "text"} and "ask" not in own.values())
 ok("the list", go("/help")[1].count("/") > 10 and len(deck.rows()) > 10)
 ok("the check", "ClaudeDive" in go("/doctor")[1])
 ok("skills only with the permission", go("/skills")[0] == "failed" or "skills" in go("/skills")[1])

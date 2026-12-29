@@ -1,11 +1,13 @@
-"""Linux and Mac: hears one sentence after a press of the microphone button and writes it into the field. On Windows voice.py listens.
+"""Linux and Mac: hears one sentence after a press, or sentence after sentence while the person allows it. On Windows voice.py listens.
 
-The microphone is open only from the press until the silence after the sentence. The sound stays in memory, is read on this computer and thrown away.
+After a press the microphone is open until the silence after the sentence. The sound stays in memory, is read on this computer and thrown away.
 ear.py write MODEL LANGUAGE is the process that reads it: it gets the sound on its input and gives the words back."""
 from __future__ import annotations
 
+import difflib
 import hashlib
 import importlib.util
+import itertools
 import json
 import os
 import platform
@@ -17,14 +19,24 @@ import sys
 import threading
 import time
 import urllib.request
+from collections import deque
 from pathlib import Path
+
+from rules import plain
 
 # numpy is loaded only where sound is read: the installer uses this file before anything is downloaded
 MAC, RATE = sys.platform == "darwin", 16000
-NONE = MAC and platform.machine() == "x86_64"  # nobody offers the speech part ready-made for Intel Macs, and nothing is compiled on the computer of the person
-PARTS = ["pywhispercpp==1.5.3"] + (["sounddevice==0.5.6"] if MAC else [])
+INTEL = MAC and platform.machine() == "x86_64"  # whisper.cpp is not offered ready-made for Intel Macs, and nothing is compiled on the computer of the person: another reader of the same model, see intel.py
+PARTS = (["ctranslate2==4.9.5"] if INTEL else ["pywhispercpp==1.5.3"]) + (["sounddevice==0.5.6"] if MAC else [])
 URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin"  # the same as on Windows
 SHA, SIZE = "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb", 190_085_487
+FILES = [("", URL, SHA, SIZE)]  # name beside the model ("" is the model itself), address, fingerprint, size
+if INTEL:
+    URL = "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/"
+    FILES = [("intel/config.json", URL + "config.json", "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828", 2370),
+             ("intel/vocabulary.txt", URL + "vocabulary.txt", "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913", 459_861),
+             ("intel/model.bin", URL + "model.bin", "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671", 483_546_902)]
+ALL = sum(x[3] for x in FILES)
 NOISE = re.compile(r"^\W*$|^[\[(*♪].*|υπότιτλοι|authorwave|subtitles|thank(s| you) for watching|^thank you\.?$|amara\.org|untertitel|sous-titr|subt[íi]tulos|sottotitoli|legendas|see you in the next (video|one)|субтитр", re.I)
 WAIT, QUIET, LONGEST = 8.0, 1.3, 60.0  # seconds: until the first word, after the last one, all together
 SPOKEN = 7  # pieces of 30 ms with a voice; a knock or a cough is shorter
@@ -35,8 +47,9 @@ class Trouble(Exception):
 
 
 def missing(model: Path) -> list[str]:
-    parts = ["pywhispercpp"] + (["sounddevice"] if MAC else [])
-    return [*(["parts"] if any(importlib.util.find_spec(p) is None for p in parts) else []), *([] if model.is_file() and model.stat().st_size == SIZE else ["model"])]
+    parts = ["ctranslate2" if INTEL else "pywhispercpp"] + (["sounddevice"] if MAC else [])
+    there = all((at := model.parent / name if name else model).is_file() and at.stat().st_size == size for name, _, _, size in FILES)
+    return [*(["parts"] if any(importlib.util.find_spec(p) is None for p in parts) else []), *([] if there else ["model"])]
 
 
 def fetch(model: Path, how=lambda part: None, going=lambda: True) -> None:
@@ -50,21 +63,25 @@ def fetch(model: Path, how=lambda part: None, going=lambda: True) -> None:
     if "model" not in missing(model):
         return
     model.parent.mkdir(parents=True, exist_ok=True)
-    if shutil.disk_usage(model.parent).free < SIZE * 2:
+    if shutil.disk_usage(model.parent).free < ALL * 2:
         raise Trouble("space")
-    new, seen, n = model.with_suffix(".part"), hashlib.sha256(), 0
+    new, before = model.with_suffix(".part"), 0
     try:
-        with urllib.request.urlopen(URL, timeout=30) as r, open(new, "wb") as f:  # noqa: S310 - a fixed address
-            while b := r.read(1 << 18):
-                n += len(b)
-                if n > SIZE or not going():
-                    raise Trouble("model")
-                seen.update(b)
-                f.write(b)
-                how(n / SIZE)
-        if seen.hexdigest() != SHA:
-            raise Trouble("model")
-        os.replace(new, model)
+        for name, url, sha, size in FILES:
+            at, seen, n = model.parent / name if name else model, hashlib.sha256(), 0
+            at.parent.mkdir(parents=True, exist_ok=True)
+            with urllib.request.urlopen(url, timeout=30) as r, open(new, "wb") as f:  # noqa: S310 - a fixed address
+                while b := r.read(1 << 18):
+                    n += len(b)
+                    if n > size or not going():
+                        raise Trouble("model")
+                    seen.update(b)
+                    f.write(b)
+                    how((before + n) / ALL)
+            if seen.hexdigest() != sha:
+                raise Trouble("model")
+            os.replace(new, at)
+            before += size
     except OSError:
         raise Trouble("model") from None
     finally:
@@ -153,6 +170,54 @@ def sentence(stop: threading.Event, level=lambda x: None, source=None, parts=Non
     return cut(.5)  # without the silence around it: from silence the model makes up words
 
 
+def ever(stop: threading.Event, source=None, going=lambda: True):
+    """Sentence after sentence while the microphone stays open. What is no voice is forgotten after half a second. going: asked three times a second, also in silence and in the middle of a sentence."""
+    import numpy as np
+
+    def allowed(some):
+        for n, b in enumerate(some):
+            if stop.is_set() or n % 11 == 0 and not going():
+                stop.set()
+                return
+            yield b
+    source, before, floor = allowed(source or pieces(stop, 1e7)), deque(maxlen=17), None
+    for b in source:
+        x = np.frombuffer(b[:len(b) // 2 * 2], np.int16).astype(np.float32)
+        loud = float(np.sqrt((x * x).mean())) if len(x) else 0.0
+        if loud:
+            floor = loud if floor is None else min(loud, floor * 1.004 + .05)
+        before.append(b)
+        if loud <= max(180.0, (floor or 0) * 3):
+            continue
+        try:
+            got = sentence(threading.Event(), source=itertools.chain(list(before), source))
+            if stop.is_set():  # half a sentence, and it is not wanted any more
+                return
+            yield got
+        except Trouble as e:
+            if str(e) != "nothing":
+                raise
+        before.clear()
+
+
+HELLO = re.compile(r"(?:(?:hey|hi|ok|okay|hello|yo|and|so|well|ε|ει|ελα|γεια σου|γεια|ωραια|λοιπον|οκ|οκει|και|ρε|salut|bonjour|dis|hallo|hola|oye|ciao|ehi|oi|ola)[\s,.!]+){0,2}")
+
+
+def named(text: str) -> str | None:
+    """What comes after "Claude", or None when it does not begin with the name. The microphone often writes it wrong, but a word that also means something else needs the pause after it."""
+    low = plain(text)
+    if len(low) != len(text):  # letters that became two: the places would not agree
+        text = low
+    m = re.compile(r"(\w+)(\W*)").match(low, HELLO.match(low).end())
+    if not m:
+        return None
+    x, pause = m[1], bool(re.search(r"[,.!?:;…-]", m[2])) or m.end() == len(low)
+    sure = re.fullmatch(r"claude|κλ(?:ο|ω|ου|οου|αου|αο|ογ)ν?(?:τ|δ|ντ|θ)", x)
+    if sure or pause and (re.fullmatch(r"claud\w{0,2}|cloud|clod\w?|klaud\w?|κλ(?:ο|ω|ου|οου|αου|αο|ογ)ν?(?:τ|δ|ντ|θ)\w{0,2}", x) or len(x) > 4 and max(difflib.SequenceMatcher(None, x, n).ratio() for n in ("claude", "κλοουντ", "κλαουντ")) > .8):
+        return text[m.end():].lstrip(" ,.!;:-–…")
+    return None
+
+
 def words(pcm: bytes, model: Path, language: str, wait: float = 90) -> str:
     """Read in a process of its own: its memory is free again afterwards, and a crash there ends nothing here."""
     if why := missing(model):
@@ -207,8 +272,8 @@ class Reader:
 class Parts:
     """Words while the person still speaks. They are only shown; what counts is the whole sentence."""
 
-    def __init__(self, model: Path, language: str, show):
-        self.reader, self.show, self.end, self.got, self.busy = Reader(model, language), show, 0.0, {}, None
+    def __init__(self, model: Path, language: str, show, reader: Reader | None = None):
+        self.reader, self.show, self.end, self.got, self.busy = reader or Reader(model, language), show, 0.0, {}, None
 
     def piece(self, at: float, pcm: bytes) -> None:
         if self.busy and self.busy[1].is_alive():
@@ -247,6 +312,10 @@ def quiet(model: str, language: str) -> tuple:
     """(where the words go, what reads a sound). The library writes its own lines; only the words go out."""
     out = os.fdopen(os.dup(1), "w", encoding="utf-8")
     os.dup2(2, 1)
+    if INTEL:
+        import intel
+        intel.load(Path(model).parent / "intel")
+        return out, lambda pcm: intel.read(sound(pcm), Path(model).parent / "intel", language)
     from pywhispercpp.model import Model
     cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 4  # more threads than cores wait for each other
     m = Model(model, n_threads=max(1, min(6, cores - 1)), print_progress=False, print_realtime=False)

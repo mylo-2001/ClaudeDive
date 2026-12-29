@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 
+import numpy as np
 OUT, APP = pathlib.Path(sys.argv[1]).resolve(), sys.argv[2] if len(sys.argv) > 2 else str(pathlib.Path(__file__).resolve().parents[2] / "app" / "scripts")
 sys.path.insert(0, APP)
 sys.argv = ["shown"]
@@ -266,6 +267,19 @@ w.point(700 * k, 300 * k)
 picture("shown4")
 drawn, arrow = w.drawn, w.arrow
 ok("marks, porthole and warning are there", all(p.poll() is None for p in (drawn, g, arrow)))
+
+
+def whole(name: str) -> tuple:
+    """The rows of the screen that the warning (above) and the porthole (below) take: a part may not stay away."""
+    im = np.asarray(Image.open(OUT / f"{name}.png").convert("RGB")).sum(2) > 25
+    rows = lambda a, b: [int(v) + a for v in np.where(im[a:b, 960:1240].any(1))[0][[0, -1]]]
+    return rows(0, 300), rows(400, 716)
+
+
+if not veil.MAC:  # there the desktop has a picture of its own behind them
+    up, low = whole("shown4")
+    ok("the warning is whole", up[1] - up[0] >= 128, up)
+    ok("the porthole is whole", low[1] - low[0] >= 198, low)
 
 
 def differs(a: str, b: str, box) -> bool:

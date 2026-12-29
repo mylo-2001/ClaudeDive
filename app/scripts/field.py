@@ -14,6 +14,7 @@ import fx
 import lang
 import look
 import menu
+import term
 import veil
 
 say = lang.say
@@ -24,8 +25,10 @@ def glass(rgb: np.ndarray, alpha: np.ndarray, top: float = .2, much: float = .3)
     if fx.GLASS:
         y = np.linspace(0, 1, len(alpha), dtype=np.float32)[:, None]
         light = np.exp(-((y - top) / .13) ** 2) * much * alpha
-        rgb, alpha = (rgb + (alpha[..., None] - rgb) * (light / np.maximum(alpha, 1e-3))[..., None]) * .88, alpha * .88
-    return rgb, alpha
+        rgb, alpha = (rgb + (alpha[..., None] - rgb) * (light / np.maximum(alpha, 1e-3))[..., None]) * .8, alpha * .8
+        low = np.exp(-((y - .93) / .05) ** 2) * .16 * alpha  # and a thin one along the lower edge
+        rgb, alpha = rgb * (1 - low[..., None]) + low[..., None], alpha + low * (1 - alpha)
+    return term.scan(rgb, alpha) if fx.TERM else (rgb, alpha)
 
 
 def paper(im: Image.Image, size: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
@@ -42,7 +45,7 @@ class Field:
         self.box = box
         self.type = veil.Typing(self.w, self.h, (0, 0, self.w, self.h), box, 15 * k, look.INK[:3])
         self.type.show_text(False)
-        self.font = ImageFont.truetype(fx.FONT, round(15 * k) * 2)
+        self.font = ImageFont.truetype(term.mono() if fx.TERM else fx.FONT, round((14 if fx.TERM else 15) * k) * 2)
         self.menu, self.old = menu.Menu(k, still), []
         self.menu.fill(rows)
         self.born = self.used = time.time()
@@ -155,7 +158,10 @@ class Field:
         d = ImageDraw.Draw(im)
         half = (H + (W - H) * grow) / 2
         live = fx.tint("listen", 0 if self.still else now)[1] if on else look.HIGH
-        d.rounded_rectangle((W / 2 - half + z, z, W / 2 + half - z, H - z), (H - 2 * z) / 2, fill=(*look.DARK, 255), outline=(*live, 255), width=round(1.5 * z))
+        if fx.TERM:
+            term.plate(d, (W / 2 - half + z, z, W / 2 + half - z, H - z), live, 1.3 * z, z)
+        else:
+            d.rounded_rectangle((W / 2 - half + z, z, W / 2 + half - z, H - z), (H - 2 * z) / 2, fill=(*look.DARK, 255), outline=(*live, 255), width=round(1.5 * z))
         if grow > .9:
             crab.creature(d, 24 * z, H / 2, .86 * z, (*crab.SKIN, 255), look.DARK, on, now, 0, level, self.still)
             a, _, wide, _ = (v * 2 for v in self.box)
@@ -170,11 +176,15 @@ class Field:
                 im.alpha_composite(line, (round(a), 0))
             if not self.type.native and self.type.has() and not blink:
                 c = a + 2 * z + self.font.getlength(t[:mark]) - self.roll
-                d.line((c, H / 2 - 9 * z, c, H / 2 + 9 * z), fill=(*crab.SKIN, 255), width=round(1.4 * z))
+                d.line((c + (3.5 * z if fx.TERM else 0), H / 2 - 9 * z, c + (3.5 * z if fx.TERM else 0), H / 2 + 9 * z), fill=(*(term.TEAL if fx.TERM else crab.SKIN), 150 if fx.TERM and t[mark:] else 255), width=round((7 if fx.TERM else 1.4) * z))
             if on:
-                crab.dots(d, W - 52 * z, H / 2, z, level, now, self.still, (*live, 255))
+                (term.bars if fx.TERM else crab.dots)(d, W - (40 if fx.TERM else 52) * z, H / 2, z, level, now, self.still, (*live, 255))
             c, q = W - 22 * z, 3.4 * z
-            d.ellipse((c - 11 * z, H / 2 - 11 * z, c + 11 * z, H / 2 + 11 * z), fill=(*look.LOW, 255))
+            if fx.TERM:
+                for s in (-1, 1):  # [x]
+                    d.line([(c + 6 * s * z, H / 2 - 8 * z), (c + 9 * s * z, H / 2 - 8 * z), (c + 9 * s * z, H / 2 + 8 * z), (c + 6 * s * z, H / 2 + 8 * z)], fill=(*term.DIM, 255), width=round(1.4 * z))
+            else:
+                d.ellipse((c - 11 * z, H / 2 - 11 * z, c + 11 * z, H / 2 + 11 * z), fill=(*look.LOW, 255))
             for s in (1, -1):
                 d.line((c - q, H / 2 - q * s, c + q, H / 2 + q * s), fill=(*look.INK, 255), width=round(1.6 * z))
         self.type.put(*glass(*paper(im, (self.w, self.h)), .16, .3), x, y, min(1, grow * 1.5))
@@ -234,13 +244,17 @@ class Ask:
             self.key, z = key, self.k * 2
             im = Image.new("RGBA", (self.w * 2, self.h * 2))
             d = ImageDraw.Draw(im)
-            d.rounded_rectangle((0, 0, self.w * 2 - 1, self.h * 2 - 1), 16 * z, fill=(255, 255, 255, 255), outline=(*crab.CLAY, 255), width=round(1.6 * z))
+            ink, quiet = ((*term.TEXT, 255), ((24, 74, 84, 255), (18, 58, 66, 255))) if fx.TERM else ((45, 42, 40, 255), ((226, 224, 220, 255), (240, 238, 234, 255)))
+            if fx.TERM:
+                term.plate(d, (0, 0, self.w * 2 - 1, self.h * 2 - 1), crab.CLAY, 1.6 * z, z)
+            else:
+                d.rounded_rectangle((0, 0, self.w * 2 - 1, self.h * 2 - 1), 16 * z, fill=(255, 255, 255, 255), outline=(*crab.CLAY, 255), width=round(1.6 * z))
             for i, t in enumerate(self.rows):
-                d.text((18 * z, 14 * z + (i + .5) * self.line * 2), t, font=self.font, fill=(45, 42, 40, 255), anchor="lm")
+                d.text((18 * z, 14 * z + (i + .5) * self.line * 2), t, font=self.font, fill=ink, anchor="lm")
             for name, (a, b, c, e) in self.boxes().items():
                 main, hot = name == "yes", self.over == name
-                d.rounded_rectangle([v * 2 for v in (a, b, c, e)], 11 * z, fill=((186, 82, 50, 255) if hot else (176, 74, 44, 255)) if main else (226, 224, 220, 255) if hot else (240, 238, 234, 255))
-                d.text((a + c, b + e), say("Ναι", "Yes") if main else say("Όχι", "No"), font=self.font, fill=(255, 255, 255, 255) if main else (45, 42, 40, 255), anchor="mm")
+                d.rounded_rectangle([v * 2 for v in (a, b, c, e)], 11 * z, fill=((186, 82, 50, 255) if hot else (176, 74, 44, 255)) if main else quiet[0 if hot else 1])
+                d.text((a + c, b + e), say("Ναι", "Yes") if main else say("Όχι", "No"), font=self.font, fill=(255, 255, 255, 255) if main else ink, anchor="mm")
             self.layer.put(*paper(im, (self.w, self.h)), round(x), round(y + (1 - come) * 12 * self.k), come)
         else:
             self.layer.pump()

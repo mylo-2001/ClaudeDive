@@ -19,9 +19,10 @@ sys.path.insert(0, str(HERE))
 import chrome  # noqa: E402
 import ear  # noqa: E402
 import lang  # noqa: E402
+import parts  # noqa: E402
 
 say, HOME = lang.say, Path.home()
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 PLACE = HOME / ".local" / "share" / "claudedive"
 WORD = HOME / ".local" / "bin" / "claudedive"
 ENTRY = HOME / ".local" / "share" / "applications" / "claudedive.desktop"
@@ -97,6 +98,31 @@ def put(f: Path, text: str, mode: int = 0o644) -> None:
     f.chmod(mode)
 
 
+# What each part of the program loads. Only a missing file counts here: a computer without a screen may refuse the rest.
+LOADS = """import importlib, sys
+sys.path.insert(0, sys.argv[1])
+import unix, deck
+unix.private(); unix.ready()
+for m in ("mate", "waves", "shows", "shown", "field", "pane", "talks", "works", "guard", "nearby", "hands", "ear", "porthole", "limits", "player", "petmenu", "menu", "card", "swarm", "crew", "tidy", "recall", "modes", "arrivals", "links", "team"):
+    try: importlib.import_module(m)
+    except ModuleNotFoundError as e: print("MISSING", m, e.name)
+    except Exception: pass
+print("LOADED")"""
+
+
+def written() -> None:
+    # a program started from an icon does not get the folders of the terminal: where claude, node and ffmpeg are is written down now
+    ways = list(dict.fromkeys(str(Path(x).parent) for n in ("claude", "node", "ffmpeg") if (x := shutil.which(n))))
+    put(WORD, f"""#!/bin/sh
+{MARK}
+PATH="$PATH":{shlex.quote(':'.join(ways) or '/usr/bin')}
+export PATH
+case "${{1:-}}" in check|remove) exec {shlex.quote(sys.executable)} {shlex.quote(str(PLACE / 'app/scripts/unix_setup.py'))} "$@";; esac
+exec {shlex.quote(str(PLACE / 'venv/bin/python'))} {shlex.quote(str(PLACE / 'app/scripts/unix.py'))} "$@"
+""", 0o755)
+    icon()
+
+
 def install() -> int:
     rows = report()
     if not rows[0][2]:
@@ -113,6 +139,7 @@ def install() -> int:
     try:
         dirt = shutil.ignore_patterns("__pycache__", "*.pyc")
         shutil.copytree(HERE.parent, new / "app", ignore=dirt)
+        parts.trim(new / "app")  # only what this system needs
         (new / "server").mkdir()
         shutil.copyfile(HERE.parent.parent / "server" / "server.py", new / "server" / "server.py")
         print("  " + say("Στήνω την Python του…", "Setting up its own Python…"), flush=True)
@@ -123,28 +150,25 @@ def install() -> int:
         if subprocess.run([py, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-input", "--only-binary", ":all:", *NEEDS], cwd=new).returncode:
             print("\n  " + say("Δεν κατέβηκαν τα κομμάτια. Δεν άλλαξα τίποτα.", "The parts could not be downloaded. I changed nothing."))
             return 1
+        load = subprocess.run([py, "-B", "-c", LOADS, str(new / "app" / "scripts")], cwd=new, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=120)
+        if "MISSING" in load.stdout or "LOADED" not in load.stdout:
+            print("\n  " + say("Η νέα έκδοση δεν είναι ολόκληρη. Δεν άλλαξα τίποτα.", "The new version is not complete. I changed nothing.") + " " + (load.stdout + load.stderr).strip()[-300:])
+            return 1
         old = PLACE.with_name(".claudedive-old")
         shutil.rmtree(old, ignore_errors=True)
         if PLACE.exists():
             shutil.move(PLACE, old)  # copies where a rename is not possible
         try:
             new.rename(PLACE)
-        except OSError:
-            old.exists() and not PLACE.exists() and shutil.move(old, PLACE)
+            written()
+        except BaseException:  # the old version comes back, whatever it was
+            if old.exists():
+                shutil.rmtree(PLACE, ignore_errors=True)
+                shutil.move(old, PLACE)
             raise
         shutil.rmtree(old, ignore_errors=True)
     finally:
         shutil.rmtree(new, ignore_errors=True)
-    # a program started from an icon does not get the folders of the terminal: where claude, node and ffmpeg are is written down now
-    ways = list(dict.fromkeys(str(Path(x).parent) for n in ("claude", "node", "ffmpeg") if (x := shutil.which(n))))
-    put(WORD, f"""#!/bin/sh
-{MARK}
-PATH="$PATH":{shlex.quote(':'.join(ways) or '/usr/bin')}
-export PATH
-case "${{1:-}}" in check|remove) exec {shlex.quote(sys.executable)} {shlex.quote(str(PLACE / 'app/scripts/unix_setup.py'))} "$@";; esac
-exec {shlex.quote(str(PLACE / 'venv/bin/python'))} {shlex.quote(str(PLACE / 'app/scripts/unix.py'))} "$@"
-""", 0o755)
-    icon()
     print("\n  ✓ " + say("Έτοιμο. Άνοιξέ το από το εικονίδιο ClaudeDive, ή γράψε: claudedive", "Done. Open it from the ClaudeDive icon, or type: claudedive"))
     if str(WORD.parent) not in os.environ.get("PATH", "").split(":"):
         print("    " + say("Αν το τερματικό δεν το βρίσκει, γράψε: ", "If the terminal does not find it, type: ") + str(WORD))
@@ -213,5 +237,10 @@ if __name__ == "__main__":
         raise SystemExit('This part is for Linux and Mac. On Windows: "Install ClaudeDive.cmd".')
     if os.geteuid() == 0:
         raise SystemExit(say("Τρέξε το χωρίς sudo: μπαίνει μόνο στον δικό σου φάκελο.", "Run it without sudo: it goes only into your own folder."))
-    what = next((x for x in sys.argv[1:] if not x.startswith("-")), "install")
+    for x in sys.argv[1:]:
+        if (n := x.lower().lstrip("-")) in parts.NAMES and parts.NAMES[n] != parts.HERE:
+            raise SystemExit(say(f"Αυτός ο υπολογιστής έχει {parts.HERE}, όχι {n}. Γράψε το χωρίς επιλογή και το βρίσκω μόνος μου.", f"This computer runs {parts.HERE}, not {n}. Leave the choice out and I find it myself."))
+        if x.startswith("-") and n not in parts.NAMES and x != "--yes":
+            raise SystemExit("install.sh [-linux | -mac] [check | remove]")
+    what = next((x for x in sys.argv[1:] if not x.startswith("-") and x.lower() not in parts.NAMES), "install")
     raise SystemExit({"check": lambda: report() and 0, "remove": remove, "uninstall": remove}.get(what, install)())

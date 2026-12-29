@@ -9,6 +9,12 @@ want(){ if printf '%s' "$2" | grep -q -- "$3"; then echo "ok    $1"; else echo "
 cd "$here"
 echo n | sh install.sh > "$out/refuse.txt" 2>&1; [ -e "$HOME/.local/bin/claudedive" ] && { echo "WRONG installed after a no"; bad=$((bad+1)); } || echo "ok    a no installs nothing"
 echo y | sh install.sh > "$out/install.txt" 2>&1; want install "$(cat "$out/install.txt")" 'Done. Open it'
+want 'the wrong system is refused' "$(sh install.sh -windows 2>&1)" 'This computer runs'
+if [ "$(uname)" = Darwin ]; then mine=-mac; other=linux; else mine=-linux; other=mac; fi
+want 'the right system may be named' "$(sh install.sh $mine check 2>&1)" 'Installed: /'
+left=$(cd "$HOME/.local/share/claudedive/app" && ls -d scripts/voice.py scripts/panel.py scripts/backends/$other 2>/dev/null); want 'only the files of this system' "none:$left" '^none:$'
+want 'an update that breaks brings the old version back' "$(rm -rf /tmp/cdbad; cp -r . /tmp/cdbad; rm /tmp/cdbad/app/scripts/menu.py; sh /tmp/cdbad/install.sh --yes 2>&1; ls "$HOME/.local/share/claudedive/app/scripts/menu.py")" 'not complete'
+want 'and it still runs' "$(claudedive --version 2>&1)" '^ClaudeDive [0-9]'
 cd "$out"
 want version "$(claudedive --version 2>&1)" '^ClaudeDive [0-9]'
 want question "$(claudedive 'how far is the moon' 2>&1)" '384,400'
@@ -34,15 +40,26 @@ want 'the rules' "$("$py" "$here/tests/unix/rules.py" "$app" 2>&1 | tee "$out/ru
 want 'the commands of Windows' "$("$py" "$here/tests/unix/deck.py" "$app" 2>&1 | tee "$out/deck.txt")" 'wrong: 0'
 want 'the creature on the desktop' "$("$py" "$here/tests/unix/creature.py" "$out" "$app" 2>&1 | tee "$out/creature.txt")" 'wrong: 0'
 want 'what it shows on the screen' "$("$py" "$here/tests/unix/shown.py" "$out" "$app" 2>&1 | tee "$out/shown.txt")" 'wrong: 0'
-if [ "$(uname) $(uname -m)" = "Darwin x86_64" ]; then echo "--    voice: no ready-made parts for Intel Macs"
-elif [ -n "${CD_VOICE:-}" ]; then  # 190 MB, so only where it is asked for
-    if [ "$(uname)" = Darwin ]; then say -o "$out/said.wav" --data-format=LEI16@16000 'Make a small website for my bakery.'; else cp "$CD_VOICE" "$out/said.wav"; fi
+want 'folders, programs, tour, undo, update' "$("$py" "$here/tests/unix/around.py" "$app" 2>&1 | tee "$out/nearby.txt")" 'wrong: 0'
+want 'Claude Code in a terminal, connections, table, remote' "$("$py" "$here/tests/unix/works.py" "$app" 2>&1 | tee "$out/works.txt")" 'wrong: 0'
+want 'modes, memory, away, greetings, themes' "$("$py" "$here/tests/unix/guard.py" "$app" 2>&1 | tee "$out/guard.txt")" 'wrong: 0'
+want 'listening all the time' "$("$py" "$here/tests/unix/always.py" "$app" 2>&1 | tee "$out/always.txt")" 'wrong: 0'
+if [ -n "${CD_VOICE:-}" ]; then  # 190 MB, on an Intel Mac 480, so only where it is asked for
+    if [ "$(uname)" = Darwin ]; then say -o "$out/said.wav" --data-format=LEI16@16000 'Make a small website for my bakery.'; more=""; for n in 1 2 3; do case $n in 1) w="I will call you tomorrow about the car.";; 2) w="Claude, open the calculator please.";; 3) w="The weather is nice today.";; esac; say -o "$out/more$n.wav" --data-format=LEI16@16000 "$w"; more="$more $out/more$n.wav"; done; else more=""; cp "$CD_VOICE" "$out/said.wav"; fi
     want 'a sentence is read' "$(cd "$app" && "$py" -c '
 import ear, pathlib, sys, tempfile, wave
 m = pathlib.Path(tempfile.mkdtemp()) / "speech" / "small.bin"
 m.parent.mkdir(); ear.fetch(m)
 if ear.MAC: import sounddevice; print("microphones", len([d for d in sounddevice.query_devices() if d["max_input_channels"]]))
-w = wave.open(sys.argv[1]); print(ear.words(w.readframes(w.getnframes()), m, "en"))' "$out/said.wav" 2>&1 | tee "$out/voice.txt")" 'akery'
+w = wave.open(sys.argv[1]); print(ear.words(w.readframes(w.getnframes()), m, "en"))
+if len(sys.argv) > 2:  # three sentences through an open microphone; one of them is for Claude
+    import threading, time
+    b = b"".join(bytes(48000) + (lambda w: w.readframes(w.getnframes()))(wave.open(x)) for x in sys.argv[2:]) + bytes(80000)
+    r = ear.Reader(m, "en")
+    for pcm in ear.ever(threading.Event(), (b[i:i + 960] for i in range(0, len(b), 960))):
+        t = time.time(); s = r.ask(pcm); print("HEARD", repr(s), "| for Claude:", repr(ear.named(s)), round(time.time() - t, 1), "s")
+    r.close()' "$out/said.wav" $more 2>&1 | tee "$out/voice.txt")" 'akery'
+    [ -z "$more" ] || want 'only what is said to Claude counts' "$(grep -c 'for Claude: None' "$out/voice.txt") $(grep -ci "for Claude: 'open the calculator" "$out/voice.txt")" '^2 1$'
 fi
 if [ "$(uname)" = Darwin ]; then  # a Mac allows this only after a yes in its settings; where the test computer has none, that is what is written
     echo 'A first line.' > "$out/note.txt"; open -a TextEdit "$out/note.txt"; sleep 5

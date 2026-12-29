@@ -3,7 +3,9 @@ Every window of ClaudeDive reads the choice once, when it opens; the letters of 
 from __future__ import annotations
 
 import json
+import os
 import re
+import sys
 
 import lang
 from tone import KEEP
@@ -44,6 +46,9 @@ def chosen() -> dict:
     return {"set": x.get("set") if x.get("set") in SETS else "ocean", "size": x.get("size") if x.get("size") in SIZES else "normal", "pet": x.get("pet") if x.get("pet") in PETS else "crab"}
 
 
+if sys.platform.startswith("linux") or os.environ.get("CLAUDEDIVE_MATERIAL") == "terminal":  # there its first colours are those of a terminal
+    SETS["ocean"] = (*SETS["ocean"][:2], ((13, 20, 22), (40, 58, 62), (223, 231, 228), (160, 180, 176), (132, 152, 148), (16, 70, 84), (24, 112, 128), (240, 250, 248)),
+                     ((13, 20, 22), (223, 231, 228), (160, 180, 176), (44, 64, 68), (217, 119, 87), (176, 74, 44), (94, 214, 190)))
 NOW = chosen()
 DARK, LINE, INK, SOFT, FAINT, LOW, HIGH, LIT = SETS[NOW["set"]][2]
 PANEL = SETS[NOW["set"]][3]

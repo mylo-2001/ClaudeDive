@@ -252,6 +252,8 @@ try {
   New-Item -ItemType Directory -Force -Path (Split-Path $App) | Out-Null
   Copy-Item -LiteralPath $From -Destination $App -Recurse
   Get-ChildItem -LiteralPath $App -Recurse -File | Unblock-File
+  $r = Run $VPy @('-X', 'utf8', '-B', '-c', 'import sys, pathlib; sys.path.insert(0, sys.argv[1]); import parts; parts.trim(pathlib.Path(sys.argv[1]).parent, "windows")'.Replace('"', "'"), (Join-Path $App 'scripts'))
+  if ($r.code -ne 0) { throw $r.text }
   $r = Run $VPy @('-X', 'utf8', (Join-Path $App 'scripts\selfcheck.py'))
   if ($r.code -ne 0 -or $r.text -notmatch ' 0 problems') { throw $r.text }
 } catch {

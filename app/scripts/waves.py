@@ -85,7 +85,7 @@ class Waves:
         except (OSError, ValueError):
             pass
 
-    def point(self, x: float, y: float) -> None:
+    def point(self, x: float, y: float, pace: float = 3.0) -> None:
         """Our own pointer goes there. Comes back when it has arrived."""
         if not self.on:
             return
@@ -93,7 +93,7 @@ class Waves:
         if first:
             self.arrow = self.show("arrow", lambda line: self.arrived.set())
         self.arrived.clear()
-        self.say(self.arrow, {"at": [x, y]})
+        self.say(self.arrow, {"at": [x, y], "pace": pace})
         self.arrived.wait(2.5 if first else .8)
 
     def lift(self) -> None:

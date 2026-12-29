@@ -79,6 +79,7 @@ def cursor() -> w.POINT:
     return p
 
 
+TERM = sys.platform.startswith("linux") or os.environ.get("CLAUDEDIVE_MATERIAL") == "terminal"  # on Linux it is made of a terminal, see term.py
 GLASS = sys.platform == "darwin"  # on a Mac what is drawn is glass: the colour behind it shows, and light runs along its edge
 
 
@@ -152,6 +153,10 @@ class Layer:
 
 if os.name != "nt":
     from veil import FONT, Layer, calm, cursor, monitor, screen  # noqa: F811 - the same things for X11 and the Mac
+if TERM:
+    import term
+    FONT = term.mono()
+    term.dress(1 if os.name == "nt" else __import__("veil").scale())
 
 
 # ---------- companion ----------
@@ -164,7 +169,7 @@ class Companion:
         self.home, self.lean, self.folded = home, (0.0, 0.0), False
         self.layer = Layer(self.W, self.H)
         self.yy, self.xx = np.mgrid[0:self.H, 0:self.W].astype(np.float32) + 0.5
-        self.font = ImageFont.truetype(FONT, 19)
+        self.font = ImageFont.truetype(__import__("term").mono() if TERM else FONT, 17 if TERM else 19)
         self.say, self.mood, self.texts = "", "work", {}
         self.old, self.changed, self.clicks, self.over = "", 0.0, [], False
         self.still, self.level, self.seen = calm(), 0.0, 0.0
@@ -192,7 +197,7 @@ class Companion:
             while self.font.getlength(t) > 330:
                 t = t[:-2].rstrip("… ") + "…"
             im = Image.new("L", (int(self.font.getlength(t)) + 4, 30))
-            ImageDraw.Draw(im).text((1, 1), t, fill=255, font=self.font)
+            ImageDraw.Draw(im).text((1, 14), t, fill=255, font=self.font, anchor="lm") if TERM else ImageDraw.Draw(im).text((1, 1), t, fill=255, font=self.font)
             self.texts[s] = np.asarray(im, np.float32) / 255
         return self.texts[s]
 
@@ -220,13 +225,23 @@ class Companion:
             qx = np.abs(xx - mid) - (width / 2 - hh)
             qy = np.abs(dy)
             d = np.hypot(np.maximum(qx, 0), qy) - hh
+            if TERM:  # a plate with small corners
+                px, py = np.abs(xx - mid) - width / 2 + 5, qy - hh + 5
+                d = np.hypot(np.maximum(px, 0), np.maximum(py, 0)) + np.minimum(np.maximum(px, py), 0) - 5
             self.over_(rgb, a, (0, 0, 0), np.exp(-np.maximum(np.hypot(np.maximum(qx, 0), dy - 5) - hh, 0)
                                                  / 7) * 0.22 * (d > -1))
             inside = np.clip(0.5 - d, 0, 1)
-            self.over_(rgb, a, __import__("look").BUBBLE, inside * (0.72 if GLASS else 0.9))
+            self.over_(rgb, a, __import__("look").BUBBLE, inside * (0.6 if GLASS else 0.9))
             if GLASS:
                 self.over_(rgb, a, WHITE, rim(d, np.where(np.abs(qx) > 0, np.sign(xx - mid) * np.clip(qx / hh, 0, 1), 0), np.clip(dy / hh, -1, 1), 7) * inside)
-            self.over_(rgb, a, WHITE, np.clip(1 - np.abs(d + 0.8), 0, 1) * 0.22 * np.clip(1 - dy / hh, 0.2, 1))
+            if TERM:
+                self.over_(rgb, a, (13, 20, 22), inside)
+                self.over_(rgb, a, mood[1], np.clip(1.3 - np.abs(d + 1), 0, 1) * 0.95)
+                blink = drop[0] + flip * (width - 1)  # the block at the end of the words
+                if self.still or t % 1.1 < 0.6:
+                    self.over_(rgb, a, (94, 214, 190), (np.abs(xx - blink) < 4) * (np.abs(dy) < 8) * inside)
+            else:
+                self.over_(rgb, a, WHITE, np.clip(1 - np.abs(d + 0.8), 0, 1) * 0.22 * np.clip(1 - dy / hh, 0.2, 1))
             k = 1.0 if self.still else min(1, (time.time() - self.changed) / 0.28)
             for s, o, rise in ((self.old, 1 - k * 2, -7 * k), (self.say, k * 2 - 1 if self.old else k, 7 * (1 - ease(k)))):
                 if s and o > 0:
@@ -260,13 +275,20 @@ class Companion:
         mix = np.clip(mix * (0.8 + dy / 120), 0, 1)[..., None]
         col = np.asarray(mood[0], np.float32) * (1 - mix) + np.asarray(mood[1], np.float32) * mix
         c = np.clip(0.5 - d, 0, 1)
+        if GLASS:  # clear in the middle, full of colour towards its edge, as a real drop
+            c = c * (0.62 + 0.38 * np.exp(-np.maximum(-d, 0) / 9))
         rgb *= (1 - c)[..., None]
         rgb += c[..., None] * col / 255
         a *= 1 - c
         a += c
         self.over_(rgb, a, WHITE, c * np.exp(-((dx + 8) ** 2 + (dy + 10) ** 2) / 60) * 0.55)  # wet highlight
         if GLASS:
-            self.over_(rgb, a, WHITE, rim(d, dx / 24, dy / 24, 6) * c)
+            whole = np.clip(0.5 - d, 0, 1)
+            self.over_(rgb, a, WHITE, rim(d, dx / 24, dy / 24, 6) * whole)
+            self.over_(rgb, a, WHITE, whole * np.exp(-((dx - 9) ** 2 + (dy - 12) ** 2) / 34) * 0.42)  # the light it gathers on the far side
+        if TERM:
+            __import__("term").drop(rgb, a, c, s, (np.abs(dx) < 14) & (np.abs(dy) < (13 if self.mood == "listen" else 8)))
+            self.over_(rgb, a, mood[1], np.clip(1.2 - np.abs(d + 1), 0, 1) * 0.9 * (grow > 0.3))
         for i, off in enumerate((-7, 0, 7)):  # three dots; they stretch with the voice or with the work
             tall = 0.4
             if self.mood == "listen":  # the bars follow the voice
@@ -274,7 +296,7 @@ class Companion:
             elif self.mood == "work" and not self.still:
                 tall += 6 * max(0, math.sin(s * 6 - i * 0.9))
             q = np.hypot(dx - off, np.maximum(np.abs(dy) - tall, 0)) - 2.1
-            self.over_(rgb, a, (40, 18, 16), np.clip(0.5 - q, 0, 1) * 0.85 * (grow > 0.8))
+            self.over_(rgb, a, WHITE if TERM else (40, 18, 16), np.clip(0.5 - q, 0, 1) * (0.95 if TERM else 0.85) * (grow > 0.8))
         for born, x, y in list(self.clicks):  # ring where the click landed
             k = (time.time() - born) / 0.55
             if k > 1:

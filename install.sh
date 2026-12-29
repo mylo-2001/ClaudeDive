@@ -1,5 +1,6 @@
 #!/bin/sh
-# ClaudeDive on Linux and Mac:  sh install.sh [check | remove]
+# ClaudeDive on Linux and Mac:  sh install.sh [-linux | -mac] [check | remove]
+# Without -linux or -mac it finds the system itself. Only the files of that system are installed.
 # Finds a Python that is new enough and starts the installer. That one shows what it would do and asks first.
 here="$(cd "$(dirname "$0")" && pwd)" || exit 1
 case "$(uname -s)" in

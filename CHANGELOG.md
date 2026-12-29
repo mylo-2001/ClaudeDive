@@ -1,5 +1,29 @@
 # Changes
 
+## 1.5.0
+
+**Linux and Mac can do much more**
+- New there: `/plan`, `/goal`, `/continue`, `/fix`, `/hidden`, `/tidy` with undo, `/computer`, `/mcp`, `/plugin`, `/remote`, `/table`, `/mode`, `/seen`, `/missed`, `/speed`, `/hello`, `/theme`, `/language`, `/tour` and `/update`.
+- Still only on Windows: work inside an open Excel or Word, marked words, files dropped on the creature, snips and screen recording, playing music by name, the memory in Obsidian, the visualizer, claps and playing your games.
+- `/look` there still means "look at a window", so the colours are called `/theme`. `/look night` works too.
+
+**It listens all the time on Linux and Mac too**, when you turn that on. Macs with Intel can listen now as well. Your voice stays on your computer.
+
+**Each system has its own look**
+- Linux: everything on the desktop looks like a terminal, with characters for water. Mac: more liquid glass. Windows stays as it was. The movements are the same everywhere.
+
+**Only the files of your system**
+- The installer finds your system and leaves the files of the others out. You can also name it: `npx github:mylo-2001/ClaudeDive -linux`, `-windows` or `-mac`. A release has one ZIP for each system.
+
+**A shorter README**
+- What each system can do stands in one table. All commands, the privacy of each feature and the limits have pages of their own in `guide`.
+
+**Safety**
+- Remote Control ends together with its permission, with everything it started. If that cannot be checked, it says so and never claims that it is off.
+- The memory of the screen is off at first, lives only in memory for two hours, and is emptied when you take the permission back.
+
+**Not tried yet:** Wayland, the real Claude on a Mac, and a person speaking to a real microphone on Linux or Mac.
+
 ## 1.4.0
 
 **Circles stay where they belong**

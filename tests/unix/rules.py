@@ -171,7 +171,7 @@ import unix  # noqa: E402
 
 unix.KEEP = pathlib.Path(tempfile.mkdtemp())
 a = unix.App.__new__(unix.App)
-a.ear, a.deaf, a.one, a.calls, a.loud, a.win = threading.Event(), False, threading.Lock(), threading.Event(), False, None
+a.open, a.ear, a.deaf, a.one, a.calls, a.loud, a.win = threading.Event(), threading.Event(), False, threading.Lock(), threading.Event(), False, None
 a.waves, sent, wants = types.SimpleNamespace(pet=lambda **k: None), [], []
 a.tell, a.want = sent.append, lambda *x: wants.append(x)
 closed = []
@@ -188,7 +188,7 @@ class Parts:
 fell = []
 threading.excepthook = lambda x: fell.append(repr(x.exc_value))
 unix.ear.missing, unix.ear.Parts = lambda m: "", Parts
-unix.ear.NONE = False  # this test has a voice of its own, also on a Mac with an Intel processor
+
 unix.ear.sentence = lambda stop, level, parts=None: stop.wait(20) and b""
 unix.server.write(unix.KEEP / "settings.json", '{"mic": true}')
 t = threading.Thread(target=a.spoken)

@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 import fx
+import term
 
 if os.name == "nt":
     u = ctypes.windll.user32
@@ -66,6 +67,8 @@ class Card:
         self.PX, self.PY, self.LINE, self.R = (round(n * size) for n in (20, 14, 30, 11))  # padding, a line, radius of the drop
         self.k, self.own = size, words  # words: the colour the person chose for the letters
         self.still, self.hold, self.start, self.target = fx.calm(), hold, start, target
+        if fx.TERM and tuple(color) == COLORS["ασπρο"]:
+            color = term.BACK  # its paper there is the terminal
         self.now_color, self.next_color, self.turned = color, None, 0.0
         self.gone, self.ready, self.base = threading.Event(), False, None
         self.whole = self.small = None
@@ -162,14 +165,19 @@ class Card:
         self.blend(math.floor(x) - n, math.floor(y) - n, np.exp(-np.maximum(d, 0) / 6) * 0.3, CLAY)
         mix = np.exp(-((xx + r * 0.35 * math.cos(s * 3)) ** 2 + (yy + r * 0.45) ** 2) / (max(r, 0.5) ** 2 * 0.7))[..., None]
         col = np.asarray(CLAY, np.float32) * (1 - mix) + np.asarray(GLOW, np.float32) * mix
-        self.blend(math.floor(x) - n, math.floor(y) - n, np.clip(0.5 - d, 0, 1), col)
+        cover = np.clip(0.5 - d, 0, 1)
+        if fx.TERM:
+            part = col / 255 * cover[..., None]
+            term.drop(part, cover, cover, t, alone=True)
+            col = part / np.maximum(cover, 1e-3)[..., None] * 255
+        self.blend(math.floor(x) - n, math.floor(y) - n, cover, col)
 
     def body(self, w_: float, h_: float, t: float) -> None:
         """The card in its present size, with the new colour rising in it when one was asked for."""
         pad = 30
         W, H = int(w_) + 2 * pad, int(h_) + 2 * pad
         yy, xx = np.mgrid[0:H, 0:W].astype(np.float32) + 0.5
-        r = min(18, h_ / 2)
+        r = min(5 if fx.TERM else 18, h_ / 2)
 
         def edge(dy):
             qx, qy = np.abs(xx - pad - w_ / 2) - w_ / 2 + r, np.abs(yy - pad - h_ / 2 - dy) - h_ / 2 + r
@@ -186,7 +194,7 @@ class Card:
             self.rise = lambda x, y: float(level[0, min(W - 1, max(0, int(x + pad)))]) - pad < y
             if k >= 1:
                 self.now_color, self.next_color, self.rise = self.next_color, None, None
-        self.blend(self.x - pad, self.y - pad, np.clip(1 - np.abs(d + 0.6), 0, 1) * 0.16, ink(self.now_color))
+        self.blend(self.x - pad, self.y - pad, np.clip(1.4 - np.abs(d + 1), 0, 1) * 0.95 if fx.TERM else np.clip(1 - np.abs(d + 0.6), 0, 1) * 0.16, CLAY if fx.TERM else ink(self.now_color))
         if fx.GLASS:
             self.blend(self.x - pad, self.y - pad, fx.rim(d, (xx - pad - w_ / 2) / (w_ / 2), (yy - pad - h_ / 2) / (h_ / 2), 10) * (d < 0.5), (255, 255, 255))
 

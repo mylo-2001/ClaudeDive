@@ -21,11 +21,11 @@ from rules import Stop, hush, plain
 
 say = lang.say
 MAC = sys.platform == "darwin"
-KNOWN = ("tv", "home", "model", "effort", "usage", "local", "openrouter", "team", "skills", "create", "download", "remove", "restore", "history", "doctor", "help", "ask", "meeting", "recipes", "replay", "rule", "preferences", "try", "pause", "resume")
+KNOWN = ("tv", "home", "model", "effort", "usage", "local", "openrouter", "team", "skills", "create", "download", "remove", "restore", "history", "doctor", "help", "ask", "meeting", "recipes", "replay", "rule", "preferences", "try", "pause", "resume", "tidy", "computer", "tour", "language", "update", "plan", "goal", "continue", "fix", "install", "mcp", "plugin", "remote", "hidden", "table", "mode", "missed", "seen", "speed", "hello", "look")
 TRIED: list = []  # the last rehearsal: the job, its window, when
-OWN = {"home", "local", "openrouter"}  # their words may carry an address or a key: never kept with the job
+OWN = {"home", "local", "openrouter", "mcp"}  # their words may carry an address or a key: never kept with the job
 KEEP = Path()
-HOST = SimpleNamespace(replay=None, sure=lambda text: False, fill=lambda title, about, secret=False: None, rights=lambda: None, right=lambda name: False, effects=lambda: False, task=lambda name, what, strict: None, speech=Path())
+HOST = SimpleNamespace(guard=None, pet=lambda on: None, picture=lambda most: b"", replay=None, again=lambda: None, sure=lambda text: False, fill=lambda title, about, secret=False: None, rights=lambda: None, right=lambda name: False, effects=lambda: False, task=lambda name, what, strict: None, speech=Path())
 WHOLE: dict[str, str] = {}  # the words of a job as they were written, only in memory
 CHILDREN: list[subprocess.Popen] = []
 
@@ -73,15 +73,6 @@ def papers_home() -> Path:
     return d
 
 
-def place(which: str) -> Path:
-    """The downloads or the desktop, by the name they have in the language of this computer."""
-    if not MAC and (x := shutil.which("xdg-user-dir")):
-        got = subprocess.run([x, {"downloads": "DOWNLOAD", "desktop": "DESKTOP"}[which]], capture_output=True, text=True, timeout=5).stdout.strip()
-        if got and Path(got).is_dir() and Path(got) != Path.home():
-            return Path(got)
-    return Path.home() / {"downloads": "Downloads", "desktop": "Desktop"}[which]
-
-
 def install(at: Path) -> None:
     """Once, before the first command is loaded. at: the private folder of the settings."""
     global KEEP
@@ -93,12 +84,17 @@ def install(at: Path) -> None:
         return
     subprocess.Popen = Quiet
     show = lambda what: [str(Path(__file__).with_name("waves.py")), what] if HOST.effects() else ["-c", "import sys; sys.stdin.read()"]  # without effects the work goes on all the same
-    module("screen", Stop=Stop, plain=plain, hush=hush, tie=tie, STATE=work, SHOW=show, **{x: getattr(rules, x) for x in ("HARD", "HUSH", "KEYLIKE", "RISKY", "VAGUE")})
+    module("screen", HALT=threading.Event(), Stop=Stop, plain=plain, hush=hush, tie=tie, STATE=work, SHOW=show, Ask=lambda head, text: SimpleNamespace(text=text), **{x: getattr(rules, x) for x in ("HARD", "HUSH", "KEYLIKE", "RISKY", "VAGUE")})
     module("brain", MODELS=rules.MODELS, EFFORT="", launch=launch)
-    module("coder", home=papers_home, NAME=r"claude ?code")
-    module("files", place=place)
+    import nearby
+    module("files", **{x: getattr(nearby, x) for x in ("place", "own", "free", "one", "explorer", "SEEN")})
+    module("duck", programs=lambda calls=False: [(x["name"].lower(), None) for x in nearby.sounds()], FREE=set())
+    import tour
+    tour.steps = nearby.steps
     module("stage", Ear=object)
     module("laptop", say=say)
+    import works
+    works.fit()
     module("keys", read=read, write=write, forget=forget, window=window)
     module("tvcode", ask=code)
     atexit.register(end)
@@ -233,10 +229,19 @@ def code(tv: str, check, going) -> bool:
 class Live:
     keep: dict = {}
     past: dict = {}
+    tour = None  # the card of /tour that is shown, for every job
+    LOUD: dict = {}  # how loud it was before "mute", on a Mac
+    BACK: list = []  # the last job that can be put back
+    did: list = []
+    did_now = False
+    way: list = []
     links = maker = None
+    listed = None  # the numbers of /continue
+    linked_last = (0.0, "")
     LOCK = threading.Lock()
 
     def __init__(self, server, j: dict):
+        self.keep["agreed"] = {"recall": HOST.right("recall") and HOST.right("look")}
         self.server, self.j, self.said, self.brain = server, j, "", SimpleNamespace(quick=self.keep.get("model") or "haiku", use=self.use, warm=lambda: None, ask=self.ask)
 
     @property
@@ -249,8 +254,37 @@ class Live:
     def ask(self, text: str, turn: int = 0) -> None:
         self.answer(self.server.DO["ask"]({**self.j, "text": text}))
 
+    def need_files(self) -> None:
+        """The question with the whole list is asked before anything moves."""
+
     def allowed(self, what: str) -> bool:
         return HOST.right(what)
+
+    @property
+    def watch(self):
+        return HOST.guard
+
+    def linked(self, text: str) -> str:
+        import links
+        x = links.Links(self)
+        self.j["uses"] = "links"  # it ends with that permission
+        try:
+            return x.ask(text, 0)
+        finally:
+            x.stop()
+
+    def front(self) -> int:
+        return 0
+
+    def target(self) -> int:
+        raise Stop(say("Αντίγραψε πρώτα το σφάλμα και πες το ξανά", "Copy the error first and say it again"))
+
+    def may(self, ask, _: int, kind: str, where: str) -> bool:
+        return self.sure(kind, ask.text)
+
+    @property
+    def drop(self):
+        return SimpleNamespace(send=lambda say="", mood="": self.show(say))
 
     def permit(self) -> None:
         HOST.rights()
@@ -309,7 +343,7 @@ def load(server) -> None:
 def rows() -> list[list[str]]:
     """For the list that opens with "/": the word, what it does, every word that finds it, and whether something has to be written after it."""
     import commands
-    return [[commands.ALL[n][1] if lang.GREEK else n, commands.ALL[n][2], commands.ALL[n][0], bool(commands.ALL[n][3]) and n not in ("tv", "model", "effort", "local", "openrouter", "home", "doctor", "meeting", "recipes", "history")]
+    return [[commands.ALL[n][1] if lang.GREEK else "theme" if n == "look" else n, commands.ALL[n][2], commands.ALL[n][0], bool(commands.ALL[n][3]) and n not in ("tv", "model", "effort", "local", "openrouter", "home", "doctor", "meeting", "recipes", "history")]
             for n in KNOWN if n in commands.ALL and n != "ask"]
 
 
@@ -326,11 +360,29 @@ def parse(text: str) -> tuple[str, str] | None:
         return "tv", how
     if m := re.fullmatch(r"(?:claude,? )?(?:/(?:recipes|συνταγες) (?:learn|μαθε)|μαθε (?:το|αυτο|το αυτο)(?: ωσ| σαν)?|learn (?:this|it)(?: as)?) (.{2,40})", plain(text)):
         return "learn", text[m.start(1):m.end(1)] if len(plain(text)) == len(text) else m[1]
+    import modes
+    import recall
+    if got := modes.parse(text) or recall.parse(text):
+        return {"recall": "seen"}.get(got[0], got[0]), got[1]
+    word = plain(text).strip(" .!;?")
+    if Live.tour and re.fullmatch(r"(?:claude )?(?:επομενο|παμε στο επομενο|συνεχισε|next|go on|epomeno|weiter|suivant|siguiente|avanti|seguinte|τελοσ|κλεισε (?:την )?ξεναγηση|αρκει|end|stop|telos|ende|fin|fine|fim)", word):
+        return "tour?", text
+    if re.fullmatch(r"(?:claude )?(?:αναιρεσε|αναιρεση|παρ(?:ε)? το πισω|γυρνα το πισω|(?:κανε ?το )?οπωσ ηταν(?: πριν)?|undo(?: it| that| this)?|put it back|take it back|anairese|gyrna to piso)", word):
+        return "undo", ""
+    import pc
+    if how := pc.parse(text):
+        return "computer", "\n".join(how)
     if got := commands.parse(text):
         if got[0] in KNOWN:
             return got
         if text.lstrip().startswith("/"):
             raise Stop(say(f"Το /{commands.ALL[got[0]][1]} δουλεύει προς το παρόν μόνο στα Windows.", f"/{got[0]} works only on Windows for now."))
+    import coder
+    import links
+    if (how := coder.parse(text)) and how[0] in ("claude", "draft"):
+        return "code", how[1]
+    if HOST.right("links") and not text.lstrip().startswith("/") and (links.parse(plain(text)) or any(re.search(rf"\b{re.escape(n)}\b", plain(text)) for n in Live.keep.get("mcp") or {})):
+        return "links", text
     if job := crew.parse(text):
         return "team", job
     if n := home.find(me, text):
@@ -359,6 +411,8 @@ def run(server, j: dict) -> str:
     if not got:
         raise server.Stop(say("Δεν κατάλαβα την εντολή, γράψε την ξανά.", "I did not understand the command, write it again."))
     what, rest = got
+    if what in ("plan", "goal", "continue", "fix", "install", "plugin", "remote", "code"):
+        j["uses"] = "code"  # it ends with that permission
     try:
         if what == "tv?":
             import tv
@@ -367,6 +421,43 @@ def run(server, j: dict) -> str:
                 raise Stop(say("Δεν κατάλαβα τι να κάνω στην τηλεόραση", "I did not understand what to do on the TV"))
         if what == "skill" or what == "skills":
             skill(live, *(rest.split("\n", 2) if what == "skill" else ("list", "", "")))
+        elif what == "tour?":
+            __import__("tour").reply(live, rest)
+        elif what == "undo":
+            undo(live)
+        elif what == "computer":
+            import nearby
+            how, _, arg = rest.partition("\n")
+            if how not in ("level", "mixer", "hogs", "stuck", "end"):  # typed after the slash
+                how, arg = (__import__("pc").parse(rest) or ("hogs", "")) if rest.strip() else ("hogs", "")
+            nearby.computer(live, how, arg)
+        elif what == "language":
+            language(live, rest)
+        elif what == "links":
+            linked(live, rest)
+        elif what == "code":
+            work(live, rest)
+        elif what == "remote":
+            __import__("works").remote_do(live, rest)
+        elif what == "hidden":
+            if len(rest.strip()) < 4:
+                raise Stop(say("Γράψε και τη δουλειά, π.χ. /κρυφά βρες τρία ξενοδοχεία στη Ρώμη", "Write the job too, for example /hidden find three hotels in Rome"))
+            HOST.task("web", rest.strip(), False)
+            live.answer(say("Ξεκινάω, σε δικό μου browser που δεν φαίνεται", "I begin, in a browser of my own that is not shown"))
+        elif what == "mode":
+            __import__("guard").mode(live, rest, HOST.pet)
+        elif what == "seen" and not live.keep["agreed"]["recall"]:
+            live.permit()
+            raise Stop(say("Άνοιξε το «Μνήμη οθόνης» και το «Ένα παράθυρο που διαλέγεις» στις άδειες. Θυμάμαι από εκείνη την ώρα και μετά", "Turn on “Memory of the screen” and “A window you choose” in the permissions. I remember from that moment on"))
+        elif what == "seen":
+            live.j["uses"] = "recall"  # it ends with that permission
+            __import__("recall").find(live, rest, 0)
+        elif what == "look":
+            wear(live, rest)
+        elif what == "table":
+            table(live, rest)
+        elif what == "update":
+            update(live, rest)
         elif what == "doctor":
             r = subprocess.run([sys.executable, str(Path(__file__).with_name("unix_setup.py")), "check"], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
             live.answer(r.stdout.strip() or say("Δεν μπόρεσα να κοιτάξω", "I could not look"))
@@ -391,7 +482,141 @@ def run(server, j: dict) -> str:
             commands.do(live, what, rest, 0)
     except Stop as e:
         raise server.Stop(str(e) or say("Σταμάτησε", "Stopped")) from None
+    finally:
+        if what != "undo" and live.did_now:
+            Live.BACK[:] = [(time.time(), live.did)]
+        if "tour" in live.__dict__:
+            Live.tour = live.__dict__["tour"]
+        if "listed" in live.__dict__:
+            Live.listed = live.__dict__["listed"]
     return live.said or say("Έγινε", "Done")
+
+
+def undo(live) -> None:
+    if not Live.BACK or time.time() - Live.BACK[0][0] > 6 * 3600:
+        raise Stop(say("Δεν έχω κάτι δικό μου να γυρίσω πίσω", "There is nothing of mine to put back"))
+    _, job = Live.BACK.pop()
+    whole = all([way() for _, way in reversed(job)])
+    if not whole:
+        Live.BACK.append((time.time(), job))
+        raise Stop(say("Κάτι έμεινε, ίσως είναι ανοιχτό σε πρόγραμμα. Κλείσ' το και πες το ξανά.", "Something stayed, perhaps it is open in a program. Close it and say it again."))
+    live.answer(say("Το γύρισα όπως ήταν: ", "Put back: ") + ", ".join(what for what, _ in job))
+
+
+def wear(live, text: str) -> None:
+    """/theme: the colours, the size and the creature. Every window reads the choice when it opens, so the program opens again."""
+    import look
+
+    def put(live_, skin: dict) -> None:
+        import tone
+        try:
+            x = json.loads(tone.KEEP.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            x = {}
+        tone.KEEP.parent.mkdir(parents=True, exist_ok=True)
+        live_.server.write(tone.KEEP, json.dumps({**(x if isinstance(x, dict) else {}), "skin": skin}, ensure_ascii=False))
+        live_.answer(" · ".join((look.SETS[skin["set"]][0], look.PETS[skin["pet"]][0], look.SIZES[skin["size"]][0])))
+        HOST.again()
+    look.wear = put
+    look.do(live, text)
+
+
+def linked(live, text: str) -> None:
+    """The connections of the person's own Claude account and those of /mcp. links.py decides what is only read and what waits for a yes."""
+    import links
+    x = links.Links(live)
+    live.j["uses"] = "links"  # it ends with that permission
+    try:
+        live.answer(x.ask(text, 0))
+        Live.linked_last = (time.time(), live.said)
+    finally:
+        x.stop()
+
+
+def work(live, text: str) -> None:
+    """"Tell Claude Code to ...": it opens in a window of its own, in a new folder or in the project that they speak of."""
+    import work as w
+    if not live.allowed("code"):
+        live.permit()
+        raise Stop(say("Άνοιξε το «Claude Code» στις άδειες και πες το ξανά", "Turn on “Claude Code” in the permissions and say it again"))
+    text = w.tidy(text, 4000)
+    at, words = w.place(live, text, text)
+    __import__("coder").window(w.order(["--permission-mode", "default"], words), at)
+    live.answer(say(f"Το Claude Code ξεκίνησε στον φάκελο {at.name}. Ό,τι σε ρωτήσει, το απαντάς εσύ.", f"Claude Code started in {at.name}. What it asks, you answer."))
+
+
+def table(live, text: str) -> None:
+    """The table in the window that is in front, read from one picture of it."""
+    import once
+    import point
+    once.window = lambda live_, h, most=1500, around=None, side=0: HOST.picture(most)
+    t = plain(text)
+    point.grab(live, text if re.search(r"κειμενο|\btext\b|excel|csv", t) else "excel " + text, 0)
+
+
+def language(live, text: str) -> None:
+    if not text.strip():
+        return live.answer(say("Μιλάμε: ", "We speak: ") + lang.OWN.get(lang.CODE, lang.CODE) + "\n" + "\n".join(f"/{say('γλώσσα', 'language')} {c}  {n}" for c, n in lang.OWN.items() if c in ("el", "en", "fr", "de", "es", "it", "pt")))
+    word = plain(text).strip()
+    code = word if word in lang.KNOWN else lang.parse(f"speak {word}") or lang.parse(f"μιλα {word}")
+    if not code:
+        raise Stop(say("Δεν κατάλαβα τη γλώσσα", "I did not understand the language"))
+    if os.environ.get("CLAUDEDIVE_LANG"):
+        raise Stop(say("Η γλώσσα είναι ορισμένη στο CLAUDEDIVE_LANG αυτού του υπολογιστή", "The language is set by CLAUDEDIVE_LANG on this computer"))
+    lang.choose(code)
+    live.answer(say(f"Από εδώ και πέρα {lang.OWN.get(code, code)}. Ξανανοίγω σε λίγο.", f"{lang.OWN.get(code, code)} from now on. I open again in a moment."))
+    HOST.again()
+
+
+def update(live, text: str) -> None:
+    """The same questions and checks as on Windows. The files are put in place by the installer of the new version, which keeps the old one when something fails."""
+    import io
+    import tempfile
+    import zipfile
+
+    import commands
+    import update as up
+    if plain(text).strip() in ("off", "οχι", "κλειστα", "stop", "on", "ναι", "ανοιχτα"):
+        return up.do(live, text, 0)
+    live.show(say("Κοιτάω για νέα έκδοση", "Looking for a new version"))
+    tag, notes = up.newest()
+    if not tag:
+        return live.answer(say(f"Έχεις την πιο νέα έκδοση, την {up.VERSION}", f"You have the newest version, {up.VERSION}"))
+    if not live.sure("update", f"ClaudeDive {up.VERSION} → {tag.lstrip('v')}\n{notes}\n" + say(f"Από github.com/{up.REPO}. Οι ρυθμίσεις σου μένουν.", f"From github.com/{up.REPO}. Your settings stay.")):
+        raise Stop(say("Εντάξει, έμεινε όπως ήταν", "All right, it stays as it was"))
+    live.show(say("Κατεβάζω τη νέα έκδοση", "Downloading the new version"))
+    try:
+        z = zipfile.ZipFile(io.BytesIO(commands.fetch(f"https://codeload.github.com/{up.REPO}/zip/refs/tags/{tag}", 150_000_000, lambda: live.turn == 0)))
+    except (OSError, zipfile.BadZipFile):
+        raise Stop(say("Δεν κατέβηκε, δοκίμασε ξανά", "Not downloaded, try again")) from None
+    with tempfile.TemporaryDirectory(dir=KEEP) as d:
+        renew(z, tag, Path(d))
+    live.answer(say(f"Μπήκε η {tag.lstrip('v')}. Ξανανοίγω σε λίγο.", f"{tag.lstrip('v')} is in. I open again in a moment."))
+    HOST.again()
+
+
+def renew(z, tag: str, new: Path) -> None:
+    import commands
+    import update as up
+    for i in z.infolist():
+        path = i.filename.partition("/")[2]
+        if (path.startswith("app/") or path == "server/server.py") and not i.is_dir() and commands.good(path) and (i.external_attr >> 16) & 0o170000 != 0o120000:
+            f = new / path
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(z.read(i))
+    at = new / "app" / "scripts"
+    it = (at / "unix.py").read_text(encoding="utf-8") if (at / "unix.py").exists() else ""
+    if up.number((re.search(r'^VERSION = "([^"]*)"', it, re.M) or ["", ""])[1]) != up.number(tag):
+        raise Stop(say("Τα αρχεία δεν είναι της έκδοσης που λένε, δεν άλλαξα τίποτα", "The files are not of the version they claim, I changed nothing"))
+    run = lambda py, *x: subprocess.run([py, *x], cwd=new, capture_output=True, text=True, errors="replace", timeout=900, stdin=subprocess.DEVNULL)
+    if " 0 problems" not in run(sys.executable, str(at / "selfcheck.py")).stdout:
+        raise Stop(say("Η νέα έκδοση δεν πέρασε τον έλεγχό της, δεν άλλαξα τίποτα", "The new version did not pass its check, I changed nothing"))
+    base = next((str(x) for n in (f"python{sys.version_info[0]}.{sys.version_info[1]}", "python3") if (x := Path(sys.base_prefix) / "bin" / n).exists()), "")
+    if not base:
+        raise Stop(say("Δεν βρήκα την Python με την οποία μπήκα. Τρέξε το install.sh της νέας έκδοσης.", "I did not find the Python I was installed with. Run install.sh of the new version."))
+    r = run(base, str(at / "unix_setup.py"), "--yes")
+    if r.returncode or "✓" not in r.stdout:
+        raise Stop(say("Η εγκατάσταση δεν τελείωσε, έμεινε η παλιά έκδοση: ", "Installing did not finish, the old version stayed: ") + (r.stdout.strip().splitlines() or ["?"])[-1].strip()[:160])
 
 
 def learn(live, name_: str) -> None:

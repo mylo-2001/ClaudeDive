@@ -88,6 +88,8 @@ Version 0.5.0 added `picked.py` (marked words through UI Automation and the clip
 
 Version 1.2.0 added `proof.py` (its first half is common; `window()` and `picture()` are Windows, `hands.view()` is the same for Linux and Mac) and `ruled.py` (common). Version 1.3.0 added `stream.py` (common: the live stream, pause, what changed) and `pane.py` (Linux and Mac: the card at the creature). `Brain.watch` feeds the stream on Windows, `unix.work` on Linux and Mac. Version 1.4.0 added `follow.py` (Windows: a circle follows its button; `unix.beside` does it with the window on Linux and Mac) and `ear.Parts` (words while the person speaks; `voice.Ears` does it on Windows).
 
+Version 1.5.0 added `parts.py` (which files belong to one system; a new file that only one system can use is named there), `works.py`, `nearby.py`, `guard.py` and `term.py` (Linux and Mac: Claude Code in a terminal, folders and programs, what it notices by itself, the look of a terminal). `tests/release/pack.py` makes the ZIP of each system.
+
 Start with typing only (steps 1, 2, 3, 5). Speech comes after that. A part that cannot work here answers in one clear sentence, as `laptop.light()` does.
 
 ## Finished means

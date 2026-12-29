@@ -126,7 +126,8 @@ def put(z: zipfile.ZipFile, tag: str, app: Path) -> Path:
         shutil.copytree(app, kept, ignore=shutil.ignore_patterns("__pycache__"))
         try:
             shutil.copytree(new / "app", app, dirs_exist_ok=True)
-        except OSError:
+            __import__("parts").trim(app)  # only what Windows needs
+        except Exception:  # noqa: BLE001 - whatever it was, the old version comes back
             back(kept, app, new / "app")
             raise s.Stop(say(f"Δεν μπόρεσα να γράψω τα αρχεία, γύρισα την παλιά έκδοση. Αντίγραφό της: {kept}", f"I could not write the files, the old version is back. A copy of it: {kept}"))
         return kept

@@ -60,7 +60,7 @@ def parse(t: str) -> bool:
     if re.search(r"\b(?:οθονη|παραθυρο|καρτελα|screen|window|tab)\b", t) or re.match(r"(?:ανοιξε|κλεισε|παιξε|open|close|play)\b", t):
         return False
     asks = r"^(?:και |λοιπον |claude )*(?:τι|ποι\w+|ποσ\w+|ποτε|εχω|δεσ|κοιτα|κοιταξε|βρεσ|βρε|πεσ μου|διαβασε|ψαξε|υπαρχ\w+|what|when|which|how many|do i|find|check|read|show me|des|deite|koita|pes mou|ti|poi[ao]|posa|exo|exw|exv|vres|psakse)\b"
-    if re.search(asks, t) and re.search(r"\b(?:e ?mails?|gmail|μειλ|ιμειλ|ημερολογι\w*|calendar|google drive|(?:στο|απο το|in) drive|github|ραντεβου)\b", t):
+    if re.search(asks, t) and re.search(r"\b(?:(?:e ?)?mails?|gmail|μειλ|ιμειλ|ημερολογι\w*|calendar|google drive|(?:στο|απο το|in) drive|github|ραντεβου)\b", t):
         return True
     web = r"(?:ιντερνετ|ιντερνετ|διαδικτυο|web|internet|online)"
     return bool(re.match(rf"(?:ψαξε|βρεσ|βρε|μαθε|search|find|look up)\b.*\b{web}\b", t) and re.search(r"\b(?:πεσ μου|ποι\w+|ποσ\w+|τι|ποτε|που ειναι|γιατι|πωσ|tell me|what|which|how|when|why|who)\b", t)
@@ -146,6 +146,8 @@ class Links:
 
     def permit(self, tool: str, x: dict) -> str:
         """'' when the tool may run with exactly this input, else why not."""
+        if tool.startswith("mcp__") and not self.live.allowed("links"):
+            return "The person switched the connections off."
         what = verdict(tool, self.private, x, self.alone, self.seen <= {tool.split("__")[1] if tool.count("__") > 1 else ""})
         name = tool.split("__")[-1].replace("_", " ")
         if what == "never":

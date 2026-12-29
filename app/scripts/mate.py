@@ -22,6 +22,7 @@ import pane
 import petmenu
 import veil
 from field import glass as shine, paper
+import term
 
 say = lang.say
 WHITE, DARK = (255, 255, 255, 255), (45, 42, 40, 255)
@@ -53,8 +54,9 @@ class Mate:
         self.z, self.n = 2.6 * k, round(34 * 2.6 * k)
         z, n = self.z, self.n
         self.layer = fx.Layer(n, n, (n / 2 - 12 * z, n / 2 - 9 * z, 24 * z, 18 * z))
-        self.font = ImageFont.truetype(fx.FONT, round(13.5 * k) * 2)
-        self.small = ImageFont.truetype(fx.FONT, round(12.5 * k) * 2)
+        self.font = ImageFont.truetype(term.mono() if fx.TERM else fx.FONT, round((12.5 if fx.TERM else 13.5) * k) * 2)
+        self.small = ImageFont.truetype(term.mono() if fx.TERM else fx.FONT, round(12.5 * k) * 2)
+        self.awake = False  # the microphone stays open: a small light says so
         self.mood, self.mood_at, self.on, self.level, self.seen, self.hush = "", 0.0, False, 0.0, 0.0, 0.0
         self.words, self.until, self.bubble, self.drawn = "", 0.0, None, None
         self.isle, self.open, self.then = None, 0.0, time.time()
@@ -89,6 +91,8 @@ class Mate:
                 self.mood, self.mood_at = x["mood"], time.time()
             if "on" in x:
                 self.on = x["on"] is True
+            if isinstance(x.get("awake"), bool):
+                self.awake, self.key = x["awake"], None
             if isinstance(x.get("level"), (int, float)):
                 self.level = min(1.0, max(0.0, x["level"]))
             if isinstance(x.get("rows"), list):
@@ -180,6 +184,9 @@ class Mate:
         self.key = key
         im = Image.new("RGBA", (n * 2, n * 2))
         crab.figure(ImageDraw.Draw(im), n, n + 8 * z, z * 2, crab.body([], now, self.still), face, going, now, self.still, not going and not (self.grab and self.far))
+        if self.awake:
+            a, b, r = n + 11 * z * 2 * .72, n - 8 * z * 2 * .72, 2.1 * z
+            ImageDraw.Draw(im).ellipse((a - r, b - r, a + r, b + r), fill=(94, 214, 190, 255), outline=(16, 40, 48, 255), width=max(1, round(z * .5)))
         self.layer.put(*shine(*paper(im, (n, n)), .34, .3), round(x), round(self.y), seen)
 
     def stroll(self, now: float, dt: float) -> None:
@@ -270,9 +277,12 @@ class Mate:
             skin, edge = (*crab.CLAY, 255), round(1.6 * k * 2)
             box = (0, top, self.bw * 2 - 1, top + self.bh * 2 - t - 1)
             d.polygon([(at - t, box[3] - 2), (at + t, box[3] - 2), (at, box[3] + t - 2)] if self.up else [(at - t, top + 2), (at + t, top + 2), (at, 2)], fill=skin)
-            d.rounded_rectangle(box, 14 * k * 2, fill=WHITE, outline=skin, width=edge)
+            if fx.TERM:
+                term.plate(d, box, crab.CLAY, edge, 2 * k)
+            else:
+                d.rounded_rectangle(box, 14 * k * 2, fill=WHITE, outline=skin, width=edge)
             for i, s in enumerate(row):
-                d.text((16 * k * 2, top + 10 * k * 2 + (i + .5) * tall), s, font=self.font, fill=DARK, anchor="lm")
+                d.text((16 * k * 2, top + 10 * k * 2 + (i + .5) * tall), s, font=self.font, fill=term.TEXT if fx.TERM else DARK, anchor="lm")
             self.px, self.drawn, self.said = shine(*paper(im, (self.bw, self.bh)), .12, .2), self.words, now
             self.bubble = fx.Layer(self.bw, self.bh)
         t = 1.0 if self.still else min(1.0, (now - self.said) / .3)
@@ -300,8 +310,15 @@ class Mate:
         im = Image.new("RGBA", (wide * 2, high * 2))
         d, e = ImageDraw.Draw(im), fx.ease(self.open)
         half = (high + (wide - high) * e)
-        d.rounded_rectangle((wide - half, 0, wide + half - 1, high * 2 - 1), high, fill=(*live, 255))
-        if e > .6:
+        if fx.TERM:
+            term.plate(d, (wide - half, 0, wide + half - 1, high * 2 - 1), live, 2.6 * k, 2 * k)
+            if e > .6:
+                crab.creature(d, wide - half + 25 * k * 2, high, .92 * k * 2, (*crab.SKIN, 255), term.BACK, True, now, 0, self.seen, self.still)
+                d.text((wide - half + 42 * k * 2, high), word, font=self.small, fill=term.TEXT, anchor="lm")
+                term.bars(d, wide + half - 9 * k * 2, high, k * 2, self.seen, now, self.still, (*live, 255))
+        else:
+            d.rounded_rectangle((wide - half, 0, wide + half - 1, high * 2 - 1), high, fill=(*live, 255))
+        if e > .6 and not fx.TERM:
             crab.creature(d, wide - half + 25 * k * 2, high, .92 * k * 2, WHITE, live, True, now, 0, self.seen, self.still)
             d.text((wide - half + 42 * k * 2, high), word, font=self.small, fill=WHITE, anchor="lm")
             crab.dots(d, wide + half - 20 * k * 2, high, k * 2, self.seen, now, self.still, WHITE)

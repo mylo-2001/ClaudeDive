@@ -14,6 +14,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 import crab
 import fx
 import lang
+import term
 from look import DARK, HIGH, INK, LINE, LIT, LOW
 
 if os.name == "nt":
@@ -104,7 +105,8 @@ class Petals:
         self.far = 0.0 if near else self.far or now
         if self.far and now - self.far > .7:
             self.choose("none")
-        r, g, b, a = self.frame(now).split()
+        im = self.frame(now)
+        r, g, b, a = (term.lines(im) if fx.TERM else im).split()
         self.layer.raw(Image.merge("RGBA", (b, g, r, a)).tobytes(), self.x, self.y, .92 if fx.GLASS else 1.0)
         if self.end and now - self.end > (0 if self.still else .42):
             self.layer.close()
@@ -248,5 +250,5 @@ class Petals:
             r = size * k * 2 * (1 - t * .75)
             a = round(255 * min(1, (1 - t) * 1.8))
             col = tuple(round((v + (255 - v) * lucky * .5) * a / 255) for v in color)
-            d.ellipse((x - r, y - r, x + r, y + r), fill=(*col, a))
+            (d.rectangle if fx.TERM else d.ellipse)((x - r, y - r, x + r, y + r), fill=(*col, a))
         self.lay(out, c.resize(out.size, Image.Resampling.BOX), 0, 0)

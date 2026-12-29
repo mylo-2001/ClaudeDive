@@ -54,13 +54,16 @@ def speak(*parts):
         p.reader.close()
 
 
-said, seen, late, long, p = speak((.6, 0), (2.4, 1), (.15, 0), (1.5, 1), (.15, 0), (1.2, 1), (1.6, 0))
-ok("words come while the person speaks", len(seen) >= 1 and seen[0][0] < long - 2, seen)
-ok("the whole sentence is what counts", len(said.split()) >= len(seen[-1][1].split()) and len(said.split()) > len(seen[0][1].split()), (said, seen))
-ok("and what was read in the last gap is not read again", late < .1, late)
-ok("and nothing of it is shown after the end", all(t <= long + .05 for t, _ in seen), (seen, long))
-said, seen, late, long, p = speak((.5, 0), (1.2, 1), (1.6, 0))
-ok("a short sentence is read once", not seen and not p.got and bool(said))
+if ear.INTEL:  # its library is another one and wants the real model: CD_VOICE=1 reads real speech there
+    print("--    the stand-in for the speech model is not for this processor")
+else:
+    said, seen, late, long, p = speak((.6, 0), (2.4, 1), (.15, 0), (1.5, 1), (.15, 0), (1.2, 1), (1.6, 0))
+    ok("words come while the person speaks", len(seen) >= 1 and seen[0][0] < long - 2, seen)
+    ok("the whole sentence is what counts", len(said.split()) >= len(seen[-1][1].split()) and len(said.split()) > len(seen[0][1].split()), (said, seen))
+    ok("and what was read in the last gap is not read again", late < .1, late)
+    ok("and nothing of it is shown after the end", all(t <= long + .05 for t, _ in seen), (seen, long))
+    said, seen, late, long, p = speak((.5, 0), (1.2, 1), (1.6, 0))
+    ok("a short sentence is read once", not seen and not p.got and bool(said))
 p = ear.Parts(Path("x"), "en", lambda t: None)
 p.reader.p.kill()
 try:

@@ -6,6 +6,7 @@ import functools
 import os
 import subprocess
 import sys
+import time
 import unicodedata
 from collections import namedtuple
 from pathlib import Path
@@ -261,7 +262,7 @@ elif os.name != "nt":  # Windows draws its own; there this file only has to load
             return False
 
     class Layer:
-        clicks, all = False, {}
+        clicks, all, moved = False, {}, {}
 
         def __init__(self, width: int, height: int, touch: tuple | None = None):
             """touch: the part that takes the mouse, x y width height. The presses are in .events; it still never takes the keyboard."""
@@ -280,7 +281,7 @@ elif os.name != "nt":  # Windows draws its own; there this file only has to load
             self.map = self.win.create_pixmap(width, height, 32)
             self.pen = self.map.create_gc()
             self.rows = max(1, (d.display.info.max_request_length * 4 - 128) // (width * 4))
-            self.last = None
+            self.last, self.fresh = None, 0.0
 
         def raw(self, out: bytes, x: int, y: int, opacity: float = 1.0) -> None:
             if not self.win:
@@ -299,16 +300,26 @@ elif os.name != "nt":  # Windows draws its own; there this file only has to load
             if self.at != (x, y):
                 self.at = x, y
                 self.win.configure(x=x, y=y, stack_mode=X.Above)
+                self.fresh = time.monotonic() + .5
+                self.moved[self.win.id] = self
             if not self.shown:
                 self.win.map()
                 self.shown = True
-            if new.any():
+            if self.fresh:  # the program that mixes the windows may still have its old place, and then a part of it would stay away
+                self.win.clear_area(0, 0, self.w, self.h)
+            elif new.any():
                 self.win.clear_area(0, a, self.w, b - a)
             wire().sync()
             self.pump()
 
         @classmethod
         def pump(cls) -> None:
+            for i, on in list(cls.moved.items()):
+                if time.monotonic() >= on.fresh:  # it stands still: once more, whole
+                    on.fresh = 0.0
+                    del cls.moved[i]
+                    on.win.clear_area(0, 0, on.w, on.h)
+                    wire().flush()
             while wire().pending_events():
                 e = wire().next_event()
                 if e.type == X.MappingNotify:  # another language of the keyboard
@@ -336,6 +347,7 @@ elif os.name != "nt":  # Windows draws its own; there this file only has to load
         def close(self) -> None:
             if self.win:
                 self.all.pop(self.win.id, None)
+                self.moved.pop(self.win.id, None)
                 self.win.destroy()
                 self.map.free()
                 wire().sync()

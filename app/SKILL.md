@@ -6,6 +6,8 @@ core_max_lines: 159
 
 # Screen copilot
 
+**On Linux or a Mac** this script does not run. There the program is one command, `claudedive "what you want"`. If it is missing, the person installs it with `npx github:mylo-2001/ClaudeDive`; offer that, do not run it unasked. **Files of other systems:** `python scripts/parts.py` lists them; `python scripts/parts.py trim` takes them out of this copy, only when the person wants it.
+
 Windows 10/11, Python with Pillow and NumPy (OpenCV for the camera). One script:
 
 ```

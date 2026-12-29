@@ -22,6 +22,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 import crab
 import fx
+import term
 if os.name == "nt":
     import monitors
 else:
@@ -201,9 +202,15 @@ class Dive:
     def frame(self, t: float) -> np.ndarray:
         self.c = np.zeros((self.h, self.w, 4), np.float32)
         self.water(t)
+        if fx.TERM:  # the water is made of characters; the creature and the name stay clear
+            self.splash(t)
+            r, k = self.pool * self.k, self.k
+            cut = slice(max(0, round(r[1] - 205 * k)), round(r[1] + 95 * k)), slice(max(0, round(r[0] - 268 * k)), round(r[0] + 268 * k))  # all the water there is
+            rgb, a = self.c[cut][..., :3], self.c[cut][..., 3]
+            term.drop(rgb, a, a, t, k=max(1, round(self.k * 1.3)), alone=True)
         self.name(t)
         self.body(t)
-        self.splash(t)
+        fx.TERM or self.splash(t)
         cv2.min(self.c, cv2.merge([self.c[..., 3]] * 4), dst=self.c)  # more colour than alpha would turn to wrong colours on a bright wallpaper
         return self.c
 
