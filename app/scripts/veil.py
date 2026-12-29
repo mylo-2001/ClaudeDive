@@ -150,15 +150,15 @@ if MAC:
 
     class Typing(Layer):
         """A see-through window with one line for typing. The Mac draws the letters itself, so every keyboard and every accent works."""
-        native, panel = True, Panel
+        native, panel, shown_text = True, Panel, False
 
-        def __init__(self, width: int, height: int, touch: tuple, box: tuple, size: float, ink: tuple):
+        def __init__(self, width: int, height: int, touch: tuple, box: tuple, size: float, ink: tuple, secret: bool = False):
             super().__init__(width, height, touch)
             k, (x, y, w, h) = self.k, box
             self.keys = []
             self.ears = Ears.alloc().init()
             self.ears.keys = self.keys
-            f = self.field = AppKit.NSTextField.alloc().initWithFrame_(AppKit.NSMakeRect(x / k, (height - y - h) / k, w / k, h / k))
+            f = self.field = (AppKit.NSSecureTextField if secret else AppKit.NSTextField).alloc().initWithFrame_(AppKit.NSMakeRect(x / k, (height - y - h) / k, w / k, h / k))
             for name, value in (("Bezeled", False), ("Bordered", False), ("DrawsBackground", False), ("Editable", True), ("Selectable", True), ("FocusRingType", AppKit.NSFocusRingTypeNone),
                                 ("Font", AppKit.NSFont.systemFontOfSize_(size / k)), ("TextColor", AppKit.NSColor.colorWithSRGBRed_green_blue_alpha_(*(c / 255 for c in ink), 1)), ("Delegate", self.ears)):
                 getattr(f, f"set{name}_")(value)
@@ -358,9 +358,9 @@ elif os.name != "nt":  # Windows draws its own; there this file only has to load
 
     class Typing(Layer):
         """A see-through window with one line for typing. It takes the keyboard only while it is open, and gives it back. The letters are drawn by the one who uses it: .text and .at."""
-        native = False
+        native = shown_text = False
 
-        def __init__(self, width: int, height: int, touch: tuple, box: tuple, size: float, ink: tuple):
+        def __init__(self, width: int, height: int, touch: tuple, box: tuple, size: float, ink: tuple, secret: bool = False):
             super().__init__(width, height, touch)
             self.keys, self.text_, self.mark, self.dead, self.before, self.group = [], "", 0, "", None, -1  # mark: where the next letter goes
             self.win.change_attributes(event_mask=X.ButtonPressMask | X.ButtonReleaseMask | X.KeyPressMask | X.FocusChangeMask)

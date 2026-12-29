@@ -15,6 +15,7 @@ from pathlib import Path
 import ear
 import lang
 import rules
+import stream
 from rules import Stop, plain
 
 say = lang.say
@@ -192,12 +193,24 @@ def spot(box, size: tuple) -> tuple | None:
     return (x, y, w, h) if x >= 0 and y >= 0 and w > 0 and h > 0 and x + w <= 1.02 and y + h <= 1.02 and w * h < .6 else None
 
 
-def watch(j: dict, picture, talk, going, tell, today: str) -> str:
+def watch(j: dict, picture, talk, going, tell, today: str, film=lambda: True) -> str:
     """picture() gives the window now, or None while it shows something private. tell(words) shows them to the person."""
+    flow = stream.Flow(lambda: picture() if film() else None, each=.4 if sys.platform == "darwin" else .2)
+    flow.start()
+    try:
+        return "\n".join(looking(j, picture, talk, going, tell, today, flow, film)[-12:]) or say("Κοίταζα, και δεν χρειάστηκε να σου πω κάτι.", "I watched, and there was nothing I had to tell you.")
+    finally:
+        flow.stop()
+
+
+def looking(j: dict, picture, talk, going, tell, today: str, flow, film) -> list[str]:
     seen = still = None
     log, told, times, born, change, looks = deque(maxlen=40), [], deque(maxlen=MINUTE), time.time(), time.time(), 0
     while going() and time.time() - born < LONG and time.time() - change < CALM and looks < MOST:
         t0 = time.time()
+        if seen is not None and flow.film and flow.film[-1][0] < flow.at and time.time() - flow.at < 15:  # nothing moved since the last look: no large picture is needed to know that
+            time.sleep(.2)
+            continue
         im = picture()
         if im is None:
             seen = still = None
@@ -212,7 +225,10 @@ def watch(j: dict, picture, talk, going, tell, today: str) -> str:
             im.thumbnail((1280, 1280))
             b = io.BytesIO()
             im.convert("RGB").save(b, "JPEG", quality=80)
-            said = talk.ask(f"{today}\nWhat happened so far:\n" + "\n".join(log) + ("\nYou said last: " + told[-1] if told else "") + "\nThe window now:", b.getvalue(), going, 60)
+            between = flow.between(im) if film() else []  # what came and went needs the yes to the text that names it
+            flow.sent()
+            flow.at = t0  # what came while this picture was made ready is still news
+            said = talk.ask(f"{today}\nWhat happened so far:\n" + "\n".join(log) + ("\nYou said last: " + told[-1] if told else "") + (f"\nThe first {len(between)} small pictures show what came and went since your last look; the last one is" if between else "\nThe picture is") + " the window now. A box belongs to the last picture:", [*between, b.getvalue()], going, 60)
             try:
                 x = json.loads(said[said.index("{"):said.rindex("}") + 1])
             except ValueError:
@@ -227,5 +243,5 @@ def watch(j: dict, picture, talk, going, tell, today: str) -> str:
                 tell(words, spot(box, im.size))
             if isinstance(x, dict) and x.get("end") is True:
                 break
-        time.sleep(max(.2, 1 - (time.time() - t0)))
-    return "\n".join(told[-12:]) or say("Κοίταζα, και δεν χρειάστηκε να σου πω κάτι.", "I watched, and there was nothing I had to tell you.")
+        time.sleep(max(.1, .45 - (time.time() - t0)))
+    return told

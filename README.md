@@ -4,7 +4,7 @@
 
 **Say or type what you want. Your own Claude does it on your computer.**
 
-<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/version-1.1.0-8250df" alt="Version 1.1.0"></a>
+<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v1.4.0"><img src="https://img.shields.io/badge/version-1.4.0-8250df" alt="Version 1.4.0"></a>
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-1f6feb" alt="Windows 10 | 11">
 <img src="https://img.shields.io/badge/Linux%20%7C%20Mac-first%20version-d29922" alt="Linux and Mac: first version">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043" alt="MIT"></a>
@@ -158,6 +158,10 @@ Type `/` in the field and choose, or say it. The names work in English, Greek, F
 | `/hidden` | A web job in a second browser that you do not see, while you keep your mouse: `/hidden find three hotels in Rome and write them in a PDF`. It has none of your accounts, and asks before it sends a form |
 | `/server` | Jobs on a server of your own, also while this computer is off, and `/server phone` for your phone from anywhere. [How to set it up](server) |
 | `/hello` | On or off: a short greeting when headphones, a phone, a drive, a monitor, the charger or another Wi-Fi connects |
+| `/try` | Shows where it would press and what it would write, and touches nothing: `/try save this as a PDF`. Then `/try yes` does it |
+| `/preferences` | How it should work for you, all in one place: wishes for every program and for single ones, model, look |
+| `/rule` | A wish for one program: `/rule in Outlook sign with my first name`. For all of them: `/rule everywhere: short answers`. `/rule` shows the list |
+| `/pause`, `/resume` | Stops a job in a program for a moment, so that you do something yourself, and goes on from there. Or say "wait" and "go on" |
 | `/replay` | The last 30 seconds of what it did, step by step. Kept in memory for 10 minutes; a file is made only when you press Save |
 | `/computer` | What slows the computer, what hangs, and the volume of each program |
 | `/home` | Starts a light or a scene by webhook, when you say its name: `/home desk light http://homeassistant.local:8123/api/webhook/…` |
@@ -273,6 +277,7 @@ To remove everything, double click **Remove ClaudeDive**. It asks separately whe
 Everything except the screen starts switched off. **Turn all on** leaves out Memory of the screen: that one you turn on yourself.
 
 - **Sent to Anthropic, with your account:** a picture of the window you work in, the names of its buttons, and your request, when it has to think.
+- **During a job in a program:** more pictures of that window, one after the other, each time Claude looks again. ClaudeDive follows the window on your PC and sends only what helps with the next step. On Linux and Mac no picture goes out while the window shows a password field or a key.
 - **With "My skills" on:** the names and descriptions of your skills, and the text of the ones it chooses, go there too.
 - **With `/live` on:** a few pictures of the window in front, whenever something in it changed. With `/meeting`: the words of the call, once, at the end.
 - **Marked words, dropped files and `/table`:** the words, the content of the file or a picture of the window, when you ask about them. With `/seen`: up to 14 short entries of what was on the screen.
@@ -303,6 +308,18 @@ The same 12 small jobs in a test window, done twice, from the request to the fin
 | Fable | not measured | |
 
 Two of these runs are not a benchmark, and in this test Haiku's misses were clicks that needed the real mouse, which the test forbids. Requests were typed, so speech is not in the times. Stronger models use up your plan's limits faster.
+
+**Three small jobs in a test window, each done five times** with version 1.4.0 and Haiku 5.5, on one laptop:
+
+| Job | Right | First action | Whole job | New tokens read | Written |
+|---|---|---|---|---|---|
+| two fields and a box | 5 of 5 | 1.8 s | 3.5 s | 2,328 | 67 |
+| a button three times | 5 of 5 | 1.6 s | 6.0 s | 2,187 | 69 |
+| press, look, decide | 5 of 5 | 1.7 s | 8.6 s | 3,092 | 83 |
+
+Middle values. All 15 ended right. ClaudeDive itself used 14 % of one processor core and at most 88 MB.
+
+Try it on your computer with `python tests/windows/measure.py`. It uses your own plan. The jobs are typed and reach the buttons through the program, so speech and mouse movements are not in these times.
 
 ## Languages
 
@@ -397,6 +414,8 @@ You accept the terms of each app yourself. In the permissions of ClaudeDive each
 Made before the one at the top. Its windows are drawn and the test result in it is staged, not a real run. [Watch it with sound](media/claudedive.mp4)
 
 ## Credits
+
+The idea of reading back every step comes from [Freefall](https://github.com/walidboulanouar/freefall) (MIT).
 
 [whisper.cpp](https://github.com/ggml-org/whisper.cpp) for speech, [FFmpeg](https://ffmpeg.org) for sound, and [auto-backlight-for-thinkpad](https://github.com/pspatel321/auto-backlight-for-thinkpad) and [kb_light](https://github.com/valinet/kb_light) for how ThinkPad keyboard lights are reached. The messages of the TV remote follow the description in [androidtvremote2](https://github.com/tronikos/androidtvremote2).
 

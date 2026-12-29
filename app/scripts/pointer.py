@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import screen as s
 
-INVOKE, EXPAND, ITEM, TOGGLE, SCROLL = 10000, 10005, 10010, 10015, 10017
+INVOKE, EXPAND, ITEM, TOGGLE, SCROLL, LEGACY = 10000, 10005, 10010, 10015, 10017, 10018
 WAYS = {"Button": (INVOKE, TOGGLE, EXPAND), "SplitButton": (INVOKE, EXPAND), "Hyperlink": (INVOKE,), "MenuItem": (EXPAND, INVOKE), "TabItem": (ITEM, INVOKE), "CheckBox": (TOGGLE,),
         "RadioButton": (ITEM,), "ComboBox": (EXPAND,), "ListItem": (ITEM, INVOKE), "TreeItem": (ITEM, INVOKE), "DataItem": (ITEM,)}
 tried: dict[tuple, tuple] = {}  # when a control was pressed and how the window looked before: when that changed nothing, the real mouse does it the next time
@@ -138,6 +138,15 @@ def press(h: int, c: dict) -> bool:
     def use(e, _) -> bool:
         if c["type"] in OLD and kind_of(e) in ("Win32", "WinForm", ""):
             return False
+        if c["type"] == "Button" and kind_of(e) in ("Win32", "WinForm") and (p := direct.pattern(e, LEGACY)):
+            try:  # their Invoke waits two seconds before the button goes down, this one does not
+                did.append(1)
+                uia.call(p, 4)  # DoDefaultAction
+                return True
+            except OSError:
+                did.clear()
+            finally:
+                uia.release(p)
         for way in WAYS[c["type"]]:
             p = direct.pattern(e, way)
             if not p:
@@ -167,7 +176,12 @@ def press(h: int, c: dict) -> bool:
     got: list[bool] = []
     t = threading.Thread(target=work, daemon=True)
     t.start()
-    t.join(2.0)
+    own = lambda: {x for x in s.windows() if s.pid_of(x) == s.pid_of(h)}
+    there, end = own(), time.time() + 3.0
+    while t.is_alive() and time.time() < end:  # some programs take two seconds before the button really goes down: leaving earlier would judge too soon
+        t.join(0.1)
+        if did and t.is_alive() and own() - there:  # a dialog that opened keeps the call waiting until it is closed
+            break
     return got[0] if got else bool(did)  # a dialog that opened keeps the call waiting: it was pressed
 
 

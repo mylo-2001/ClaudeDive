@@ -86,6 +86,8 @@ It also added `keys.py` (Credential Manager: use Keychain or Secret Service), `a
 
 Version 0.5.0 added `picked.py` (marked words through UI Automation and the clipboard), `given.py` (files dropped on a window), `point.py`, `tidy.py`, `modes.py` and `recall.py`. The first two need the way of your system; the memory of the screen must stay off at first and never reach the disk.
 
+Version 1.2.0 added `proof.py` (its first half is common; `window()` and `picture()` are Windows, `hands.view()` is the same for Linux and Mac) and `ruled.py` (common). Version 1.3.0 added `stream.py` (common: the live stream, pause, what changed) and `pane.py` (Linux and Mac: the card at the creature). `Brain.watch` feeds the stream on Windows, `unix.work` on Linux and Mac. Version 1.4.0 added `follow.py` (Windows: a circle follows its button; `unix.beside` does it with the window on Linux and Mac) and `ear.Parts` (words while the person speaks; `voice.Ears` does it on Windows).
+
 Start with typing only (steps 1, 2, 3, 5). Speech comes after that. A part that cannot work here answers in one clear sentence, as `laptop.light()` does.
 
 ## Finished means

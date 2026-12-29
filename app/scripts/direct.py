@@ -51,6 +51,27 @@ def put_text(p: c_void_p, text: str) -> None:
         uia.oleaut.SysFreeString(b)
 
 
+def quick(e: c_void_p, text: str | None = None) -> bool:
+    """Older programs (Win32, WinForms) let the usual way wait two seconds for each value and each tick. Their own older way does not. text: None presses it. False: not one of them, or it did not work."""
+    import pointer
+    if pointer.kind_of(e) not in ("Win32", "WinForm") or not (p := pattern(e, 10018)):
+        return False
+    try:
+        if text is None:
+            uia.call(p, 4)  # DoDefaultAction
+        else:
+            b = c_void_p(uia.oleaut.SysAllocString(text))
+            try:
+                uia.call(p, 5, b)  # SetValue
+            finally:
+                uia.oleaut.SysFreeString(b)
+        return True
+    except OSError:
+        return False
+    finally:
+        uia.release(p)
+
+
 def put_number(p: c_void_p, x: float) -> None:
     f = ctypes.cast(p, ctypes.POINTER(ctypes.POINTER(c_void_p)))[0][3]
     if (hr := ctypes.WINFUNCTYPE(ctypes.c_long, c_void_p, c_double)(f)(p, x)) < 0:
@@ -150,7 +171,7 @@ def put(e: c_void_p, c: dict, to) -> bool:
             if not p or read(e, kind) is want:
                 break
             was = read(e, kind)
-            uia.call(p, 3)
+            quick(e) or uia.call(p, 3)
             for _ in range(12):  # a web page shows the tick a moment later; a second press too early takes it off again
                 if read(e, kind) is not was:
                     break
@@ -191,7 +212,8 @@ def put(e: c_void_p, c: dict, to) -> bool:
         if now != old or not (p := pattern(e, VALUE)) or number(p, 5):
             return False
     if (p := pattern(e, VALUE)) and not number(p, 5):
-        put_text(p, str(to))
+        if kind != "Edit" or not quick(e, str(to)) or flat(read(e, kind)) != flat(to):
+            put_text(p, str(to))
         for _ in range(10):  # pages answer a moment later
             if flat(read(e, kind)) == flat(to):
                 return True

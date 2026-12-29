@@ -30,6 +30,10 @@ Personal details go into a form only when the person gave them for this. The ans
 FORBID = re.compile(r"passw|pwd|current-password|new-password|one-time|\botp\b|cc-|card.?(?:num|no|holder)|cvc|cvv|iban|account.?num|ssn|tax.?id|passport|afm\b|amka|expir")
 
 
+class Turn(Exception):
+    """Something happened while Claude was answering, so this answer is not wanted any more."""
+
+
 class Over(Exception):
     """The person stopped it, or it took too long."""
 
@@ -44,8 +48,10 @@ class Talk:
         self.p, self.q, self.saw = p, queue.Queue(), saw
         threading.Thread(target=lambda: ([self.q.put(x) for x in p.stdout], self.q.put(None)), daemon=True).start()
 
-    def ask(self, text: str, picture: bytes | None, going, wait: float = 90) -> str:
-        parts = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(picture).decode()}}] if picture else []
+    def ask(self, text: str, picture: bytes | list[bytes] | None, going, wait: float = 90, turned=lambda: "") -> str:
+        """turned(): a word when the answer is not wanted any more; then Turn(word) comes and the conversation can go on."""
+        why = ""
+        parts = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(x).decode()}} for x in (picture if isinstance(picture, list) else [picture] if picture else [])]
         self.p.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": [*parts, {"type": "text", "text": text}]}}).encode() + b"\n")
         self.p.stdin.flush()
         end = time.time() + wait
@@ -54,8 +60,12 @@ class Talk:
                 raise Over("stopped")
             if time.time() > end:
                 raise Over("too slow")
+            if not why and (why := turned()):
+                self.p.stdin.write(json.dumps({"type": "control_request", "request_id": f"halt-{time.time_ns()}", "request": {"subtype": "interrupt"}}).encode() + b"\n")
+                self.p.stdin.flush()
+                end = min(end, time.time() + 15)
             try:
-                line = self.q.get(timeout=.15)
+                line = self.q.get(timeout=.05)
             except queue.Empty:
                 continue
             if line is None:
@@ -68,6 +78,8 @@ class Talk:
                 HEARD[0](x)
             self.saw(x)
             if x.get("type") == "result":
+                if why:
+                    raise Turn(why)
                 if x.get("is_error"):
                     raise Over("limit" if "limit" in str(x.get("result")).lower() else "no answer")
                 return str(x.get("result") or "")

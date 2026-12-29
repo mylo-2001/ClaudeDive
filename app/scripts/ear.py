@@ -9,6 +9,7 @@ import importlib.util
 import json
 import os
 import platform
+import queue
 import re
 import shutil
 import subprocess
@@ -86,8 +87,6 @@ def pieces(stop: threading.Event, longest: float = LONGEST, order: list[str] | N
     """The sound of the microphone, 30 ms at a time. It is closed when this ends, however it ends."""
     n = RATE * 30 // 1000
     if MAC:
-        import queue
-
         import sounddevice
         q: queue.Queue = queue.Queue()
         try:
@@ -122,10 +121,11 @@ def pieces(stop: threading.Event, longest: float = LONGEST, order: list[str] | N
         p.wait()
 
 
-def sentence(stop: threading.Event, level=lambda x: None, source=None) -> bytes:
-    """One sentence. It ends by itself after a silence; stop ends it at once and keeps what was said."""
+def sentence(stop: threading.Event, level=lambda x: None, source=None, parts=None) -> bytes:
+    """One sentence. It ends by itself after a silence; stop ends it at once and keeps what was said. parts: a Parts that shows the words meanwhile."""
     import numpy as np
-    all_, floor, talk, first, last, n, sound = [], None, 0, 0.0, 0.0, 0, False
+    all_, floor, talk, first, last, n, sound, given = [], None, 0, 0.0, 0.0, 0, False, 0.0
+    cut = lambda after: b"".join(all_)[max(0, int((first - .5) * RATE)) * 2:int((last + after) * RATE) * 2]
     for b in source or pieces(stop):
         x = np.frombuffer(b[:len(b) // 2 * 2], np.int16).astype(np.float32)
         loud = float(np.sqrt((x * x).mean())) if len(x) else 0.0
@@ -138,6 +138,9 @@ def sentence(stop: threading.Event, level=lambda x: None, source=None) -> bytes:
         if loud > max(180.0, (floor or 0) * 3):
             talk, first, last = talk + 1, first or t, t
         level(min(1.0, loud / 5000))
+        if parts and talk >= SPOKEN and last - first > 1.8 and last - given > .8 and .05 < t - last < .3:  # a small gap between two words; a short sentence is over sooner than a part is read
+            given = last
+            parts.piece(last, cut(.2))
         if talk >= SPOKEN and t - last > QUIET or t > LONGEST or talk < SPOKEN and t > WAIT:
             break
     stop.set()
@@ -145,8 +148,9 @@ def sentence(stop: threading.Event, level=lambda x: None, source=None) -> bytes:
         raise Trouble("closed")
     if talk < SPOKEN:
         raise Trouble("nothing")
-    pcm = b"".join(all_)  # without the silence around it: from silence the model makes up words
-    return pcm[max(0, int((first - .5) * RATE)) * 2:int((last + .5) * RATE) * 2]
+    if parts:
+        parts.end = last
+    return cut(.5)  # without the silence around it: from silence the model makes up words
 
 
 def words(pcm: bytes, model: Path, language: str, wait: float = 90) -> str:
@@ -158,27 +162,104 @@ def words(pcm: bytes, model: Path, language: str, wait: float = 90) -> str:
         found = json.loads(r.stdout.decode("utf-8").strip().splitlines()[-1])
     except (OSError, ValueError, IndexError, subprocess.TimeoutExpired):
         raise Trouble("read") from None
+    return tidy(found, pcm)
+
+
+def tidy(found: list, pcm: bytes) -> str:
     text = " ".join(x.strip() for x in found if isinstance(x, str) and not NOISE.search(x.strip()))
     if not text or len(text) > 12 + 30 * len(pcm) / 2 / RATE:  # nobody speaks that fast: the model made it up
         raise Trouble("nothing")
     return re.sub(r"[\x00-\x1f\x7f]+", " ", text).strip()[:4000]
 
 
+class Reader:
+    """The model, loaded while the person still speaks and thrown away after the sentence."""
+
+    def __init__(self, model: Path, language: str):
+        self.lock, self.q = threading.Lock(), queue.Queue()
+        self.p = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "stay", str(model), language], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        threading.Thread(target=lambda: ([self.q.put(x) for x in self.p.stdout], self.q.put(b"")), daemon=True).start()
+
+    def ask(self, pcm: bytes, wait: float = 90) -> str:
+        with self.lock:
+            late = threading.Timer(wait, self.p.kill)  # a full pipe has no time limit of its own
+            late.daemon = True
+            late.start()
+            try:
+                self.p.stdin.write(len(pcm).to_bytes(4, "little") + pcm)
+                self.p.stdin.flush()
+                found = json.loads(self.q.get(timeout=wait).decode("utf-8"))
+            except (OSError, ValueError, queue.Empty):
+                self.close()  # a late answer would be taken for the next one
+                raise Trouble("read") from None
+            finally:
+                late.cancel()
+        return tidy(found, pcm)
+
+    def close(self) -> None:
+        self.p.poll() is None and self.p.kill()
+        try:
+            self.p.stdin.close()
+        except OSError:
+            pass
+
+
+class Parts:
+    """Words while the person still speaks. They are only shown; what counts is the whole sentence."""
+
+    def __init__(self, model: Path, language: str, show):
+        self.reader, self.show, self.end, self.got, self.busy = Reader(model, language), show, 0.0, {}, None
+
+    def piece(self, at: float, pcm: bytes) -> None:
+        if self.busy and self.busy[1].is_alive():
+            return
+
+        def go() -> None:
+            try:
+                self.got[at] = self.reader.ask(pcm)
+            except Trouble:
+                return
+            self.end or self.show(self.got[at])
+        t = threading.Thread(target=go, daemon=True)
+        self.busy = at, t
+        t.start()
+
+    def whole(self, pcm: bytes) -> str:
+        if self.busy and self.busy[0] == self.end:
+            self.busy[1].join(90)
+        return self.got.get(self.end) or self.reader.ask(pcm)
+
+
+def stay(model: str, language: str) -> None:
+    out, read = quiet(model, language)
+    while len(n := sys.stdin.buffer.read(4)) == 4:
+        out.write(json.dumps(read(sys.stdin.buffer.read(int.from_bytes(n, "little"))), ensure_ascii=False) + "\n")
+        out.flush()
+
+
 def write(model: str, language: str) -> None:
-    out = os.fdopen(os.dup(1), "w", encoding="utf-8")
-    os.dup2(2, 1)  # the library writes its own lines; only the words go out
-    import numpy as np
-    from pywhispercpp.model import Model
-    x = np.frombuffer(sys.stdin.buffer.read(), np.int16).astype(np.float32) / 32768
-    top = float(np.percentile(np.abs(x), 99)) + 1e-4 if len(x) else 1
-    x = np.clip(x * min(12, .27 / top), -1, 1) if top < .18 else x  # a voice far from the microphone
-    x = np.concatenate([x, np.zeros(max(RATE // 2, RATE * 5 // 4 - len(x)), np.float32)])  # shorter than a second is not read at all
-    cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 4  # more threads than cores wait for each other
-    m = Model(model, n_threads=max(1, min(6, cores - 1)), print_progress=False, print_realtime=False)
-    found = m.transcribe(x, language=language) if language != "auto" else m.transcribe(x, language="auto")
-    out.write(json.dumps([s.text for s in found], ensure_ascii=False) + "\n")
+    out, read = quiet(model, language)
+    out.write(json.dumps(read(sys.stdin.buffer.read()), ensure_ascii=False) + "\n")
     out.flush()
 
 
-if __name__ == "__main__" and sys.argv[1:2] == ["write"]:
-    write(*sys.argv[2:4])
+def quiet(model: str, language: str) -> tuple:
+    """(where the words go, what reads a sound). The library writes its own lines; only the words go out."""
+    out = os.fdopen(os.dup(1), "w", encoding="utf-8")
+    os.dup2(2, 1)
+    from pywhispercpp.model import Model
+    cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 4  # more threads than cores wait for each other
+    m = Model(model, n_threads=max(1, min(6, cores - 1)), print_progress=False, print_realtime=False)
+    return out, lambda pcm: [s.text for s in m.transcribe(sound(pcm), language=language)]
+
+
+def sound(pcm: bytes):
+    import numpy as np
+    x = np.frombuffer(pcm, np.int16).astype(np.float32) / 32768
+    top = float(np.percentile(np.abs(x), 99)) + 1e-4 if len(x) else 1
+    x = np.clip(x * min(12, .27 / top), -1, 1) if top < .18 else x  # a voice far from the microphone
+    return np.concatenate([x, np.zeros(max(RATE // 2, RATE * 5 // 4 - len(x)), np.float32)])  # shorter than a second is not read at all
+
+
+if __name__ == "__main__" and sys.argv[1:2] in (["write"], ["stay"]):
+    {"write": write, "stay": stay}[sys.argv[1]](*sys.argv[2:4])

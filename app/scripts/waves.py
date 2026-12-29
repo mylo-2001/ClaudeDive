@@ -101,13 +101,15 @@ class Waves:
         p, self.arrow = self.arrow, None
         self.shut(p)
 
-    def mark(self, marks: list[dict], long: float) -> None:
+    def mark(self, marks: list[dict], long: float):
         """Circles and arrows drawn by hand; new ones take the place of the old ones."""
         self.shut(self.drawn)
         self.drawn = None
         if self.on and marks:
             self.drawn = self.show("marks")
             self.say(self.drawn, {"marks": marks, "for": long})
+            return self.drawn
+        return None
 
     def hole(self):
         """The porthole of a job in the hidden browser: tell(what, at, picture), and tell(mood=...) at its end."""

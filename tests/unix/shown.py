@@ -91,7 +91,7 @@ def write(text: str) -> None:
         if veil.MAC:
             import AppKit
             for kind in (10, 11):
-                veil.app().postEvent_atStart_(AppKit.NSEvent.keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode_(kind, AppKit.NSMakePoint(0, 0), 0, 0, one.field.type.win.windowNumber(), None, c, c, False, names.get(c, ("", 0))[1]), False)
+                veil.app().postEvent_atStart_(AppKit.NSEvent.keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode_(kind, AppKit.NSMakePoint(0, 0), 0, 0, (one.field or one.pane).type.win.windowNumber(), None, c, c, False, names.get(c, ("", 0))[1]), False)
         else:
             from Xlib import X, XK
             from Xlib.ext import xtest
@@ -128,9 +128,9 @@ one.q.put({"ask": "Shall I press “Send”?", "id": 7})
 turn(.25)
 
 
-def answer(name: str) -> None:
-    a = one.ask[1]
-    x1, y1, x2, y2 = a.boxes()[name]
+def answer(name: str, a=None) -> None:
+    a = a or one.ask[1]
+    x1, y1, x2, y2 = a.at[name] if hasattr(a, "at") else a.boxes()[name]
     if veil.MAC:
         f = a.layer.win.frame()
         x, y = f.origin.x * a.layer.k, (veil.top() - f.origin.y - f.size.height) * a.layer.k
@@ -151,6 +151,37 @@ ok("yes is yes, for this question", {"k": "answer", "id": 7, "yes": True} in sai
 one.q.put({"ask": "word " * 400, "id": 8})
 turn(.5)
 ok("a question that does not fit is given to the window", {"k": "long", "id": 8} in said and not one.ask)
+
+# ---------- the card at the creature: permissions, a long answer, a code
+ROWS = [{"id": n, "on": n == "mic", "name": f"Permission {n}", "about": "What it means, in one or two lines that are long enough to need a second one."} for n in ("look", "hands", "mic", "tv", "skills", "booth", "pet", "effects", "splash", *(f"more{i}" for i in range(21)))]  # also a very large screen needs a second page
+one.q.put({"pane": {"id": "rights", "title": "What you allow", "rows": ROWS}})
+turn(1.2)
+picture("shown6")
+ok("the permissions are a card of several pages", one.pane and len(one.pane.pages) > 1)
+answer("on:look", one.pane)
+turn(.4)
+ok("a press on a switch turns it on", {"k": "pane", "id": "rights", "row": "look", "on": True} in said, said[-2:])
+answer("next", one.pane)
+turn(.4)
+ok("the next page comes", one.pane and one.pane.page == 1)
+answer("close", one.pane)
+turn(.8)
+ok("the x closes it", not one.pane)
+one.q.put({"pane": {"id": "fill-3", "title": "Code of the TV", "about": "Type what the TV shows.", "fill": True, "secret": True}})
+turn(1.4)
+write("web")
+turn(.3)
+picture("shown7")
+write("\r")
+turn(.8)
+ok("a code is given back once and the card closes", {"k": "pane", "id": "fill-3", "text": "web"} in said and not one.pane, said[-2:])
+one.q.put({"pane": {"id": "answer", "title": "An answer", "text": "A line that says something useful about the trip. " * 14}})
+turn(1.0)
+picture("shown8")
+ok("a long answer is a card too", one.pane and one.pane.id == "answer")
+one.q.put({"pane": {"id": "answer", "end": True}})
+turn(.8)
+ok("and it can be taken away", not one.pane)
 move(300, 200)
 x = one.x
 one.loved = 0
@@ -235,6 +266,26 @@ w.point(700 * k, 300 * k)
 picture("shown4")
 drawn, arrow = w.drawn, w.arrow
 ok("marks, porthole and warning are there", all(p.poll() is None for p in (drawn, g, arrow)))
+
+
+def differs(a: str, b: str, box) -> bool:
+    f = 1 if not veil.MAC else Image.open(OUT / f"{a}.png").width / veil.work_area(*at[0])[2]
+    x, y = (Image.open(OUT / f"{n}.png").convert("RGB").crop([round(v * f) for v in box]) for n in (a, b))
+    from PIL import ImageChops
+    return max(v[1] for v in ImageChops.difference(x, y).getextrema()) > 60
+
+
+try:  # the window under the circle moved, and then another one came over it
+    for name, line in (("shown4b", {"move": [60, 130], "see": True}), ("shown4c", {"move": [60, 130], "see": False})):
+        drawn.stdin.write(json.dumps(line) + "\n")
+        drawn.stdin.flush()
+        time.sleep(2 if veil.MAC else 1)
+        picture(name)
+    old, new = (190, 490, 370, 520), (250, 662, 430, 690)
+    ok("a circle goes with its window", differs("shown4", "shown4b", old))
+    ok("and hides under another one", differs("shown4b", "shown4c", new))
+except OSError as e:
+    ok("a circle goes with its window", False, e)
 if not veil.MAC:
     a = veil.work_area(*at[0])
     q = veil.scale()

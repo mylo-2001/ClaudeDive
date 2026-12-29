@@ -37,6 +37,11 @@ ALL = {
     "speed": ("speed ταχυτητα taxitita taxythta vitesse tempo velocidad velocita velocidade", "ταχύτητα", say("Πόσο γρήγορα κινώ το ποντίκι", "How fast I move the mouse"), say("Διάλεξε", "Choose")),
     "history": ("history ιστορικο istoriko historique verlauf historial cronologia historico", "ιστορικό", say("Τι έκανα σήμερα, και τι γυρίζει πίσω", "What I did today, and what can be put back"), say("Σήμερα δεν έκανα κάτι ακόμα", "I did nothing yet today")),
     "meeting": ("meeting notes συσκεψη σημειωσεισ syskepsi suskepsi siskepsi reunion besprechung riunione reuniao", "σύσκεψη", say("Σημειώσεις από μια κλήση, αν συμφωνούν όλοι", "Notes of a call, when everybody agrees"), ""),
+    "pause": ("pause wait παυση περιμενε pausi pafsi perimene pausa espera aspetta warte attends", "παύση", say("Η δουλειά που τρέχει περιμένει, για να αλλάξεις κάτι εσύ", "The job that runs waits, so that you can change something"), say("Δεν τρέχει κάποια δουλειά τώρα", "No job is running now")),
+    "resume": ("resume go-on προχωρα prochora proxora reprendre weiter reanudar riprendi retomar", "προχώρα", say("Συνεχίζει τη δουλειά από εκεί που είναι τώρα η οθόνη", "Goes on with the job from what the screen shows now"), say("Δεν περιμένει κάποια δουλειά", "No job is waiting")),
+    "try": ("try dry dry-run rehearsal rehearse δοκιμη προβα dokimi dokimh prova essai probe ensayo teste", "δοκιμή", say("Δείχνω πού θα πατούσα, χωρίς να πατήσω τίποτα", "Show where I would press, without pressing anything"), say("Γράψε τη δουλειά. Μετά /δοκιμή ναι για να γίνει", "Write the job. Then /try yes to do it")),
+    "preferences": ("preferences preference prefs custom instructions προτιμησεισ προτιμηση protimiseis protimisis preferenze preferencias einstellungen vorlieben", "προτιμήσεις", say("Πώς θέλεις να δουλεύω, όλα σε ένα σημείο", "How you want me to work, all in one place"), ""),
+    "rule": ("rule rules app-rules κανονασ κανονεσ κανονα kanonas kanones regle regles regel regeln regla reglas regola regole regra regras", "κανόνας", say("Τι θέλεις σε ένα πρόγραμμα μόνο, π.χ. πώς υπογράφεις στο Outlook", "What you want in one program only, like how you sign in Outlook"), ""),
     "recipes": ("recipes recipe συνταγεσ συνταγη syntages sintages recettes rezepte recetas ricette receitas", "συνταγές", say("Μια δουλειά που έμαθα γίνεται αρχείο για φίλο", "A job I learned becomes a file for a friend"), say("Δεν έχεις ακόμα συνταγές", "You have no recipes yet")),
     "look": ("look theme skin εμφανιση θεμα emfanisi emfanish thema apparence aussehen aspecto aspetto aparencia", "εμφάνιση", say("Χρώματα, μέγεθος και ζωάκι", "Colours, size and creature"), say("Κοιτάω τι υπάρχει", "Looking what there is")),
     "create": ("create new-skill δημιουργια δημιουργησε νεο-skill dimiourgia dhmiourgia dhmioyrgia dimioyrgia creer erstellen crear crea criar", "δημιουργία",
@@ -50,7 +55,7 @@ ALL = {
     "plugin": ("plugin plugins πλαγκιν προσθετα", "plugin", say("Plugins για το Claude Code", "Plugins for Claude Code"), say("Γράψε το όνομα ενός plugin", "Write the name of a plugin")),
     "plan": ("plan πλανο σχεδιο plano sxedio planen planifier piano", "πλάνο", say("Πρώτα το σχέδιο, το εγκρίνεις, μετά η δουλειά", "The plan first, you approve it, then the work"), say("Γράψε τη δουλειά που θέλεις να σχεδιάσει", "Write the job it should plan")),
     "goal": ("goal στοχοσ stoxos stohos ziel objectif objetivo obiettivo", "στόχος", say("Συνεχίζει μέχρι να πετύχει κάτι, με όριο", "Goes on until something is reached, with a limit"), say("Γράψε πότε έχει τελειώσει, π.χ. να περνάνε όλα τα τεστ εδώ", "Write when it is done, like: all tests here pass")),
-    "continue": ("continue resume συνεχεια συνεχισε sinexeia synexeia continuer fortsetzen continuar continua", "συνέχεια", say("Ανοίγει ξανά μια παλιά συνομιλία του Claude Code", "Opens an earlier Claude Code conversation again"), say("Κοιτάω τις συνομιλίες σου", "Looking at your conversations")),
+    "continue": ("continue συνεχεια συνεχισε sinexeia synexeia continuer fortsetzen continuar continua", "συνέχεια", say("Ανοίγει ξανά μια παλιά συνομιλία του Claude Code", "Opens an earlier Claude Code conversation again"), say("Κοιτάω τις συνομιλίες σου", "Looking at your conversations")),
     "fix": ("fix error διορθωσε διορθωση σφαλμα diorthose diorthwse corriger reparieren corregir correggi corrigir", "διόρθωσε", say("Διορθώνει το σφάλμα που βλέπεις ή αντέγραψες", "Repairs the error you see or copied"), ""),
     "routine": ("routine routines reminder reminders remind schedule υπενθυμιση υπενθυμισεισ ρουτινα ρουτινεσ προγραμμα ypenthimisi ypenthymisi upenthimisi upenthimiseis routina rappel erinnerung recordatorio promemoria lembrete", "υπενθύμιση",
                 say("Κάνω κάτι μόνο μου την ώρα που λες", "Do something by myself at a time you say"), say("Π.χ. κάθε μέρα στις 9 δες τα email μου και γράψε PDF", "Like: every day at 9 check my emails and write a PDF")),
@@ -149,6 +154,8 @@ def parse(raw: str) -> tuple[str, str] | None:
         return "mcp", ("remove " if m["off"] else "") + ("elevenlabs" if m["a"].startswith("eleven") else m["a"])
     if re.fullmatch(r"(?:claude,? )?(?:κανε|δειξε|ξεκινα|θελω|give|start|show)(?: (?:μου|μια|την|me|a|the))* (?:ξεναγηση|tour)", t):
         return "tour", ""
+    if m := re.fullmatch(r"(?:claude,? )?(?:δειξε μου πρωτα|πρωτα δειξε μου|show me first|first show me)(?: (?:που|τι|πωσ|where|what|how))?(?: (?:θα πατησεισ|θα πατουσεσ|θα κανεισ|θα εκανεσ|you would press|you would click|you would do|you will press|you will do))?(?: (?:για να|to|αν σου πω να|if i say))?,? (?P<a>.{4,})", t):
+        return "try", cut(m, "a")
     if re.fullmatch(r"(?:claude,? )?(?:δειξε|show)(?: (?:μου|το|me|the|your))* (?:ιστορικο(?: σου)?|history)", t):
         return "history", ""
     if re.fullmatch(r"(?:claude,? )?(?:κρατα|ξεκινα|παρε|take|start|keep)(?: (?:μου|τισ|τη|με|the|some|me))* (?:(?:σημειωσεισ|notes)(?: (?:απο|για|στη|στην|τη|of|from|for|in|the|this|αυτη))+ (?:συσκεψη|κληση|meeting|call|reunion)|(?:συσκεψη|meeting))", t):
@@ -702,6 +709,42 @@ def do(live, name: str, text: str, turn: int) -> None:
         return live.creature(how)
     if name == "battle":
         return __import__("battle").do(live, text)
+    if name in ("pause", "resume"):  # while a job runs voice.py takes the word
+        import time
+        cut = name == "resume" and getattr(live.brain, "unfinished", None)
+        if cut and time.time() - cut[3] < 1800:
+            return live.brain.ask(say("συνέχισε", "go on"), turn)
+        raise Stop(ALL[name][3])
+    if name == "try":
+        import time
+        words, last = text.strip(), live.__dict__.get("tried")
+        if re.fullmatch(r"(?:ναι|κανε το|καντο|καν το|nai|yes|go|do it|ok|oui|ja|si|sim)", plain(words).replace("'", " ").replace("\u2019", " ")):
+            if not last or time.time() - last[1] > 900:
+                raise Stop(say("Δεν έχω κάτι δοκιμασμένο. Γράψε /δοκιμή και τη δουλειά", "Nothing was rehearsed. Write /try and the job"))
+            live.tried = None
+            return live.brain.ask(last[0], turn)
+        if not words:
+            raise Stop(say("Γράψε και τη δουλειά, π.χ. /δοκιμή κάνε έντονο τον τίτλο", "Write the job too, for example /try make the title bold"))
+        if not live.allowed("screen"):
+            raise Stop(say("Δεν έχω άδεια για την οθόνη", "I may not use the screen"))
+        live.show(say("Κοιτάω πού θα πατούσα", "Looking where I would press"), "work")
+        steps = live.brain.attempt(words, turn)
+        if not steps:
+            return live.answer(live.brain.words or say("Δεν βρήκα τι θα πατούσα εδώ", "I did not find what I would press here"))
+        if live.brain.marks:
+            __import__("voice").draw(live.brain.marks, 20)
+        live.tried = (words, time.time())
+        return live.answer(say("Θα έκανα:\n", "I would do:\n") + "\n".join(f"{i}. {x}" for i, x in enumerate(steps, 1)) + say("\nΔεν πάτησα τίποτα. Γράψε /δοκιμή ναι για να γίνει", "\nI pressed nothing. Write /try yes to do it") + (f"\n{live.brain.words}" if live.brain.words else ""))
+    if name == "preferences":
+        return __import__("ruled").all_of_it(live, text)
+    if name == "rule":
+        exe = ""
+        try:
+            import screen
+            exe = {"winword": "Word", "powerpnt": "PowerPoint", "olk": "Outlook", "msedge": "Edge"}.get(screen.exe(live.target()), screen.exe(live.target()))
+        except (Stop, OSError, ImportError, AttributeError):
+            pass
+        return __import__("ruled").do(live, text, exe)
     if name == "replay":
         return __import__("replay").do(live)
     if name == "computer":

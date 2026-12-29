@@ -193,6 +193,23 @@ class X11(ReadOnly):
                     continue
             return result
 
+    def stack(self):
+        """What the person sees, the front one first, with the protected ones: so nobody takes the window behind one of them for the front one."""
+        with _display() as d:
+            from Xlib import X, error
+            root = d.screen().root
+            ids = _prop(d, root, "_NET_CLIENT_LIST_STACKING")
+            other = {d.intern_atom("_NET_WM_WINDOW_TYPE_" + n) for n in ("DOCK", "DESKTOP", "NOTIFICATION", "TOOLTIP", "SPLASH")}
+            result = []
+            for h in reversed(ids):
+                try:
+                    win = _window(d, h)
+                    if win.get_attributes().map_state == X.IsViewable and not other & set(_prop(d, win, "_NET_WM_WINDOW_TYPE")):
+                        result.append(int(h))
+                except error.BadWindow:
+                    continue
+            return result or self.windows()
+
     def title(self, h):
         with _display() as d:
             return _title(d, _window(d, h))

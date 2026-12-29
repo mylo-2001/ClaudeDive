@@ -32,7 +32,7 @@ from rules import hush
 DATA = Path(os.environ.get("CLAUDEDIVE_DATA", "/data"))
 WEB = os.environ.get("CLAUDEDIVE_BROWSER", "http://web:8788")  # "here": this computer, without the second container
 MODEL = os.environ.get("CLAUDEDIVE_MODEL", "sonnet")
-VERSION = "1.1.0"
+VERSION = "1.4.0"
 UNSIGNED = "Claude did not answer. Is this server signed in? docker compose exec brain claude"
 KINDS, BIG, KEEP, MOST = ("ask", "web", "site", "video"), 2_000_000_000, 60, 30
 ID = re.compile(r"[0-9]{10}-[0-9a-f]{8}")
@@ -194,12 +194,15 @@ def start(args: list[str], rules: str, at: Path, model: str = "") -> subprocess.
         t.start()
 
 
+WISHES = [lambda j: ""]  # what the person wants in every answer; on a computer of their own unix.py knows it
+
+
 def talk(j: dict, args: list[str], rules: str, words: str, at: Path, wait: float) -> str:
     p = start(args, rules, at)
     t = surf.Talk(p, lambda x: tell(j, x))
     LIVE[j["id"]] = p
     try:
-        return t.ask(words, None, lambda: going(j), wait)
+        return t.ask(words + WISHES[0](j), None, lambda: going(j), wait)
     finally:
         LIVE.pop(j["id"], None)
         t.close()

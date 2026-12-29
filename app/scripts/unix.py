@@ -42,10 +42,11 @@ except ModuleNotFoundError:
 import surf  # noqa: E402
 import talks  # noqa: E402
 import waves  # noqa: E402
+import stream  # noqa: E402
 from rules import PRIVATE, SHUT, Stop, hush, plain  # noqa: E402
 
 say = lang.say
-VERSION = "1.1.0"
+VERSION = "1.4.0"
 SHOWN = {".html", ".htm", ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".txt", ".md", ".csv", ".json", ".mp4", ".mov", ".webm", ".mkv", ".mp3", ".wav", ".docx", ".xlsx", ".pptx", ".odt", ".ods"}  # what one press may open
 SORT = """You get one wish of a person to an assistant on their computer. Answer ONLY one line of JSON, nothing else:
 {"kind": "ask", "text": "the wish, complete, in the words of the person"}
@@ -71,10 +72,10 @@ def texts() -> dict:
             "h_ask": say("ρώτα κάτι ή ζήτα έρευνα", "ask something or have it researched"), "h_web": say("ψάχνει και συγκρίνει σε σελίδες, σε κρυφό browser", "searches and compares on pages, in a hidden browser"), "h_site": say("φτιάχνει site, παιχνίδι ή πρόγραμμα", "makes a site, a game or a program"),
             "h_video": say("ρίξε ένα βίντεο και πες τι θέλεις", "drop a video and say what you want"), "h_look": say("ρώτα για ένα παράθυρο που διαλέγεις", "ask about a window you choose"), "h_routine": say("δουλειές σε ώρα που ορίζεις", "jobs at a time you set"), "h_battle": say("το παιχνίδι για δύο", "the game for two"),
             "do": say("Πρόγραμμα", "Program"), "sure": say("Να το κάνω;", "Shall I do it?"), "mayd": say("Να πατάω και να γράφω στο παράθυρο που διαλέγεις;", "May I press and write in the window you choose?"),
-            "mayd2": say("Τα κουμπιά, οι ετικέτες και τα κείμενα αυτού του παραθύρου πηγαίνουν στο Claude, μόνο όταν το ζητάς. Το ποντίκι μένει σε σένα. Πριν στείλω, σβήσω ή αντικαταστήσω κάτι σε ρωτάω, και πληρωμές και κωδικούς τα κάνεις εσύ.", "The buttons, labels and texts of that window go to Claude, only when you ask. The mouse stays yours. I ask before I send, delete or replace something, and payments and passwords are yours to do."),
+            "mayd2": say("Τα κουμπιά, οι ετικέτες και τα κείμενα αυτού του παραθύρου πηγαίνουν στο Claude, μόνο όταν το ζητάς. Αν μου επιτρέπεις και να βλέπω, όσο δουλεύω πηγαίνουν και εικόνες του, η μία μετά την άλλη. Το ποντίκι μένει σε σένα. Πριν στείλω, σβήσω ή αντικαταστήσω κάτι σε ρωτάω, και πληρωμές και κωδικούς τα κάνεις εσύ.", "The buttons, labels and texts of that window go to Claude, only when you ask. If I may also look, pictures of it go along while I work, one after the other. The mouse stays yours. I ask before I send, delete or replace something, and payments and passwords are yours to do."),
             "h_live": say("κοιτάζει ένα παράθυρο όσο δουλεύεις και βοηθάει", "watches a window while you work and helps"), "live": say("Ζωντανά", "Live"), "tool": say("Εντολή", "Command"), "ok": say("Εντάξει", "OK"),
             "h_do": say("πατάει και γράφει σε ένα πρόγραμμα", "presses and writes in a program"), "which": say("Ποιο παράθυρο;", "Which window?"), "nowin": say("Δεν βλέπω ανοιχτό παράθυρο που επιτρέπεται να δω.", "I see no open window that I may look at."), "may": say("Να βλέπω το παράθυρο που διαλέγεις;", "May I look at the window you choose?"),
-            "may2": say("Μια εικόνα του πηγαίνει στο Claude, μόνο όταν το ζητάς. Παράθυρα με κωδικούς, τράπεζες και μηνύματα δεν τα βλέπω.", "One picture of it goes to Claude, only when you ask. I do not look at windows with passwords, banks or messages."), "yes": say("Ναι", "Yes"), "no": say("Όχι", "No"),
+            "may2": say("Μια εικόνα του πηγαίνει στο Claude, μόνο όταν το ζητάς. Με το /live πηγαίνει μια νέα κάθε φορά που αλλάζει κάτι. Παράθυρα με κωδικούς, τράπεζες και μηνύματα δεν τα βλέπω.", "One picture of it goes to Claude, only when you ask. With /live a new one goes each time something changes. I do not look at windows with passwords, banks or messages."), "yes": say("Ναι", "Yes"), "no": say("Όχι", "No"),
             "noroutine": say("Καμία ακόμα. Γράψε π.χ. «κάθε μέρα στις 9 πες μου τα νέα για την τεχνολογία».", "None yet. Type for example “every day at 9 tell me the technology news”."), "only": say("Οι ρουτίνες τρέχουν όσο είναι ανοιχτό το ClaudeDive.", "Routines run while ClaudeDive is open."),
             "sign": say("Δεν έχεις συνδεθεί στο Claude. Άνοιξε ένα τερματικό, γράψε claude και ακολούθησε ό,τι λέει.", "You are not signed in to Claude. Open a terminal, type claude and follow what it says."), "check": say("Κοίτα ξανά", "Check again"), "signed": say("συνδεδεμένο", "signed in"), "unsigned": say("χωρίς σύνδεση", "not signed in"),
             "jobs": say("δουλειές", "jobs"), "empty": say("Εδώ θα μπαίνουν όσα ζητάς.", "What you ask for will appear here."), "back": say("Πίσω", "Back"), "rights": say("Τι επιτρέπεις", "What you allow"), "h_rights": say("τι βλέπω, κάμερα, εφέ", "what I see, camera, effects"), "remove": say("Αφαίρεσε", "Remove"), "examples": [say("Φτιάξε μου ένα site για το καφέ μου", "Make a website for my café"), say("Σύγκρινε τρία ξενοδοχεία στη Ρώμη", "Compare three hotels in Rome"), say("Εξήγησέ μου τι είναι ο πληθωρισμός", "Explain inflation to me")]}
@@ -124,6 +125,21 @@ def windows(use: bool = False) -> list[dict]:
         raise Stop(say("Δεν μπορώ να δω παράθυρα εδώ: ", "I cannot look at windows here: ") + str(e)[:300]) from None
 
 
+def ahead(use: bool = False) -> dict | None:
+    """The window that is really in front, not counting ClaudeDive. None: that one is private or closed to it, and then no other is taken in its place."""
+    from backends.base import Stop as Refused
+    d = reader()
+    for h in getattr(d, "stack", d.windows)()[:60]:
+        try:
+            t = d.title(h)
+        except Refused:
+            return None
+        if t.strip() in ("ClaudeDive", "ClaudeDive Battle", "ClaudeDive Visualizer", "screen-copilot"):
+            continue
+        return next((w for w in windows(use) if w["id"] == h), None)
+    return None
+
+
 def spot(d, h: int, part: tuple | None, word: str, long: float, kind: str = "circle") -> None:
     """Draws around a place of a window, where the person sees it: not when another window lies over it."""
     from backends.base import Stop as Refused
@@ -142,7 +158,44 @@ def spot(d, h: int, part: tuple | None, word: str, long: float, kind: str = "cir
             return
     except (Refused, ImportError):
         return
-    MARK[0]([{"kind": kind, "at": at, **({"text": word[:60]} if word else {})}], long)
+    p = MARK[0]([{"kind": kind, "at": at, **({"text": word[:60]} if word else {})}], long)
+    if p:
+        threading.Thread(target=beside, args=(d, h, at, p, long), daemon=True).start()
+
+
+def beside(d, h: int, at: list, p, long: float) -> None:
+    """The drawing goes with its window, hides under another one, and ends when the window is closed or gets another size."""
+    from backends.base import Stop as Refused
+    first, end, last = None, time.time() + long, (0, 0, True)
+    try:
+        first = tuple(d.rect(h))
+        while time.time() < end and p.poll() is None:
+            now = tuple(d.rect(h))
+            if now[2:] != first[2:]:
+                break
+            dx, dy, see = now[0] - first[0], now[1] - first[1], False
+            x, y = at[0] + at[2] / 2 + dx, at[1] + at[3] / 2 + dy
+            for other in getattr(d, "stack", d.windows)():  # with the protected ones: they cover it too
+                if other == h:
+                    see = True
+                    break
+                a, b, c, e = d.rect(other)
+                if a <= x < a + c and b <= y < b + e:
+                    break
+            if (dx, dy, see) != last:
+                last = dx, dy, see
+                p.stdin.write(json.dumps({"move": [dx, dy], "see": see}) + "\n")
+                p.stdin.flush()
+            time.sleep(.1)
+        else:
+            return
+    except (Refused, OSError, ValueError, ImportError):
+        pass
+    try:
+        p.stdin.write('{"end": true}\n')
+        p.stdin.flush()
+    except (OSError, ValueError):
+        pass
 
 
 def pointed(said: str, size: tuple) -> tuple[str, tuple | None, str]:
@@ -186,7 +239,7 @@ def look(j: dict) -> str:
 def eyes(j: dict) -> str:
     """/live: one window, looked at while the person works."""
     from backends.base import Stop as Refused
-    from eyes import ALONE, GUIDE, RULES
+    from watching import ALONE, GUIDE, RULES
     if not setting("look"):
         raise server.Stop(say("Δεν μου έχεις επιτρέψει να βλέπω παράθυρα.", "You have not allowed me to look at windows."))
     d, h, goal = reader(), j["window"], "" if j["text"].startswith("/") else j["text"]
@@ -204,7 +257,7 @@ def eyes(j: dict) -> str:
     p = server.start(["--tools", ""], RULES.replace("{WHEN}", GUIDE.replace("{GOAL}", goal) if goal else ALONE).replace("{LANGUAGE}", lang.NAME), server.DATA, "haiku")
     server.LIVE[j["id"]] = p
     try:
-        return talks.watch(j, picture, surf.Talk(p), lambda: server.going(j), lambda words, part=None: (TELL[0](words), MARK[0]([], 0), spot(d, h, part, "", 9)), server.today())
+        return talks.watch(j, picture, surf.Talk(p), lambda: server.going(j), lambda words, part=None: (TELL[0](words), MARK[0]([], 0), spot(d, h, part, "", 9)), server.today(), lambda: setting("film"))
     finally:
         server.LIVE.pop(j["id"], None)
         p.kill()
@@ -239,6 +292,7 @@ SURE = [lambda text: False]  # asks the person; the window puts its own here
 
 
 REEL = [None]
+HOLD, ADDS = [False], []  # the job in a program waits for the person; what they said to it meanwhile
 
 
 def work(j: dict) -> str:
@@ -246,7 +300,7 @@ def work(j: dict) -> str:
     from backends.base import Stop as Refused
     if not setting("hands"):
         raise server.Stop(say("Δεν μου έχεις επιτρέψει να δουλεύω σε προγράμματα.", "You have not allowed me to work in programs."))
-    d, h, reach, p = reader(), j["window"], None, None
+    d, h, reach, p, flow = reader(), j["window"], None, None, None
 
     def fine() -> None:
         if not setting("hands"):  # it was switched off in the middle
@@ -284,7 +338,55 @@ def work(j: dict) -> str:
 
         def tell(what: str) -> None:
             j["now"] = server.whole(" ".join(tame(what).split())) or j["now"]
-        return hands.work(j["text"], reach, surf.Talk(p), tell, lambda: server.going(j), SURE[0], fine, server.today(), j.get("strict") is True, point, did)
+        if j.get("dry") is True:
+            marks = []
+
+            def show(at: tuple, word: str) -> None:
+                if len(at) == 4 and at[2] > 3 and at[3] > 3:
+                    marks.append({"kind": "box", "at": [round(n) for n in at], "text": word})
+            said = hands.rehearse(j["text"], reach, surf.Talk(p), lambda: server.going(j), fine, show, server.today())
+            if marks:
+                MARK[0](marks, 20)
+            deck.TRIED[:] = [(j["text"], h, time.time())]
+            return said + (say(" Γράψε /δοκιμή ναι για να γίνει.", " Write /try yes to do it.") if marks else "")
+        import ruled
+        HOLD[0] = False
+        ADDS.clear()
+
+        def tops() -> dict:
+            pid = d.pid_of(h)
+            out = {}
+            for x in d.windows():
+                if d.pid_of(x) == pid:
+                    t = d.title(x)
+                    out[x] = say("ένα ιδιωτικό παράθυρο", "a private window") if closed(t, d.exe(x), d.names(x)) else t
+            return out
+
+        def shot():
+            im = grab() if setting("film") else None
+            if im is None:
+                return None
+            im = im.convert("RGB")
+            im.thumbnail((1280, 1280))
+            return im
+        flow = stream.Flow(lambda: grab() if setting("film") else None, tops, .4 if MAC else .2)
+        flow.start()
+
+        def rest() -> bool:
+            if not HOLD[0]:
+                return False
+            tell(say("Περιμένω. Πες «συνέχισε» όταν θέλεις", "I wait. Say “go on” when you want"))
+            end = time.time() + 1800
+            while HOLD[0]:
+                if not server.going(j) or time.time() > end:
+                    HOLD[0] = False
+                    raise server.Stop(say("Σταμάτησα.", "I stopped."))
+                time.sleep(.1)
+            tell(say("Συνεχίζω από εδώ", "Going on from here"))
+            return True
+        return hands.work(j["text"], reach, surf.Talk(p), tell, lambda: server.going(j), SURE[0], fine, server.today(), j.get("strict") is True, point, did,
+                          "" if j.get("strict") is True else ruled.here(deck.Live.keep, d.exe(h), d.title(h)),
+                          flow, shot, lambda: ADDS.pop(0) if ADDS else "", rest)
     except (hands.Stop, Refused) as e:
         raise server.Stop(str(e)) from None
     except (OSError, ImportError, LookupError, TimeoutError) as e:
@@ -294,6 +396,7 @@ def work(j: dict) -> str:
         server.LIVE.pop(j["id"], None)
         p and p.kill()
         reel and reel.stop()
+        flow and flow.stop()
         LIFT[0]()
         reach and reach.close()
 
@@ -350,6 +453,11 @@ def setting(name: str) -> bool:
     return settings().get(name) is True
 
 
+def commands_parse(text: str):
+    import commands
+    return commands.parse(text)
+
+
 def sort(text: str) -> dict:
     """Which kind of job this is. A command says it itself."""
     text = re.sub(r"^/(?:αδειες|άδειες|ρυθμισεις|ρυθμίσεις)\b", "/permissions", re.sub(r"^/(?:καμερα|κάμερα)\b", "/camera", text, flags=re.I), flags=re.I)
@@ -364,6 +472,13 @@ def sort(text: str) -> dict:
         return {"kind": "pet", "text": "walk" if m[1] in ("walk", "περπατα") else "sit"}
     if re.match(r"/(?:pet|ζωακι|ζωάκι)\b", text, re.I) or re.fullmatch(r"(?:ελα|φερε(?: μου)?|εμφανισε|δειξε(?: μου)?|που ειναι|show(?: me)?|bring(?: back)?|where is) (?:το |the )?(?:ζωακι|pet|creature)\W*", plain(text)):
         return {"kind": "pet", "text": ""}
+    if (got := commands_parse(text)) and got[0] == "try":
+        if re.fullmatch(r"(?:ναι|κανε το|καντο|nai|yes|go|do it|ok|oui|ja|si|sim)", plain(got[1]).strip()):
+            if not deck.TRIED or time.time() - deck.TRIED[0][2] > 900:
+                raise Stop(say("Δεν έχω κάτι δοκιμασμένο. Γράψε /δοκιμή και τη δουλειά", "Nothing was rehearsed. Write /try and the job"))
+            text, h, _ = deck.TRIED.pop()
+            return {"kind": "do", "text": text, "window": h}
+        return {"kind": "do", "text": got[1], "dry": True}
     if got := deck.parse(text):  # before the look for keys: an address of the home may be one, and it is never kept
         return {"kind": "tool", "text": deck.shown(got[0], text), "whole": text}
     if hush(text):
@@ -385,7 +500,7 @@ def sort(text: str) -> dict:
     return x
 
 
-def begin(kind: str, text: str, files: list[Path] = (), window: int = 0, whole: str = "", strict: bool = False) -> dict:
+def begin(kind: str, text: str, files: list[Path] = (), window: int = 0, whole: str = "", strict: bool = False, dry: bool = False) -> dict:
     """A new job. The files are copied, the originals are never touched."""
     try:
         if files:
@@ -416,6 +531,8 @@ def begin(kind: str, text: str, files: list[Path] = (), window: int = 0, whole: 
             j["window"] = window
         if strict:
             j["strict"] = True
+        if dry:
+            j["dry"] = True
         if whole:
             deck.WHOLE[j["id"]] = whole
         j["state"] = "waits"
@@ -480,13 +597,14 @@ class App:
     """Everything of the window, in one thread; what takes long runs beside it."""
 
     def __init__(self, tell):
-        self.tell, self.q, self.files, self.last, self.wish = tell, queue.Queue(), [], "", None
+        self.page, self.q, self.files, self.last, self.wish = tell, queue.Queue(), [], "", None
         self.win, self.eyes, self.doing = NoPage(), False, {}
         self.waves = waves.Waves(settings().get("effects") is not False)
         self.ear, self.deaf, self.one = threading.Event(), False, threading.Lock()
-        self.strict = False
+        self.strict = self.dry = False
         self.wish_kind, self.asked, self.count = "look", {}, 0
         SURE[0] = self.sure
+        server.WISHES[0] = lambda j: "" if j.get("strict") is True else __import__("ruled").always(deck.Live.keep)
         MARK[0], POINT[0], LIFT[0] = lambda marks, long: self.waves.mark(marks, long), lambda x, y: self.waves.point(x, y), lambda: self.waves.lift()
         server.EYE[0] = lambda: self.waves.hole()
         import shown  # it needs what deck.install puts there
@@ -494,6 +612,66 @@ class App:
         self.long: dict[int, object] = {}  # questions at the creature: what to do when one is too long for its bubble
         TELL[0] = lambda words: (self.waves.pet(say=words, mood="work", **{"for": 9}), self.tell({"k": "note", "text": words}))
         self.loud, self.calls, self.wanted, self.over = False, threading.Event(), [], False  # loud: the wish was spoken to the creature, and the answer comes on the desktop
+
+    # --- without the large window everything is shown at the creature, as on Windows
+    def tell(self, x: dict) -> None:
+        if self.win.gone and self.waves.here():
+            self.desk(x)
+        else:
+            self.page(x)
+
+    def desk(self, x: dict) -> None:
+        k, pet = x.get("k"), self.waves.pet
+        if k == "note":
+            pet(say=x["text"], mood="stop" if x.get("wrong") else "")
+        elif k == "rights":
+            pet(pane={"id": "rights", "title": texts()["rights"], "rows": x["all"]})
+        elif k == "routines":
+            when = {"all": say("Κάθε μέρα", "Every day"), "work": say("Δευτέρα ως Παρασκευή", "Monday to Friday"),
+                    **dict(zip("0123456", say("Δευτέρα Τρίτη Τετάρτη Πέμπτη Παρασκευή Σάββατο Κυριακή", "Monday Tuesday Wednesday Thursday Friday Saturday Sunday").split()))}
+            rows = [{"id": r["id"], "name": f"{when.get(r['days'], r['days'])}, {r['at']}", "about": r["what"][:160], "del": True} for r in x["all"]]
+            pet(pane={"id": "routines", "title": say("Ρουτίνες", "Routines"), **({"rows": rows} if rows else {"text": texts()["noroutine"]})})
+        elif k == "windows":  # as on Windows: the one in front is meant
+            if not x["all"]:
+                self.wish = None
+                return pet(say=say("Δεν βλέπω παράθυρο που να μπορώ να δουλέψω. Άνοιξέ το και ξαναπές το.", "I see no window that I can work with. Open it and say it again."), mood="stop")
+            one = ahead(self.wish_kind == "do")
+            if not one:
+                self.wish = None
+                return pet(say=say("Το παράθυρο που έχεις μπροστά δεν το αγγίζω. Φέρε μπροστά αυτό που θέλεις και ξαναπές το.", "I leave the window in front alone. Bring the one you want to the front and say it again."), mood="yours", **{"for": 8})
+            if self.strict:  # the wish was written by others: the person sees where it would work
+                wish = self.wish
+
+                def ask() -> None:
+                    if self.sure(say(f"Να δουλέψω στο παράθυρο «{one['title'][:60]}»;", f"Shall I work in the window “{one['title'][:60]}”?") + "\n" + str(wish)[:600]):
+                        self.wish == wish and self.q.put({"k": "window", "id": one["id"]})
+                    elif self.wish == wish:
+                        self.wish = None
+                return self.beside(ask)
+            pet(say=say(f"Στο παράθυρο «{one['title'][:50]}»", f"In the window “{one['title'][:50]}”"), mood="work", **{"for": 5})
+            self.q.put({"k": "window", "id": one["id"]})
+        elif k in ("may", "may_do", "may_hear"):
+            words = {"may": "may2", "may_do": "mayd2"}
+            ask = {"may": say("Να βλέπω το παράθυρο που έχεις μπροστά;", "May I look at the window in front?"), "may_do": say("Να πατάω και να γράφω στο παράθυρο που έχεις μπροστά;", "May I press and write in the window in front?"),
+                   "may_hear": say("Να ακούω μία πρόταση κάθε φορά που με πατάς;", "May I listen to one sentence each time you press me?")}[k]
+            more = texts()[words[k]] if k in words else x.get("size") or say("Η φωνή σου γίνεται κείμενο εδώ, στον υπολογιστή σου.", "Your voice becomes text here, on your computer.")
+            back = {"may": "may", "may_do": "may_do", "may_hear": "mic_may"}[k]
+            self.beside(lambda: self.q.put({"k": back, "yes": self.sure(f"{ask}\n{more}")}))
+        elif k == "fill":
+            pet(pane={"id": f"fill-{x['id']}", "title": x["title"], "about": x["text"], "fill": True, "secret": x["secret"]})
+        elif k == "sure_end":
+            pet(pane={"id": f"fill-{x['id']}", "end": True})
+            pet(pane={"id": f"ask-{x['id']}", "end": True})
+
+    def pressed(self, x: dict) -> None:
+        """Something on the card at the creature."""
+        one, row = str(x.get("id")), str(x.get("row"))
+        if one == "rights" and isinstance(x.get("on"), bool):
+            self.q.put({"k": "right", "id": row, "on": x["on"]})
+        elif one == "routines" and x.get("del") is True:
+            self.q.put({"k": "unroutine", "id": row})
+        elif m := re.fullmatch(r"(fill|ask)-(\d+)", one):
+            self.q.put({"k": "fill", "id": int(m[2]), "text": x.get("text")} if m[1] == "fill" else {"k": "sure", "id": int(m[2]), "yes": x.get("yes") is True})
 
     def dive(self, word: str = "") -> None:
         if settings().get("splash") is not False:
@@ -532,15 +710,17 @@ class App:
             self.beside(self.typed, x["text"][:2000])
         elif x.get("k") == "answer" and type(x.get("id")) is int:
             self.q.put({"k": "sure", "id": x["id"], "yes": x.get("yes") is True})
-        elif x.get("k") == "long" and (do := self.long.pop(x.get("id"), None)):
-            self.front(do)
+        elif x.get("k") == "long" and (text := self.long.pop(x.get("id"), None)):
+            self.waves.pet(pane={"id": f"ask-{x['id']}", "title": say("Να το κάνω;", "Shall I do it?"), "text": text, "ask": True})
+        elif x.get("k") == "pane":
+            self.pressed(x)
         elif x.get("k") == "sit" and type(x.get("x")) is int and type(x.get("y")) is int:
             keep(pet_sit=[x["x"], x["y"]])
         elif x.get("k") == "menu":
             if x.get("what") == "quit":
                 self.over = True
             elif x.get("what") == "open":
-                self.front()
+                self.waves.pet(field=True)
             elif x.get("what") in ("today", "away"):
                 keep(pet_away=datetime.datetime.combine(datetime.date.today() + datetime.timedelta(1), datetime.time()).timestamp() if x["what"] == "today" else 1e11)
                 self.waves.leave()
@@ -558,7 +738,7 @@ class App:
             self.asked[n] = q
         there = lambda: self.tell({"k": "sure", "id": n, "text": text})
         if self.win.gone and self.waves.here():
-            self.long[n] = there
+            self.long[n] = text
             self.waves.pet(ask=text, id=n, mood="yours")
         else:
             self.waves.pet(say=text, mood="yours", **{"for": 12})
@@ -580,7 +760,8 @@ class App:
             self.count += 1
             n = self.count
             self.asked[n] = q
-        self.front(lambda: self.tell({"k": "fill", "id": n, "title": title, "text": about, "secret": secret}))
+        there = lambda: self.tell({"k": "fill", "id": n, "title": title, "text": about, "secret": secret})
+        there() if self.win.gone and self.waves.here() else self.front(there)
         try:
             return q.get(timeout=240)
         except queue.Empty:
@@ -601,8 +782,7 @@ class App:
     def spoken(self) -> None:
         """A press on the creature: one sentence, shown for a moment, and then it is done. A second press takes it back."""
         if ear.missing(SPEECH) or not setting("mic"):
-            self.waves.pet(say=say("Άνοιξα το παράθυρό μου, να με αφήσεις πρώτα να σε ακούω.", "I opened my window: first allow me to listen."))
-            return self.front(self.listen)
+            return self.listen()
         text = self.listen(aloud=True)
         if not text:
             return None
@@ -642,8 +822,12 @@ class App:
         over = [j for j in now if j["id"] in was and j["id"] not in self.doing]
         if over and not self.doing:
             j = over[-1]
-            self.waves.rest("done" if j["state"] == "done" else "stop", texts().get(j["state"], ""), "" if (self.eyes and not self.win.gone) and not self.loud else j["text_out"])
-            if self.loud and j["state"] == "done" and j["files"]:  # what was made opens, as on Windows
+            words = "" if (self.eyes and not self.win.gone) and not self.loud else j["text_out"]
+            if words and self.win.gone and self.waves.here() and (len(words) > 260 or words.strip().count("\n") > 3):  # too long for the small card
+                self.waves.pet(pane={"id": "answer", "title": " ".join(j["text"].split())[:40], "text": words[:6000]})
+                words = ""
+            self.waves.rest("done" if j["state"] == "done" else "stop", texts().get(j["state"], ""), words)
+            if (self.loud or self.win.gone and not j.get("routine")) and j["state"] == "done" and j["files"]:  # what was made opens, as on Windows
                 d = server.home(j["id"]) / "out"
                 show(d / next((n for n in j["files"] if n.lower() == "index.html"), j["files"][0]), d)
             self.loud = False
@@ -673,16 +857,17 @@ class App:
 
     def want(self, text: str, kind: str) -> None:
         """One wish of the person, from the field."""
+        if not self.files and self.meant(text):
+            return
         files, self.files = self.files, []
         self.tell({"k": "files", "all": []})
         self.tell({"k": "sorting", "on": True, "text": text})
         try:
             x = {"kind": "file", "text": text} if files else {"kind": kind, "text": text} if kind else sort(text)
-            if self.loud and x["kind"] in ("rights", "look", "live", "do", "routine", "booth", "score"):  # these have something to show or to ask
+            self.do(x, files)
+            if self.loud and not self.waits():  # nothing was started, it only showed something
                 self.loud = False
                 self.waves.pet(mood="")
-                return self.front(lambda: self.beside(self.do, x, files))
-            self.do(x, files)
         except Stop:
             self.files = files
             self.tell({"k": "files", "all": [f.name for f in files]})
@@ -690,6 +875,33 @@ class App:
             raise
         finally:
             self.tell({"k": "sorting", "on": False})
+
+    def meant(self, text: str) -> bool:
+        """Words for the job that works in a program now: wait, go on, stop, or a correction. As on Windows."""
+        run = next((j for j in list(server.JOBS.values()) if j["kind"] == "do" and j["state"] == "works" and not j.get("dry")), None)
+        word = text.strip().lstrip("/")
+        now = stream.held(word)
+        if not run:
+            if text.startswith("/") and now is not None:
+                raise Stop(say("Δεν τρέχει κάποια δουλειά σε πρόγραμμα τώρα.", "No job is running in a program now."))
+            return False
+        if re.fullmatch(r"(?:σταματα|σταματησε|στοπ|ακυρο|stop|cancel|halt|arrete|para|basta|ferma|stopp)", plain(word).strip(" .!")):
+            server.stop(run["id"])
+        elif now is not None:
+            HOLD[0] = now
+            self.waves.pet(say=say("Περιμένω", "I wait") if now else say("Συνεχίζω", "Going on"), mood="yours" if now else "work")
+        elif text.startswith("/"):
+            return False  # another command, it runs beside
+        elif hush(text):
+            raise Stop(say("Αυτό μοιάζει να έχει κωδικό μέσα. Δεν το στέλνω.", "This looks like it has a password in it. I do not send it."))
+        else:
+            ADDS.append(text[:600])
+            self.waves.pet(say=say("Το είδα, το αλλάζω", "Got it, changing it"), mood="work")
+        return True
+
+    @staticmethod
+    def waits() -> bool:
+        return any(j["state"] in ("works", "waits") for j in list(server.JOBS.values()))
 
     def do(self, x: dict, files: list[Path]) -> None:
         kind, text = x["kind"], x["text"]
@@ -727,6 +939,11 @@ class App:
             if not text:
                 raise Stop(say("Πες και τι να κάνω στο παράθυρο.", "Say also what I should do in the window."))
             self.wish, self.wish_kind, self.strict = text, "do", x.get("strict") is True
+            self.dry = x.get("dry") is True
+            if x.get("window"):  # rehearsed there a moment ago
+                self.wish = None
+                begin("do", text, window=x["window"])
+                return
             if not setting("hands"):
                 return self.tell({"k": "may_do"})
             self.tell({"k": "windows", "all": windows(True)})
@@ -755,7 +972,8 @@ class App:
                                                          if "model" in need else say("Κατεβάζω πρώτα 10 MB από το PyPI, τα κομμάτια που διαβάζουν τη φωνή.", "First I download 10 MB from PyPI, the parts that read the voice.")) if need else ""})
         if not self.one.acquire(blocking=False):
             return None
-        self.ear, self.deaf, shown = threading.Event(), False, [0.0, -1]
+        self.ear, self.deaf, shown, parts = threading.Event(), False, [0.0, -1], None
+        given: list = []
 
         def loaded(part: float) -> None:
             if int(part * 20) != shown[1]:
@@ -776,12 +994,18 @@ class App:
                 self.tell({"k": "note", "text": say("Ετοιμάζω το μικρόφωνο…", "Getting the microphone ready…")})
                 ear.fetch(SPEECH, loaded, lambda: not (self.win and self.win.gone))
             self.tell({"k": "mic", "state": "load"})
-            pcm = ear.sentence(self.ear, level)
+
+            def sofar(text: str) -> None:
+                if not self.deaf:
+                    given.append(1)
+                    self.tell({"k": "note", "text": text}) if not self.win.gone else self.waves.pet(say=text if len(text) < 90 else "…" + text[-88:], **{"for": 4})
+            parts = ear.Parts(SPEECH, lang.SPEECH, sofar)
+            pcm = ear.sentence(self.ear, level, parts=parts)
             if self.deaf or not setting("mic"):
                 return None
             self.tell({"k": "mic", "state": "write"})
             self.waves.pet(on=False, mood="work")
-            text = ear.words(pcm, SPEECH, lang.SPEECH)
+            text = parts.whole(pcm)
             if aloud and not self.deaf:
                 return text
             if not self.deaf:
@@ -799,7 +1023,11 @@ class App:
             raise Stop(why) from None
         finally:
             self.ear.set()
+            parts and parts.reader.close()
             self.tell({"k": "mic", "state": "off"})
+            if given and self.deaf:  # the words that were taken back do not stay
+                self.tell({"k": "note", "text": say("Εντάξει, το αφήνω.", "All right, I leave it.")})
+                self.waves.pet(say="")
             self.waves.pet(on=False, **({} if aloud else {"mood": ""}))
             self.one.release()
         return None
@@ -847,9 +1075,9 @@ class App:
             if x.get("yes") is True:
                 self.beside(self.look)
         elif k == "may_do":
-            keep(hands=x.get("yes") is True)
+            keep(hands=x.get("yes") is True, film=x.get("yes") is True)
             if x.get("yes") is True and self.wish:
-                self.beside(self.do, {"kind": "do", "text": self.wish, "strict": self.strict}, [])
+                self.beside(self.do, {"kind": "do", "text": self.wish, "strict": self.strict, "dry": self.dry}, [])
         elif k == "sure" and type(x.get("id")) is int:
             if q := self.asked.pop(x["id"], None):
                 q.put(x.get("yes") is True)
@@ -857,11 +1085,11 @@ class App:
             if q := self.asked.pop(x["id"], None):
                 q.put(x["text"][:500] if isinstance(x.get("text"), str) else None)
         elif k == "window" and type(x.get("id")) is int and self.wish:
-            (wish, self.wish), (strict, self.strict) = (self.wish, None), (self.strict, False)
-            self.beside(lambda: begin(self.wish_kind, wish, window=x["id"], strict=strict))
+            (wish, self.wish), (strict, self.strict), (dry, self.dry) = (self.wish, None), (self.strict, False), (self.dry, False)
+            self.beside(lambda: begin(self.wish_kind, wish, window=x["id"], strict=strict, dry=dry))
         elif k == "right" and i in ("look", "hands", "mic", "tv", "skills", "booth", "pet", "effects", "splash"):
             private()
-            server.write(KEEP / "settings.json", json.dumps({**settings(), i: x.get("on") is True}))
+            server.write(KEEP / "settings.json", json.dumps({**settings(), i: x.get("on") is True, **({"film": x.get("on") is True} if i == "hands" else {})}))  # film: the yes was given to the text that names the pictures
             if x.get("on") is not True:  # what runs with it ends now
                 ends = {"hands": lambda j: j["kind"] == "do", "look": lambda j: j["kind"] in ("look", "live"), "skills": lambda j: j.get("uses") == "skills"}.get(i, lambda j: False)
                 for n in [n for n, j in list(server.JOBS.items()) if ends(j) and j["state"] in ("works", "waits")]:
@@ -932,8 +1160,10 @@ def one() -> bool:
 
 def window() -> int:
     if not one():
-        (KEEP / "front").touch()  # the one that runs brings its window
-        print(say("Το ClaudeDive είναι ήδη ανοιχτό, φέρνω το παράθυρό του.", "ClaudeDive is open already, I bring its window."))
+        large = WORDS[:1] == ["window"]
+        (KEEP / "front").write_text("window" if large else "", encoding="utf-8")
+        print(say("Το ClaudeDive είναι ήδη ανοιχτό, φέρνω το παράθυρό του.", "ClaudeDive is open already, I bring its window.") if large
+              else say("Το ClaudeDive είναι ήδη ανοιχτό, κοίτα το ζωάκι στην οθόνη σου.", "ClaudeDive is open already, look at the creature on your screen."))
         return 0
     (KEEP / "front").unlink(missing_ok=True)
     private(server.DATA)
@@ -945,8 +1175,8 @@ def window() -> int:
     threading.Thread(target=server.clock, daemon=True).start()
     deck.HOST.replay = lambda: sys.modules["shown"].again(app.waves, setting("look"), REEL[0])
     deck.HOST.effects, deck.HOST.speech = lambda: app.waves.on, SPEECH
-    deck.HOST.task = lambda kind, what, strict: app.front(lambda: app.beside(app.do, {"kind": kind, "text": what, "strict": strict}, []))
-    deck.HOST.sure, deck.HOST.fill, deck.HOST.rights = app.sure, app.fill, lambda: app.front(lambda: app.tell({"k": "rights", "all": rights()}))
+    deck.HOST.task = lambda kind, what, strict: app.beside(app.do, {"kind": kind, "text": what, "strict": strict}, [])
+    deck.HOST.sure, deck.HOST.fill, deck.HOST.rights = app.sure, app.fill, lambda: app.tell({"k": "rights", "all": rights()})
     app.dive()
     app.pet()
     if WORDS[:1] == ["window"] or not app.waves.here():  # without see-through windows, or without the creature, the page is the program
@@ -968,8 +1198,17 @@ def window() -> int:
                 app.ear.set()
                 noting = sys.modules["talks"].NOW if "talks" in sys.modules else []
                 app.waves.pet(say=say("Κρατάω ακόμα σημειώσεις από τη σύσκεψη. Κλείσε με για να σταματήσω.", "I am still taking notes of the meeting. Close me to end it.") if noting else say("Εδώ είμαι. Πάτα με και μίλα, ή δεξί κλικ για να με κλείσεις.", "I am still here. Press me and speak, or right click to close me."))
-            if app.wanted or (KEEP / "front").exists():
+            if (KEEP / "front").exists():
+                large = (KEEP / "front").read_text(encoding="utf-8") == "window"
                 (KEEP / "front").unlink(missing_ok=True)
+                if not app.waves.here() and settings().get("pet") is not False:  # it was hidden: a new start calls it back
+                    keep(pet_away=0)
+                    app.pet()
+                if large or not app.waves.here():
+                    app.front()
+                else:
+                    app.waves.pet(field=True)
+            if app.wanted:
                 do, app.wanted = app.wanted, []
                 if app.win.gone:
                     if show_page(app):

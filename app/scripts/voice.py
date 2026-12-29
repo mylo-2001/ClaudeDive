@@ -224,6 +224,7 @@ class Ears(threading.Thread):
         self.talking = False  # the person is in the middle of something
         self.still = 0  # how many hundredths of a second it is quiet already
         self.id, self.early, self.used = 0, 0, 0  # last pause, its place in the sentence, the pause already acted on
+        self.ends: dict = {}  # pause -> where the words before it ended; the same place as a part means the same words
         self.p = s.tie(subprocess.Popen(["ffmpeg", "-v", "error", *source, "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"],
                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
                                   bufsize=0, creationflags=QUIET))
@@ -231,6 +232,7 @@ class Ears(threading.Thread):
     def run(self) -> None:
         claps, floor = Claps(), deque([120.0] * 300, 300)
         before, talk, quiet, loud, n = deque(maxlen=35), [], 0, 0, 0
+        sentence = part = 0  # part: where the last piece ended that was read while the person still speaks
         buf, limit = b"", 400.0
         while True:
             chunk = self.p.stdout.read(FRAME * 2 - len(buf))
@@ -267,10 +269,17 @@ class Ears(threading.Thread):
                         before.extend(talk)
                         talk, quiet, loud = [], 0, 0
                         continue
+                    sentence, part = sentence + 1, 0
                 talk.append(raw)
                 quiet = self.still = 0 if rms > limit * 0.75 else quiet + 1
+                ended = len(talk) - quiet
+                if ended - part > 60 and ended > 215 and (quiet == 7 or ended - part > 240):  # between two words, or when somebody speaks without any gap; a short command is over sooner than a part would be read
+                    part = ended
+                    self.q.put(("part", ((sentence, ended), b"".join(talk))))
                 if (quiet == 20 or len(talk) > 1380) and len(talk) - quiet > 20:
                     self.id, self.early = self.id + 1, len(talk)
+                    self.ends[self.id] = (sentence, ended)
+                    self.ends.pop(self.id - 20, None)
                     self.q.put(("early", (self.id, b"".join(talk))))
                 if quiet > 85 or len(talk) > 1380:  # people stop for half a second inside a sentence
                     if len(talk) - quiet > 20:
@@ -282,6 +291,7 @@ class Ears(threading.Thread):
                 if loud > 8:
                     talk = list(before)
                     before.clear()
+                    sentence, part = sentence + 1, 0
 
 
 # ---------- what was meant ----------
@@ -2304,6 +2314,8 @@ class Live:
             self.fresh += 1
             self.hand.submit(self.chain, line, self.turn)
             return self.show(say("Μετά από αυτό που κάνω", "After what I do now") if self.busy else say(f"{len(line)} δουλειές, μία μία", f"{len(line)} jobs, one by one"), "work")
+        if "halt" not in m and self.pausing(str(m["text"])):
+            return None
         kind, rest = ("stop", "") if "halt" in m else meaning(m["text"])
         if kind == "stop":
             self.halt()
@@ -2325,6 +2337,19 @@ class Live:
             return self.drop.send(say=say("Το είδα, το αλλάζω", "Got it, changing it"), mood="work")
         self.fresh += 1
         self.hand.submit(self.do, self.turn, kind, rest, m["text"], time.time(), True)
+
+    hold = False  # the job that runs waits, because the person wants to do something themselves
+
+    def pausing(self, text: str) -> bool:
+        """"Wait a moment, I want to change something" and "go on", while ClaudeDive works in a window."""
+        if not (self.busy and self.brain and getattr(self.brain, "flow", None)):
+            return False
+        now = __import__("stream").held(text.strip().lstrip("/"))
+        if now is None or now is False and not self.hold:
+            return False
+        self.hold = now
+        self.drop.send(say=say("Περιμένω", "I wait") if now else say("Συνεχίζω", "Going on"), mood="yours" if now else "work")
+        return True
 
     went = True  # how the last job ended
 
@@ -2480,13 +2505,13 @@ class Live:
             self.noise = now + 240  # quiet for four minutes: as usual again
             note("loud room: only words that begin with the name")
 
-    told = 0.0  # when it last said that it was not sure who was meant
+    hinted = 0.0  # when it last said that it was not sure who was meant
 
     def unsure(self, i: int, text: str, why: str) -> None:
         """Nothing is done with these words. The reason goes to the log, and the person hears of it now and then, or it looks broken."""
         note(f"left alone: {why}")
-        if len(text.split()) > 1 and (not i or self.loudly(i, .7)) and time.time() - self.told > 40 and not self.busy:
-            self.told = time.time()
+        if len(text.split()) > 1 and (not i or self.loudly(i, .7)) and time.time() - self.hinted > 40 and not self.busy:
+            self.hinted = time.time()
             self.show(say("Για μένα; Πες πρώτα «Claude»", "For me? Say “Claude” first"), "listen")
 
     def loudly(self, i: int, part: float) -> bool:
@@ -2505,6 +2530,33 @@ class Live:
         except OSError:
             pass
         return "; ".join(why)
+
+    pieces: dict = {}  # (sentence, where it ended) -> the words of that part, already read
+
+    def piece(self, at: tuple, pcm: bytes) -> None:
+        """Words while the person still speaks: they are shown, and a program that was named comes to the front. Nothing else is done before the sentence is whole."""
+        if self.question or self.reading or not self.on:
+            return
+        self.reading = True
+        self.t1.submit(self.sofar, at, self.clear(pcm), self.turn)
+
+    reading = False
+
+    def sofar(self, at: tuple, pcm: bytes, turn: int) -> None:
+        most = self.small.size * 2
+        try:
+            text = heard(self.small.ask(pcm[-most:]))  # of a long sentence only its end is shown
+        finally:
+            self.reading = False
+        if turn != self.turn or not self.on or not self.allowed("mic"):  # taken back while it was read
+            return
+        self.pieces = {} if len(pcm) > most else {at: text}
+        if not text or time.time() < self.noise and not called(text):
+            return
+        if not self.busy and not self.moment():
+            self.drop.send(say=text if len(text) <= 34 else "…" + text[-33:].split(" ", 1)[-1], mood="listen")
+        if self.pieces:
+            self.lead(text)
 
     def early(self, i: int, pcm: bytes, spoke: float) -> None:
         x = np.abs(np.frombuffer(pcm, np.int16).astype(np.float32))
@@ -2557,7 +2609,8 @@ class Live:
         if self.passed(i):
             return None
         t0 = time.time()
-        text = self.quick[i] = heard(self.small.ask(pcm))
+        same = self.pieces.get(self.ears.ends.get(i)) if self.ears else None  # read already, in the gap before this pause
+        text = self.quick[i] = same if same else heard(self.small.ask(pcm))
         self.quick.pop(i - 20, None)
         self.lead(text)
         kind, rest = meaning(text)
@@ -2649,6 +2702,8 @@ class Live:
         if not called(text) and (not self.loudly(i, .55) or not REQUEST.search(s.plain(text)) and not CHANGE.search(s.plain(text)) and not re.match(r"(?:και|επισησ|and|also)\b", s.plain(text))):
             self.stray(text)
             return trace("talk in the room while a job runs: left alone")
+        if self.pausing(text):
+            return None
         t, job = s.plain(text), s.plain(self.brain.goal.split("\n")[0]) if self.brain and getattr(self.brain, "goal", "") else ""
         if len(t.split()) < 2 and not CHANGE.search(t) or difflib.SequenceMatcher(None, t, job).ratio() > .62:
             return trace("said again, or nothing new: the job goes on")
@@ -3316,7 +3371,7 @@ class Live:
             raise s.Stop(say("Η μνήμη είναι κλειστή. Γράψε «άδειες»", "Memory is off. Type “permissions”"))
         self.keep["remember"] = [*known, rest[:200]][-30:] if kind == "remember" else []
         if kind == "forget":
-            for x in ("look", "look_on", "habits"):
+            for x in ("look", "look_on", "habits", "rules"):
                 self.keep.pop(x, None)
             self.keep["recent"], self.keep["apps"], self.keep["routines"], self.keep["known"], self.keep["menus"], self.keep["voice"] = [], {}, {}, [], {}, []
         self.save()
@@ -3695,6 +3750,9 @@ class Live:
                 if face:
                     face.level = x
                     self.to_box(level=round(x, 2))
+            elif kind == "part":
+                self.last = time.time()
+                self.piece(*x)
             elif kind == "early":
                 self.last = time.time()
                 self.early(*x, self.last - 0.2)

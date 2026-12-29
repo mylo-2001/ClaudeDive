@@ -3,7 +3,7 @@ name: Linux and Mac
 on:
   push:
     branches: [main]
-    paths: ["app/**", "server/server.py", "install.sh", "tests/unix/**", ".github/workflows/systems.yml"]
+    paths: ["app/**", "server/server.py", "install.sh", "tests/unix/**", "tests/common/**", ".github/workflows/systems.yml"]
   workflow_dispatch:
 permissions:
   contents: read

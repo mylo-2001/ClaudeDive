@@ -34,7 +34,8 @@ def figure(d, cx: float, cy: float, z: float, skin: tuple, face: str, walking: b
     shake = 0.5 * math.sin(t * 22) if face == "oops" and t % 2 < 0.5 else 0
 
     def box(x1, y1, x2, y2, fill=skin, up=hop):
-        d.rectangle((cx + (x1 - 12 + shake) * z, cy + (y1 - 12.5 - up) * z, cx + (x2 - 12 + shake) * z - 1, cy + (y2 - 12.5 - up) * z - 1), fill=fill)
+        a, b = cx + (x1 - 12 + shake) * z, cy + (y1 - 12.5 - up) * z
+        d.rectangle((a, b, max(a, cx + (x2 - 12 + shake) * z - 1), max(b, cy + (y2 - 12.5 - up) * z - 1)), fill=fill)  # at least one point, also while it grows out of nothing
     lift = {"happy": 3.2 + 1.2 * math.sin(t * 14), "love": 2.0, "oops": -2.2, "sleep": -1.6}.get(face, 0)
     wave = 1.8 * math.sin(t * 6) if face == "listen" else 0
     box(0, 10.95 - lift - wave, 3.1, 14.05 - lift - wave)
@@ -105,7 +106,8 @@ def creature(d, cx, cy, z, body, hole, on, now, warm, seen, still) -> None:
     shut = not still and now % 4.3 < 0.13
 
     def box(x1, y1, x2, y2, fill):
-        d.rectangle((cx + (x1 - 12) * z, cy + (y1 - 12.5 - hop) * z, cx + (x2 - 12) * z - 1, cy + (y2 - 12.5 - hop) * z - 1), fill=fill)
+        a, b = cx + (x1 - 12) * z, cy + (y1 - 12.5 - hop) * z
+        d.rectangle((a, b, max(a, cx + (x2 - 12) * z - 1), max(b, cy + (y2 - 12.5 - hop) * z - 1)), fill=fill)
     wave = 1.6 * min(1, seen * 1.5) * math.sin(step * 1.3) if on else 0
     box(0, 10.95 - wave, 3.1, 14.05 - wave, body)
     box(20.9, 10.95 + wave, 24, 14.05 + wave, body)

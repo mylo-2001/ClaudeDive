@@ -26,6 +26,10 @@ else:
 assert b.protected("electron", ("Bitwarden",)) and b.protected("com.apple.keychainaccess") and not b.protected("xclock", ("XClock",))
 print("PARTS OK", chrome.where())' 2>&1)" 'PARTS OK'
 want 'the window shows what it should' "$("$py" "$here/tests/unix/window.py" "$out" 2>&1 | tee "$out/seen.txt")" '[0-9] RIGHT'
+want 'each step is read back' "$("$py" "$here/tests/common/proof.py" "$app" 2>&1 | tee "$out/proof.txt")" 'wrong: 0'
+want 'the live stream' "$("$py" "$here/tests/common/stream.py" "$app" 2>&1 | tee "$out/stream.txt")" 'wrong: 0'
+want 'words while speaking and live watching' "$("$py" "$here/tests/unix/parts.py" "$app" 2>&1 | tee "$out/parts.txt")" 'wrong: 0'
+want 'the window in front' "$("$py" "$here/tests/unix/front.py" "$app" 2>&1 | tee "$out/front.txt")" 'wrong: 0'
 want 'the rules' "$("$py" "$here/tests/unix/rules.py" "$app" 2>&1 | tee "$out/rules.txt")" 'wrong: 0'
 want 'the commands of Windows' "$("$py" "$here/tests/unix/deck.py" "$app" 2>&1 | tee "$out/deck.txt")" 'wrong: 0'
 want 'the creature on the desktop' "$("$py" "$here/tests/unix/creature.py" "$out" "$app" 2>&1 | tee "$out/creature.txt")" 'wrong: 0'
@@ -58,13 +62,15 @@ elif /usr/bin/python3 -c 'import gi; gi.require_version("Gtk", "3.0")' 2>/dev/nu
     want 'the hands in a program' "$(NO_AT_BRIDGE=0 dbus-run-session -- sh -c '/usr/bin/python3 "$1/form.py" "$2/did.json" & f=$!; sleep 4; "$3" "$1/hands.py" "$2/did.json" "$4" $f; kill $f' x "$here/tests/unix" "$out" "$py" "$app" 2>&1 | tee "$out/hands.txt")" 'wrong: 0'
 fi
 sleep 2; pkill -f 'claudedive-data/page|ClaudeDive/page' ; sleep 2
-# the program: the creature comes without the window, a second start brings the window, and nothing stays behind
+# the program: the creature comes without the window, only /window brings the large one, and nothing stays behind
 look() { if [ "$(uname)" = Darwin ]; then screencapture -x "$out/$1.png" 2>/dev/null; elif command -v import > /dev/null; then import -window root "$out/$1.png"; fi; }
 pages() { pgrep -f 'claudedive-data/page|ClaudeDive/page' | wc -l | tr -d ' '; }
 claudedive > "$out/window.txt" 2>&1 & w=$!
 sleep 12; look start
 want 'it starts with the creature alone' "mate $(pgrep -f 'mate\.py' | wc -l | tr -d ' ') pages $(pages)" '^mate [1-9][0-9]* pages 0$'
-want 'a second start brings the window' "$(claudedive 2>&1; echo "code $?")" 'code 0'
+want 'a second start stays small' "$(claudedive 2>&1; echo "code $?")" 'code 0'
+sleep 6; look field; want 'and opens no large window' "pages $(pages)" '^pages 0$'
+want 'the window comes when it is asked for' "$(claudedive window 2>&1; echo "code $?")" 'code 0'
 i=0; while [ "$(pages)" = 0 ] && [ $i -lt 30 ]; do sleep 1; i=$((i+1)); done; sleep 8; look window
 if kill -0 $w 2>/dev/null && [ "$(pages)" != 0 ]; then echo "ok    window stays open"; else echo "WRONG window ended: $(tail -5 "$out/window.txt")"; bad=$((bad+1)); fi
 pkill -TERM -f 'scripts/unix.py' ; sleep 4

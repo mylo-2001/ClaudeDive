@@ -119,10 +119,19 @@ def marks() -> None:
         time.sleep(.004)
     full = picture(1)
     layer.put(*full, x, y)
-    while time.time() - born < o["for"] and q.empty():
+    seen = 1.0
+    while time.time() - born < o["for"]:
+        new = None
+        while not q.empty() and new is not END:  # {"move": [right, down], "see": true}: its window was moved, or lies under another one
+            new = q.get()
+        if new is END or new and "move" not in new:
+            break
+        if new:
+            x, y, seen = round((area[0] + new["move"][0]) * k), round((area[1] + new["move"][1]) * k), 1.0 if new.get("see", True) else 0.0
+            layer.put(*full, x, y, seen)
         layer.pump()
-        time.sleep(.05)
-    for i in range(0 if still else 12):
+        time.sleep(.02)
+    for i in range(0 if still or not seen else 12):
         layer.put(*full, x, y, 1 - (i + 1) / 12)
         time.sleep(.014)
     layer.close()

@@ -31,7 +31,7 @@ TINY = 4 / (96 * 54)  # four cells: a written word counts, a blinking cursor doe
 # programs for mail and talk: their titles are often only the name of a person
 TALK = {"outlook", "olk", "hxoutlook", "thunderbird", "mailspring", "slack", "ms-teams", "teams", "discord", "whatsapp", "whatsapp.root", "signal", "viber", "telegram", "messenger", "skype", "zoom", "lync", "phoneexperiencehost", "wechat", "line"}
 
-from eyes import ALONE, GUIDE, RULES  # noqa: E402
+from watching import ALONE, GUIDE, RULES  # noqa: E402
 
 
 # what is refused also when the person asks for a look

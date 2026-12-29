@@ -1,5 +1,68 @@
 # Changes
 
+## 1.4.0
+
+**Circles stay where they belong**
+- When it shows you where to press, the circle follows its button: you move the window or scroll, and it goes along. When the button is covered or out of sight, the circle hides. On Linux and Mac it follows the window.
+
+**Your words appear while you speak**
+- A longer sentence is written on the screen piece by piece, at the small gaps between words. The whole sentence is still what counts, and short commands take as long as before.
+- On Windows, Linux and Macs with Apple silicon.
+
+**`/preferences`**: how it should work for you, in every program
+- `/preferences` shows everything in one place: the wishes that hold everywhere, the ones for one program, the model and the look. `/rule everywhere: answer in short sentences` adds one. A wish never replaces a question before sending, deleting or paying.
+
+**`/live` on Linux and Mac looks more often**
+- It follows the window several times a second on your computer and asks Claude when something changed. What came and went in between goes along as small pictures, only if "To work in a program" is on, because that is the permission that names them.
+
+**Corrected**
+- `/rule in Outlook sign with my first name`, without a comma, was kept for the program in front instead of Outlook.
+- The menu of the creature could end with an error when it was drawn while still very small.
+
+**Measured, and you can repeat it**
+- `python tests/windows/measure.py` lets the real Claude do three small jobs in a test window on a hidden desktop. The numbers are in the README.
+
+## 1.3.0
+
+**It keeps looking while it works in a program**
+- It follows the window several times a second on your own computer. Claude gets the changed part of the picture and small pictures of what came and went, instead of a whole new picture each time. This is a row of pictures, not a video: Claude takes no live video.
+- A window that nobody expected, for example an error, stops the plan at once. It looks again before it goes on.
+- What you say meanwhile reaches the job: "no, the other name" changes it without starting again.
+- **`/pause` and `/resume`**, or "wait" and "go on": you do something yourself in between, and it keeps what you changed. A yes from before the pause does not count any more.
+- Fields and ticks of older Windows programs are filled about two seconds sooner.
+
+**Linux and Mac: everything at the creature, as on Windows**
+- Permissions, routines, questions, codes and long answers open as a small card beside the creature. The large window opens only with `/window` or `claudedive window`.
+- The window in front is meant. When that one is private, it says so and never takes the one behind it.
+- During a job in a program it can also look. Pictures go to Claude only after a yes to the new text of the permission, so switch "To work in a program" off and on once if you had allowed it before. A window with a password or key in it is never sent as a picture.
+
+**Tests:** on Windows with the real Claude in a sample program. Two jobs, once each, took 7.4 seconds instead of 12.1 and 5.6 instead of 8.4.
+
+## 1.2.0
+
+**It makes sure that it really happened**
+- After each press and each text it reads the window again. When nothing changed, it says so to Claude with the likely reason, and does not go on as if it had worked.
+- It does not say "done" while the window shows something else: a text that is gone again, a tick that went off, a message with an error. When it is not sure, it tells you to have a look.
+- The same step without effect is not repeated for ever: at most twice, then it needs another way.
+- Buttons of older Windows programs answer about two seconds sooner.
+
+**New commands, on Windows, Linux and Mac**
+- **`/try`** and a wish: it shows with numbered frames where it would press and what it would write, and touches nothing. `/try yes` then does it. Also in words: "show me first where you would press to save this".
+- **`/rule`** and a wish for one program, for example `/rule in Outlook sign with my first name`. It holds only there. `/rule` alone shows the list, `/rule remove 2` takes one away. A rule never allows sending, deleting or paying without a question.
+
+The idea of reading back every step comes from [Freefall](https://github.com/walidboulanouar/freefall) (MIT). The code is our own.
+
+**Tests:** on Windows with the real Claude in a sample program. On Linux and Mac with a stand-in for Claude.
+
+## 1.1.1
+
+**Corrected on Windows: please update if you have 1.1.0**
+- In 1.1.0 most sentences and questions did not work on Windows, spoken or typed. A new file had taken the name of an older one, and the camera window was lost with it. Commands with `/` still worked.
+- Since 1.0.0 some jobs were done but ended with "Something broke inside me" instead of telling the result, for example in files, computer settings and undo. They tell it again.
+- The check that runs before every update now finds both kinds of mistake, so such a version is refused.
+
+To update write `/update`.
+
 ## 1.1.0
 
 **New on Linux and Mac**

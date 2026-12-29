@@ -508,6 +508,7 @@ def paint(marks: list[dict], area, k: float) -> Image.Image:
 def show_marks(file: str) -> None:
     data = json.loads(Path(file).read_text(encoding="utf-8"))
     marks, area = plan(data["marks"])
+    track = __import__("follow").Follow(marks)
     layer, still = Layer(area[2], area[3]), calm()
 
     def put(k: float, opacity: float = 1) -> None:
@@ -522,12 +523,22 @@ def show_marks(file: str) -> None:
     px = np.asarray(paint(marks, area, 1), np.float32) / 255
     rgb, a = px[..., :3] * px[..., 3:], px[..., 3]
     layer.put(rgb, a, area[0], area[1])
+    at, seen = (0, 0), 1.0
     while time.time() - born < data["for"] and not (CLEAR.exists() and CLEAR.stat().st_mtime > born):
-        time.sleep(0.05)
-        layer.put(rgb, a, area[0], area[1])
-    for i in range(0 if still else 12):
-        layer.put(rgb, a, area[0], area[1], 1 - (i + 1) / 12)
+        new = track.step()
+        if not new:
+            break
+        moved, at = new[:2] != at, new[:2]
+        want = 1.0 if new[2] else 0.0
+        turn = want != seen
+        seen = want if still else max(want, seen - .2) if want < seen else min(want, seen + .2)
+        time.sleep(0.008 if moved or turn else 0.03)
+        layer.put(rgb, a, area[0] + at[0], area[1] + at[1], seen)
+    track.stop()
+    for i in range(0 if still or not seen else 12):
+        layer.put(rgb, a, area[0] + at[0], area[1] + at[1], seen * (1 - (i + 1) / 12))
         time.sleep(0.014)
+    layer.close()
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ import crab
 import field
 import fx
 import lang
+import pane
 import petmenu
 import veil
 from field import glass as shine, paper
@@ -64,6 +65,7 @@ class Mate:
         self.born, self.from_ = time.time(), a[2] if not place else None
         self.field, self.rows, self.ask, self.asks = None, [], None, []  # the place to type, its commands, the question that is shown, the ones that wait
         self.walks, self.goal, self.rest = not place, None, time.time() + 25
+        self.pane = None  # the card with the permissions, a long answer or a place for a code
 
     def area(self, place: list | tuple | None) -> tuple:
         p = place or fx.cursor()
@@ -107,6 +109,16 @@ class Mate:
                     if self.ask and self.ask[0] == x["id"]:
                         self.ask[1].close()
                         self.ask = None
+            if isinstance(p := x.get("pane"), dict):
+                room = self.y + self.n * .06 - self.area((self.x, self.y))[1] - 60 * self.k
+                room = room if room > 260 * self.k else self.area((self.x, self.y))[3] - self.y - self.n * .84 - 60 * self.k
+                if p.get("end"):
+                    self.pane and self.pane.id == str(p.get("id")) and self.pane.leave()
+                elif self.pane and self.pane.id == str(p.get("id")) and not self.pane.end and not p.get("fill"):
+                    self.pane.fill(p, room)  # the same card with something new on it
+                else:
+                    self.pane and self.pane.close()
+                    self.pane = pane.Pane(p, self.k, self.still, room)
             if isinstance(x.get("say"), str):
                 self.words, self.until = " ".join(x["say"].split())[:400], time.time() + float(x.get("for") or 4 + len(x["say"]) / 14)
         return True
@@ -172,7 +184,7 @@ class Mate:
 
     def stroll(self, now: float, dt: float) -> None:
         """Along the lower edge of its screen, a few steps now and then, while nobody needs it."""
-        busy = self.grab or self.field or self.petals or self.words or self.ask or self.on or self.mood == "work" or self.over or self.from_ and now - self.born < 1.6
+        busy = self.grab or self.pane or self.field or self.petals or self.words or self.ask or self.on or self.mood == "work" or self.over or self.from_ and now - self.born < 1.6
         if busy or not self.walks or self.still:
             self.goal, self.rest = None, max(self.rest, now + 20)
             return
@@ -202,7 +214,14 @@ class Mate:
             self.field.out.clear()
             if not stays:
                 self.field = None
-        if not self.ask and self.asks:
+        if self.pane:
+            stays = self.pane.tick(*spot(self.pane.w, self.pane.h, self.field.h + 6 * k if self.field else 0), fx.cursor())
+            for m in self.pane.out:
+                self.tell(**m)
+            self.pane.out.clear()
+            if not stays:
+                self.pane = None
+        if not self.ask and self.asks and not (self.pane and self.pane.x.get("fill")):
             n, text = self.asks.pop(0)
             one = field.Ask(text, k, self.still, self.font)
             if one.fits:
@@ -220,7 +239,7 @@ class Mate:
     def speak(self, now: float) -> None:
         """The bubble over it, or under it at the upper edge of the screen."""
         left = self.until - now
-        if self.petals or self.ask or self.field and self.field.menu.on:  # these take its place
+        if self.petals or self.ask or self.pane or self.field and self.field.menu.on:  # these take its place
             left = 0
         elif self.grab and self.far:  # put away while it is carried, and drawn again where it sits
             self.bubble and self.bubble.close()
@@ -302,10 +321,11 @@ class Mate:
                 self.petals = None
                 if got != "none":
                     self.tell(k="menu", what=got)
-            quick = self.field or self.ask or self.goal is not None or self.grab or self.petals or self.open or self.words or self.from_ and now - self.born < 1.6
+            quick = self.field or self.pane or self.ask or self.goal is not None or self.grab or self.petals or self.open or self.words or self.from_ and now - self.born < 1.6
             time.sleep(1 / 60 if quick else 1 / 30 if self.key and self.key[0] else 1 / 20)
         self.field and self.field.close()
         self.ask and self.ask[1].close()
+        self.pane and self.pane.close()
         for x in (self.isle, self.bubble, self.petals and self.petals.layer, self.layer):
             x and x.close()
 

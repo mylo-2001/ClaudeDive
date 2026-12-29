@@ -21,7 +21,8 @@ from rules import Stop, hush, plain
 
 say = lang.say
 MAC = sys.platform == "darwin"
-KNOWN = ("tv", "home", "model", "effort", "usage", "local", "openrouter", "team", "skills", "create", "download", "remove", "restore", "history", "doctor", "help", "ask", "meeting", "recipes", "replay")
+KNOWN = ("tv", "home", "model", "effort", "usage", "local", "openrouter", "team", "skills", "create", "download", "remove", "restore", "history", "doctor", "help", "ask", "meeting", "recipes", "replay", "rule", "preferences", "try", "pause", "resume")
+TRIED: list = []  # the last rehearsal: the job, its window, when
 OWN = {"home", "local", "openrouter"}  # their words may carry an address or a key: never kept with the job
 KEEP = Path()
 HOST = SimpleNamespace(replay=None, sure=lambda text: False, fill=lambda title, about, secret=False: None, rights=lambda: None, right=lambda name: False, effects=lambda: False, task=lambda name, what, strict: None, speech=Path())
