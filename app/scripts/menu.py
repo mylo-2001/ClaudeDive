@@ -5,22 +5,23 @@ from __future__ import annotations
 
 import ctypes
 import math
+import os
 import re
 import time
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
-import button
+import crab as button  # its creature
 import fx
 import lang
 import look
-from screen import plain
+from rules import plain
 
-u = ctypes.windll.user32
+u = ctypes.windll.user32 if os.name == "nt" else None
 say = lang.say
 from look import DARK, FAINT, HIGH, INK, LINE, LIT, LOW, SOFT
-CLAY = button.CLAY if look.NOW["set"] == "ocean" else tuple(min(255, c + 105) for c in look.PANEL[4]) if sum(DARK) < 380 else look.PANEL[4]
-FONTS = {False: "segoeui.ttf", True: "seguisb.ttf"}
+from crab import SKIN as CLAY  # noqa: E402
+FONTS = {False: "segoeui.ttf", True: "seguisb.ttf"} if os.name == "nt" else {False: fx.FONT, True: fx.FONT}
 
 
 # most skills are written in English: Greek words for what they are about, and the letters of an English name typed on Greek keys
@@ -80,7 +81,7 @@ class Menu:
         self.found, self.seeks = {}, ""  # what Claude found for these letters; what it looks for now
         self.at, self.pos, self.roll, self.size, self.grow = 0, 0.0, 0.0, 0.0, 0.0
         self.on, self.since, self.then, self.moved = False, 0.0, time.time(), 0.0
-        self.point, self.down, self.up, self.words, self.drawn = None, True, False, {}, None
+        self.point, self.down, self.up, self.words, self.drawn, self.part = None, True, False, {}, None, 0
 
     # --- what it shows
     def show(self, q: str | None, note: str = "", rows: list[list[str]] | None = None) -> None:
@@ -127,6 +128,7 @@ class Menu:
             if self.layer:
                 self.layer.close()
                 self.layer = None
+                self.part = 0
             self.size = 0.0
             return ""
         near = lambda a, b, speed: b if self.still or abs(b - a) < 0.002 else a + (b - a) * min(1, dt * speed)
@@ -136,10 +138,13 @@ class Menu:
         first = min(max(self.roll, self.at - self.SEEN + 1), self.at)
         self.roll = near(self.roll, first, 16)
         if not self.layer:
-            self.layer = fx.Layer(self.wide, self.high)
-            style = u.GetWindowLongW(self.layer.win, -20)
-            u.SetWindowLongW(self.layer.win, -20, style & ~0x20)  # it takes its clicks, so nothing behind it is pressed
-            u.SetWindowLongW(self.layer.win, -16, u.GetWindowLongW(self.layer.win, -16) | 0x100)
+            if u:
+                self.layer = fx.Layer(self.wide, self.high)
+                style = u.GetWindowLongW(self.layer.win, -20)
+                u.SetWindowLongW(self.layer.win, -20, style & ~0x20)  # it takes its clicks, so nothing behind it is pressed
+                u.SetWindowLongW(self.layer.win, -16, u.GetWindowLongW(self.layer.win, -16) | 0x100)
+            else:
+                self.layer = fx.Layer(self.wide, self.high, (0, 0, self.wide, self.high))
             self.down = True
         e = self.EDGE
         self.up = below + (self.TOP + self.ROW * self.SEEN + self.FOOT + 8) * k > floor
@@ -153,7 +158,15 @@ class Menu:
             if 0 <= hit < len(self.rows) and cursor != self.point and self.point:
                 self.at = hit
         self.point = cursor
-        pressed = bool(u.GetAsyncKeyState(1) & 0x8000)
+        if u:
+            pressed = bool(u.GetAsyncKeyState(1) & 0x8000)
+        else:
+            tall = round(self.size)
+            if tall != self.part:  # what is free below or above the card belongs to the windows behind it
+                self.part = tall
+                self.layer.reach((round(e * k), round(e * k), round(self.W * k), round(tall * k)))
+            pressed, self.down = any(x[0] == "down" for x in self.layer.events), False
+            self.layer.events.clear()
         if pressed and not self.down and 0 <= hit < len(self.rows) and self.grow > 0.9:
             clicked = self.rows[hit][0]
         self.down = pressed
@@ -167,7 +180,7 @@ class Menu:
             try:
                 self.words[key] = ImageFont.truetype(FONTS[bold], round(size * self.k))
             except OSError:
-                self.words[key] = ImageFont.truetype("segoeui.ttf", round(size * self.k))
+                self.words[key] = ImageFont.truetype(FONTS[False], round(size * self.k))
         return self.words[key]
 
     def cut(self, text: str, font, wide: float) -> str:

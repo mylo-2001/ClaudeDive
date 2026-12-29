@@ -116,7 +116,7 @@ class Added(Exception):
     """The person said something while the answer was coming."""
 
 
-MODELS = {"haiku": r"haiku|χαικου|huiku|xaikou", "sonnet": r"sonnet|σονετ|σοννετ", "opus": r"opus|οπουσ", "fable": r"fable|φειμπλ|φαμπλ"}
+from rules import MODELS  # noqa: E402,F401 - the names that people say
 
 
 def engine(t: str) -> str | None:

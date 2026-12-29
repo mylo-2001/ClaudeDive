@@ -32,7 +32,7 @@ from rules import hush
 DATA = Path(os.environ.get("CLAUDEDIVE_DATA", "/data"))
 WEB = os.environ.get("CLAUDEDIVE_BROWSER", "http://web:8788")  # "here": this computer, without the second container
 MODEL = os.environ.get("CLAUDEDIVE_MODEL", "sonnet")
-VERSION = "1.0.2"
+VERSION = "1.1.0"
 UNSIGNED = "Claude did not answer. Is this server signed in? docker compose exec brain claude"
 KINDS, BIG, KEEP, MOST = ("ask", "web", "site", "video"), 2_000_000_000, 60, 30
 ID = re.compile(r"[0-9]{10}-[0-9a-f]{8}")
@@ -264,23 +264,30 @@ class Near:
 ROOM = threading.Lock()  # one browser
 
 
+EYE = [lambda: None]  # on the own computer of the person a porthole shows what happens in the browser
+
+
 def web(j: dict) -> str:
     with ROOM:
         far, t = Near() if WEB == "here" else Far(), None
         far.do("open")
+        eye, mood = EYE[0](), "stop"
         try:
             p = start(["--tools", ""], surf.RULES + "\nNobody is there to say yes: what would send, post or delete something you do not press. Say in done what is left for the person.", DATA)
             t = surf.Talk(p)
             LIVE[j["id"]] = p
 
             def show(what: str, at, pic) -> None:
+                eye and eye(what, at, pic)
                 if what:
                     j["now"] = whole(" ".join(re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", what).split())[:90])
             got = surf.surf(j["text"], t, show, lambda *a: False, lambda: going(j), far, today())
             if not got["ok"]:
                 raise Stop(got["text"])
+            mood = "done"
             return got["text"]
         finally:
+            eye and eye("", None, None, mood)
             LIVE.pop(j["id"], None)
             if t:
                 t.close()
@@ -630,7 +637,7 @@ class Door(http.server.BaseHTTPRequestHandler):
             return self.reply(200, {"version": VERSION, "signed_in": signed(), "jobs": sum(x["state"] in ("waits", "works") for x in JOBS.values()), "time": time.strftime("%H:%M"), "relay": RELAY.on()})
         if how == "GET" and p == ["jobs"]:
             with LOCK:
-                b = json.dumps({"jobs": [JOBS[k] for k in sorted(JOBS)]}, ensure_ascii=False).encode()
+                b = json.dumps({"jobs": sorted(JOBS.values(), key=lambda x: x["born"])}, ensure_ascii=False).encode()
             return self.reply(200, b)
         if how == "POST" and p == ["jobs"]:
             m = j()

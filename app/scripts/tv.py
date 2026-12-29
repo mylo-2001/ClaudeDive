@@ -8,6 +8,7 @@ import difflib
 import base64
 import hashlib
 import ipaddress
+import os
 import re
 import secrets
 import socket
@@ -176,7 +177,7 @@ def paper() -> tuple[Path, Path]:
     """The files with the certificate and the key of this computer; made once, readable only in the person's own folder."""
     cert, key = HOME / "cert.pem", HOME / "key.pem"
     if not cert.is_file() or not key.is_file():
-        HOME.mkdir(parents=True, exist_ok=True)
+        HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
         p, q, e = prime(1024), prime(1024), 65537
         n, d = p * q, pow(e, -1, (p - 1) * (q - 1))
         rsa, sha = der(0x30, der(6, bytes.fromhex("2a864886f70d010101")), der(5)), der(0x30, der(6, bytes.fromhex("2a864886f70d01010b")), der(5))
@@ -186,7 +187,9 @@ def paper() -> tuple[Path, Path]:
         mark = der(0x30, der(0x30, der(6, bytes.fromhex("608648016503040201")), der(5)), der(4, hashlib.sha256(body).digest()))
         sign = pow(int.from_bytes(b"\0\1" + b"\xff" * (256 - 3 - len(mark)) + b"\0" + mark, "big"), d, n).to_bytes(256, "big")
         pem = lambda what, b: f"-----BEGIN {what}-----\n" + "\n".join(re.findall(".{1,64}", base64.b64encode(b).decode())) + f"\n-----END {what}-----\n"
-        key.write_text(pem("RSA PRIVATE KEY", der(0x30, whole(0), whole(n), whole(e), whole(d), whole(p), whole(q), whole(d % (p - 1)), whole(d % (q - 1)), whole(pow(q, -1, p)))), encoding="ascii")
+        key.unlink(missing_ok=True)
+        with open(os.open(key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="ascii") as f:  # nobody else on this computer reads it
+            f.write(pem("RSA PRIVATE KEY", der(0x30, whole(0), whole(n), whole(e), whole(d), whole(p), whole(q), whole(d % (p - 1)), whole(d % (q - 1)), whole(pow(q, -1, p)))))
         cert.write_text(pem("CERTIFICATE", der(0x30, body, sha, der(3, b"\0", sign))), encoding="ascii")
     return cert, key
 

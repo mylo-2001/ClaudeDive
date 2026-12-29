@@ -6,6 +6,7 @@ import functools
 import os
 import subprocess
 import sys
+import unicodedata
 from collections import namedtuple
 from pathlib import Path
 
@@ -67,16 +68,21 @@ if MAC:
         return bool(AppKit.NSWorkspace.sharedWorkspace().accessibilityDisplayShouldReduceMotion())
 
     class Layer:
-        clicks = False
+        clicks, all, panel = False, {}, AppKit.NSPanel
 
-        def __init__(self, width: int, height: int):
+        def __init__(self, width: int, height: int, touch: tuple | None = None):
+            """touch: the part that takes the mouse, x y width height. The presses are in .events; it still never takes the keyboard."""
             app()
+            self.events, self.touch = [], touch
             self.w, self.h, self.shown, self.k = width, height, False, scale()
-            self.win = AppKit.NSPanel.alloc().initWithContentRect_styleMask_backing_defer_(AppKit.NSMakeRect(0, 0, width / self.k, height / self.k), AppKit.NSWindowStyleMaskBorderless | AppKit.NSWindowStyleMaskNonactivatingPanel, AppKit.NSBackingStoreBuffered, False)
+            self.win = self.panel.alloc().initWithContentRect_styleMask_backing_defer_(AppKit.NSMakeRect(0, 0, width / self.k, height / self.k), AppKit.NSWindowStyleMaskBorderless | AppKit.NSWindowStyleMaskNonactivatingPanel, AppKit.NSBackingStoreBuffered, False)
             for name, value in (("Opaque", False), ("BackgroundColor", AppKit.NSColor.clearColor()), ("IgnoresMouseEvents", True), ("HasShadow", False), ("HidesOnDeactivate", False), ("ReleasedWhenClosed", False), ("Level", AppKit.NSStatusWindowLevel), ("Title", "ClaudeDive"),
                                 ("CollectionBehavior", AppKit.NSWindowCollectionBehaviorCanJoinAllSpaces | AppKit.NSWindowCollectionBehaviorStationary | AppKit.NSWindowCollectionBehaviorFullScreenAuxiliary | AppKit.NSWindowCollectionBehaviorIgnoresCycle)):
                 getattr(self.win, f"set{name}_")(value)
             self.win.contentView().setWantsLayer_(True)
+            if touch:
+                self.win.setIgnoresMouseEvents_(False)
+                self.all[self.win.windowNumber()] = self
             self.space = Quartz.CGColorSpaceCreateWithName(Quartz.kCGColorSpaceSRGB)
 
         def raw(self, out: bytes, x: int, y: int, opacity: float = 1.0) -> None:
@@ -96,21 +102,109 @@ if MAC:
                 self.shown = True
             Quartz.CATransaction.commit()
             Quartz.CATransaction.flush()
+            self.pump()
+
+        @classmethod
+        def pump(cls) -> None:
             while e := app().nextEventMatchingMask_untilDate_inMode_dequeue_(AppKit.NSEventMaskAny, None, AppKit.NSDefaultRunLoopMode, True):
+                kind = {1: "down", 2: "up", 3: "menu"}.get(int(e.type()))
+                if kind and (on := cls.all.get(e.windowNumber())):
+                    p = e.locationInWindow()
+                    x, y = p.x * on.k, on.h - p.y * on.k
+                    a, b, w, h = on.touch
+                    if kind == "up" or a <= x < a + w and b <= y < b + h:
+                        on.events.append(("menu" if kind == "down" and e.modifierFlags() & AppKit.NSEventModifierFlagControl else kind, x, y))
+                    continue
                 app().sendEvent_(e)
+
+        def reach(self, touch: tuple) -> None:
+            """Another part takes the mouse now."""
+            self.touch = touch
+
+        def hide(self) -> None:
+            if self.win and self.shown:
+                self.win.orderOut_(None)
+                self.shown = False
 
         def close(self) -> None:
             if self.win:
+                self.all.pop(self.win.windowNumber(), None)
                 self.win.orderOut_(None)
                 self.win.close()
                 self.win = None
+
+    class Panel(AppKit.NSPanel):
+        def canBecomeKeyWindow(self):  # noqa: N802 - the name of the Mac
+            return True
+
+        def performKeyEquivalent_(self, e):  # noqa: N802 - there is no menu "Edit" that would do these
+            do = {"v": "paste:", "c": "copy:", "x": "cut:", "a": "selectAll:", "z": "undo:"}.get(str(e.charactersIgnoringModifiers()).lower()) if e.modifierFlags() & AppKit.NSEventModifierFlagCommand else None
+            return bool(do and app().sendAction_to_from_(do, None, self))
+
+    class Ears(AppKit.NSObject):
+        """What the field of the Mac reports."""
+        def control_textView_doCommandBySelector_(self, field, view, what):  # noqa: N802
+            name = {"insertNewline:": "enter", "moveUp:": "up", "moveDown:": "down", "insertTab:": "tab", "cancelOperation:": "escape"}.get(str(what).replace("b'", "").strip("'"))
+            name and self.keys.append(name)
+            return bool(name)
+
+    class Typing(Layer):
+        """A see-through window with one line for typing. The Mac draws the letters itself, so every keyboard and every accent works."""
+        native, panel = True, Panel
+
+        def __init__(self, width: int, height: int, touch: tuple, box: tuple, size: float, ink: tuple):
+            super().__init__(width, height, touch)
+            k, (x, y, w, h) = self.k, box
+            self.keys = []
+            self.ears = Ears.alloc().init()
+            self.ears.keys = self.keys
+            f = self.field = AppKit.NSTextField.alloc().initWithFrame_(AppKit.NSMakeRect(x / k, (height - y - h) / k, w / k, h / k))
+            for name, value in (("Bezeled", False), ("Bordered", False), ("DrawsBackground", False), ("Editable", True), ("Selectable", True), ("FocusRingType", AppKit.NSFocusRingTypeNone),
+                                ("Font", AppKit.NSFont.systemFontOfSize_(size / k)), ("TextColor", AppKit.NSColor.colorWithSRGBRed_green_blue_alpha_(*(c / 255 for c in ink), 1)), ("Delegate", self.ears)):
+                getattr(f, f"set{name}_")(value)
+            f.cell().setScrollable_(True)
+            f.cell().setUsesSingleLineMode_(True)
+            self.win.contentView().addSubview_(f)
+
+        def words(self) -> str:
+            return str(self.field.stringValue())
+
+        def fill(self, t: str) -> None:
+            self.field.setStringValue_(t)
+            if e := self.field.currentEditor():
+                e.setSelectedRange_((len(t), 0))
+
+        text = property(words, fill)
+
+        def focus(self) -> None:
+            self.win.makeKeyAndOrderFront_(None)
+            self.win.makeFirstResponder_(self.field)
+            self.shown = True
+
+        def has(self) -> bool:
+            return bool(self.win and self.win.isKeyWindow())
+
+        def show_text(self, on: bool) -> None:
+            self.field.setHidden_(not on)
 elif os.name != "nt":  # Windows draws its own; there this file only has to load
     from Xlib import X, Xatom, display
     from Xlib.ext import randr, shape
+    from Xlib.protocol import rq
+
+    class Groups(rq.ReplyRequest):
+        """Says that this program knows about keyboards with several languages. Only then a key comes with the language it was pressed in."""
+        _request = rq.Struct(rq.Card8("opcode"), rq.Opcode(0), rq.RequestLength(), rq.Card16("major"), rq.Card16("minor"))
+        _reply = rq.Struct(rq.ReplyCode(), rq.Bool("supported"), rq.Card16("sequence_number"), rq.ReplyLength(), rq.Card16("major"), rq.Card16("minor"), rq.Pad(20))
 
     @functools.lru_cache(1)
     def wire():
-        return display.Display()
+        d = display.Display()
+        try:
+            if (x := d.query_extension("XKEYBOARD")) and x.present:
+                Groups(display=d.display, opcode=x.major_opcode, major=1, minor=0)
+        except Exception:  # noqa: BLE001 - then only the first language can be typed
+            pass
+        return d
 
     def root():
         return wire().screen().root
@@ -167,17 +261,22 @@ elif os.name != "nt":  # Windows draws its own; there this file only has to load
             return False
 
     class Layer:
-        clicks = False
+        clicks, all = False, {}
 
-        def __init__(self, width: int, height: int):
+        def __init__(self, width: int, height: int, touch: tuple | None = None):
+            """touch: the part that takes the mouse, x y width height. The presses are in .events; it still never takes the keyboard."""
             d = wire()
+            self.events = []
             self.w, self.h, self.shown, self.at = width, height, False, None
             look = _depth()
             self.win = root().create_window(0, 0, width, height, 0, 32, X.InputOutput, look, background_pixel=0, border_pixel=0, override_redirect=1, colormap=root().create_colormap(look, X.AllocNone))
             self.win.set_wm_name("ClaudeDive")
             self.win.change_property(d.intern_atom("_NET_WM_WINDOW_TYPE"), Xatom.ATOM, 32, [d.intern_atom("_NET_WM_WINDOW_TYPE_NOTIFICATION")])
             self.win.change_property(d.intern_atom("_COMPTON_SHADOW"), Xatom.CARDINAL, 32, [0])
-            self.win.shape_rectangles(shape.SO.Set, shape.SK.Input, X.Unsorted, 0, 0, [])  # nothing of it takes a click
+            self.win.shape_rectangles(shape.SO.Set, shape.SK.Input, X.Unsorted, 0, 0, [tuple(map(int, touch))] if touch else [])  # without touch nothing of it takes a click
+            if touch:
+                self.win.change_attributes(event_mask=X.ButtonPressMask | X.ButtonReleaseMask)
+                self.all[self.win.id] = self
             self.map = self.win.create_pixmap(width, height, 32)
             self.pen = self.map.create_gc()
             self.rows = max(1, (d.display.info.max_request_length * 4 - 128) // (width * 4))
@@ -206,15 +305,147 @@ elif os.name != "nt":  # Windows draws its own; there this file only has to load
             if new.any():
                 self.win.clear_area(0, a, self.w, b - a)
             wire().sync()
+            self.pump()
+
+        @classmethod
+        def pump(cls) -> None:
             while wire().pending_events():
-                wire().next_event()
+                e = wire().next_event()
+                if e.type == X.MappingNotify:  # another language of the keyboard
+                    wire().refresh_keyboard_mapping(e)
+                    continue
+                if e.type in (X.ButtonPress, X.ButtonRelease) and (on := cls.all.get(e.window.id)) and e.detail in (1, 3):
+                    kind = "up" if e.type == X.ButtonRelease else "menu" if e.detail == 3 else "down"
+                    if kind != "up" or e.detail == 1:
+                        on.events.append((kind, e.event_x, e.event_y))
+                elif e.type == X.KeyPress and (on := cls.all.get(e.window.id)) and hasattr(on, "key"):
+                    on.key(e)
+                elif e.type == X.SelectionNotify and (on := cls.all.get(e.requestor.id)) and hasattr(on, "pasted"):
+                    on.pasted(e)
+
+        def reach(self, touch: tuple) -> None:
+            """Another part takes the mouse now."""
+            self.win.shape_rectangles(shape.SO.Set, shape.SK.Input, X.Unsorted, 0, 0, [tuple(map(int, touch))])
+
+        def hide(self) -> None:
+            if self.win and self.shown:
+                self.win.unmap()
+                wire().sync()
+                self.shown = False
 
         def close(self) -> None:
             if self.win:
+                self.all.pop(self.win.id, None)
                 self.win.destroy()
                 self.map.free()
                 wire().sync()
                 self.win = None
+
+    GREEK = dict(zip((0x7a1, 0x7a2, 0x7a3, 0x7a4, 0x7a5, 0x7a7, 0x7a8, 0x7a9, 0x7ab, 0x7ae, 0x7af, 0x7b1, 0x7b2, 0x7b3, 0x7b4, 0x7b5, 0x7b6, 0x7b7, 0x7b8, 0x7b9, 0x7ba, 0x7bb, 0x7d2, 0x7f2, 0x7f3), "ΆΈΉΊΪΌΎΫΏ΅―άέήίϊΐόύϋΰώΣσς"))
+    MARKS = {0xfe50: "\u0300", 0xfe51: "\u0301", 0xfe52: "\u0302", 0xfe53: "\u0303", 0xfe57: "\u0308", 0xfe5b: "\u0327"}  # dead keys: the accent comes before its letter
+
+    def letter(sym: int) -> str:
+        """The sign of a key, or ''."""
+        if 0x20 <= sym < 0x7f or 0xa0 <= sym < 0x100:
+            return chr(sym)
+        if sym >= 0x1000000:
+            return chr(sym - 0x1000000) if sym < 0x1110000 else ""
+        if sym in GREEK:
+            return GREEK[sym]
+        if 0x7c1 <= sym <= 0x7f9:
+            return bytes([sym - 0x700]).decode("iso8859-7", "ignore")
+        return {0x20ac: "€", 0x13bc: "Œ", 0x13bd: "œ", 0xffaa: "*", 0xffab: "+", 0xffad: "-", 0xffae: ".", 0xffaf: "/"}.get(sym) or (chr(sym - 0xff80) if 0xffb0 <= sym <= 0xffb9 else "")
+
+    class Typing(Layer):
+        """A see-through window with one line for typing. It takes the keyboard only while it is open, and gives it back. The letters are drawn by the one who uses it: .text and .at."""
+        native = False
+
+        def __init__(self, width: int, height: int, touch: tuple, box: tuple, size: float, ink: tuple):
+            super().__init__(width, height, touch)
+            self.keys, self.text_, self.mark, self.dead, self.before, self.group = [], "", 0, "", None, -1  # mark: where the next letter goes
+            self.win.change_attributes(event_mask=X.ButtonPressMask | X.ButtonReleaseMask | X.KeyPressMask | X.FocusChangeMask)
+
+        def words(self) -> str:
+            return self.text_
+
+        def fill(self, t: str) -> None:
+            self.text_, self.mark = t, len(t)
+
+        text = property(words, fill)
+
+        def focus(self) -> None:
+            if not self.shown:
+                return
+            now = wire().get_input_focus().focus
+            if not self.has():
+                self.before = now
+            self.win.set_input_focus(X.RevertToPointerRoot, X.CurrentTime)
+            wire().sync()
+
+        def has(self) -> bool:
+            try:
+                return bool(self.win) and getattr(wire().get_input_focus().focus, "id", 0) == self.win.id
+            except Exception:  # noqa: BLE001 - a window that is just closing
+                return False
+
+        def put_in(self, t: str) -> None:
+            t = "".join(c for c in " ".join(t.split("\n")) if c.isprintable())[:2000]
+            self.text_ = self.text_[:self.mark] + t + self.text_[self.mark:]
+            self.mark += len(t)
+
+        def key(self, e) -> None:
+            d, group = wire(), e.state >> 13 & 3
+            if group != self.group:  # a program that knows about languages is not told when the person adds one
+                self.group = group
+                d._update_keymap(d.display.info.min_keycode, d.display.info.max_keycode - d.display.info.min_keycode + 1)
+            level = (4 if e.state & X.Mod5Mask else 0) + 2 * min(group, 1)
+            base = d.keycode_to_keysym(e.detail, level) or d.keycode_to_keysym(e.detail, 0)
+            sym = d.keycode_to_keysym(e.detail, level + 1) or base if e.state & X.ShiftMask else base
+            if e.state & X.Mod2Mask and 0xff95 <= base <= 0xff9f:  # the block of numbers
+                sym = d.keycode_to_keysym(e.detail, 1)
+            t, m = self.text_, self.mark
+            if e.state & X.ControlMask:
+                what = {0x76: "v", 0x7f6: "v", 0x61: "a", 0x7e1: "a", 0x75: "u", 0x7e8: "u"}.get(d.keycode_to_keysym(e.detail, 0))
+                if what == "v":
+                    self.win.convert_selection(d.intern_atom("CLIPBOARD"), d.intern_atom("UTF8_STRING"), d.intern_atom("CLAUDEDIVE"), e.time)
+                elif what == "u":
+                    self.text = ""
+                return
+            name = {0xff0d: "enter", 0xff8d: "enter", 0xff52: "up", 0xff54: "down", 0xff09: "tab", 0xff1b: "escape"}.get(sym)
+            if name:
+                self.keys.append(name)
+            elif sym == 0xff08 and m:
+                self.text_, self.mark = t[:m - 1] + t[m:], m - 1
+            elif sym == 0xffff:
+                self.text_ = t[:m] + t[m + 1:]
+            elif sym in (0xff51, 0xff53, 0xff50, 0xff57):
+                self.mark = {0xff51: max(0, m - 1), 0xff53: min(len(t), m + 1), 0xff50: 0, 0xff57: len(t)}[sym]
+            elif sym in MARKS:
+                self.dead += MARKS[sym]
+            elif c := letter(sym):
+                c = c.upper() if e.state & X.LockMask and not e.state & X.ShiftMask else c.lower() if e.state & X.LockMask else c
+                one, self.dead = unicodedata.normalize("NFC", c + self.dead), ""
+                self.put_in(one if len(one) == 1 else c)
+
+        def pasted(self, e) -> None:
+            if e.property == X.NONE:
+                return
+            got = self.win.get_full_property(e.property, X.AnyPropertyType)
+            self.win.delete_property(e.property)
+            if got and got.format == 8:
+                self.put_in(got.value.decode("utf-8", "ignore") if isinstance(got.value, bytes) else str(got.value))
+
+        def show_text(self, on: bool) -> None:
+            pass
+
+        def close(self) -> None:
+            mine = self.has()
+            if mine and self.before not in (None, X.NONE, X.PointerRoot):  # the person goes on typing where they were
+                try:
+                    self.before.set_input_focus(X.RevertToPointerRoot, X.CurrentTime, onerror=lambda *a: None)
+                except Exception:  # noqa: BLE001 - it is gone meanwhile
+                    pass
+            super().close()
 
 
 def put(self, rgb: np.ndarray, alpha: np.ndarray, x: int, y: int, opacity: float = 1.0) -> None:

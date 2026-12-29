@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import queue
 import subprocess
 import sys
@@ -124,16 +125,19 @@ class Watch:
 def hold(live, until: float) -> None:
     HELD[0] = live.keep["limit_held"] = until
     live.save()
-    live.halt()
-    __import__("hidden").stop()
-    live.unwatch()
-    if live.links:
-        live.links.stop()
-    if live.maker and live.maker.p:
-        live.maker.p.kill()
-        live.maker.p = None
-    if live.brain:
-        live.brain.stop()
+    if rest := getattr(live, "rest", None):  # Linux and Mac: the jobs are in one list
+        rest()
+    else:
+        live.halt()
+        __import__("hidden").stop()
+        live.unwatch()
+        if live.links:
+            live.links.stop()
+        if live.maker and live.maker.p:
+            live.maker.p.kill()
+            live.maker.p = None
+        if live.brain:
+            live.brain.stop()
     live.answer(say(f"Σταμάτησα. Κρατάω ό,τι έμεινε ως τις {clock(until)}. Για να συνεχίσω: /όρια συνέχισε\nΌσα ανοίγουν στα δικά τους παράθυρα του Claude Code δεν τα σταμάτησα.",
                     f"I stopped. What is left is saved until {clock(until)}. To go on: /usage continue\nWork in Claude Code's own windows was not stopped."), hold=16)
 
@@ -175,11 +179,14 @@ class Gauge:
         from PIL import ImageFont
         self.k, self.still, self.o, self.level, self.over = k, still, None, 0.0, ""
         self.last, self.base, self.rim, self.shape = None, None, [], None
-        self.layer = fx.Layer(round((W + 2 * E) * k), round((H + 2 * E) * k))
-        self.layer.clicks = True
-        u = s.u
-        u.SetWindowLongW(self.layer.win, -20, u.GetWindowLongW(self.layer.win, -20) & ~0x20)
-        u.SetWindowLongW(self.layer.win, -16, u.GetWindowLongW(self.layer.win, -16) | 0x100)
+        size = round((W + 2 * E) * k), round((H + 2 * E) * k)
+        if os.name == "nt":
+            self.layer, u = fx.Layer(*size), s.u
+            self.layer.clicks = True
+            u.SetWindowLongW(self.layer.win, -20, u.GetWindowLongW(self.layer.win, -20) & ~0x20)
+            u.SetWindowLongW(self.layer.win, -16, u.GetWindowLongW(self.layer.win, -16) | 0x100)
+        else:
+            self.layer = fx.Layer(*size, (E * k, E * k, W * k, H * k))
 
         def font(size, bold=False):
             try:

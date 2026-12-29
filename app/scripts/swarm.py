@@ -22,7 +22,7 @@ class Swarm:
     def __init__(self):
         self.lock = threading.Lock()
         try:
-            self.p = s.tie(subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "show"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, encoding="utf-8", creationflags=0x08000000))
+            self.p = s.tie(subprocess.Popen([sys.executable, *(s.SHOW("swarm") if hasattr(s, "SHOW") else [str(Path(__file__).resolve()), "show"])], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, encoding="utf-8", creationflags=0x08000000))
         except OSError:
             self.p = None
 

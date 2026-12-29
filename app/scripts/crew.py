@@ -122,7 +122,7 @@ class Stage:
     def __init__(self, title: str, names: list[str]):
         self.lock = threading.Lock()
         try:
-            self.p = s.tie(subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "show"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, encoding="utf-8", creationflags=0x08000000))
+            self.p = s.tie(subprocess.Popen([sys.executable, *(s.SHOW("crew") if hasattr(s, "SHOW") else [str(Path(__file__).resolve()), "show"])], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, encoding="utf-8", creationflags=0x08000000))
         except OSError:
             self.p = None
         self.send({"title": title, "names": names})
@@ -225,10 +225,10 @@ class Card:
 
     def hurry(self, im, now: float) -> None:
         """A joke, not a speed: the creature that is the boss walks in and cracks a whip in the air. Nobody is touched; everybody jumps."""
-        import button
+        import crab
         import fx
         from look import DARK, INK
-        from menu import CLAY
+        from crab import SKIN as CLAY
         from PIL import ImageDraw
         d, z, t = ImageDraw.Draw(im), self.k * 2, now - self.whip
         come = fx.glide(t / .35) * (1 - fx.glide((t - GAG + .4) / .4))
@@ -248,7 +248,7 @@ class Card:
         d.line(pts[:6], fill=(122, 78, 48), width=round(4.6 * z), joint="curve")
         for i in range(5, 29):
             d.line([pts[i], pts[i + 1]], fill=(186, 134, 84), width=max(1, round((3.2 - 2.2 * i / 29) * z)))
-        button.creature(d, x * z, y * z, 1.5 * z, CLAY, DARK, t % 1.2 < .6, now, 0, .3, False)
+        crab.creature(d, x * z, y * z, 1.5 * z, CLAY, DARK, t % 1.2 < .6, now, 0, .3, False)
         d.rectangle(((x - 11) * z, (y - 15) * z, (x + 11) * z, (y - 12.5) * z), fill=(150, 104, 66))  # the hat of a boss
         d.rectangle(((x - 6.5) * z, (y - 22) * z, (x + 6.5) * z, (y - 14) * z), fill=(150, 104, 66))
         for hit in CRACKS:
@@ -263,7 +263,7 @@ class Card:
                 self.tip = None
 
     def frame(self, now: float, born: float):
-        import button
+        import crab
         import fx
         from look import DARK, INK, LINE, SOFT
         from PIL import Image, ImageChops, ImageDraw, ImageFilter
@@ -302,7 +302,7 @@ class Card:
             x, y2 = x + (tx - x) * meet, y + (ty - y) * meet - jump
             team.append((x * z, y2 * z, (1.15 + .75 * meet) * z, skin, busy or 0 < meet < 1, now * (2.6 if CRACKS[0] < run < 6 else 1) + i))
         for x, y, big, skin, walks, t in team:  # last, so no line runs over them
-            button.creature(d, x, y, big, skin, DARK, walks, t, 0, .3, self.still)
+            crab.creature(d, x, y, big, skin, DARK, walks, t, 0, .3, self.still)
         if now - self.whip < GAG and not self.still:
             self.hurry(im, now)
         if self.end and self.name:

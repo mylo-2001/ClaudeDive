@@ -15,6 +15,10 @@ for line in sys.stdin:
         s=json.dumps(o)
     elif 'You make what the person asks' in rules: time.sleep(1.5); open('index.html','w').write('<h1>Cafe</h1>'); s='I made a small page. Open index.html.'
     elif 'one picture of a window' in rules: s='PICTURE SEEN' if pic else 'NO PICTURE'
+    elif 'You work in ONE open window' in rules:
+        n=lambda k,w: next((json.loads(l)['n'] for l in t.splitlines() if l.startswith('{"n"') and json.loads(l)['kind']==k and json.loads(l)['name'].startswith(w)),0)
+        s=json.dumps({'done':'The name is in. '+t.split('last steps:')[1].split('<window>')[0].strip().replace('\n','; ')} if 'last steps:' in t else {'say':'Writing the name','do':[{'write':n('field','Name'),'text':'Maria','replace':True},{'press':n('button','Send')}]})
+    elif 'You keep your eyes on the screen' in rules: s=json.dumps({'see':'a form with a name' if pic else 'nothing','say':'Write the name first.' if 'You said last' not in t else ''})
     elif 'one plan' in rules: s=json.dumps({"files":re.findall(r'[\w-]+\.mp4',t)[:1],"from":0,"to":0,"shape":"tall","speed":1,"sound":"same","even":False,"gif":False})
     elif 'You work with files' in rules: s='FILES: '+','.join(sorted(os.listdir('.')))
     else: time.sleep(1); s='The Moon is about 384,400 km away.'

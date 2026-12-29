@@ -1,7 +1,7 @@
 # ClaudeDive on macOS or Linux: a job for Claude Code
 
 ClaudeDive is written for Windows. This page is a task for the Claude Code of the person who wants it on another system.
-There is a first version for both already: `app/scripts/unix.py` (window and terminal), `unix_setup.py` (installer), `veil.py` and `waves.py` (effects), `backends/` (looking at a window). Start from it. On Linux it was tested in a Debian container with X11, not on Wayland. On a Mac nobody has tried it yet. Say so to the person at the start, and say what works at the end.
+There is a first version for both already: `app/scripts/unix.py` (window and terminal), `unix_setup.py` (installer), `veil.py`, `waves.py` and `shows.py` (effects), `field.py` (the small field and questions), `shown.py` (the 97% warning and `/replay`), `backends/` (looking at a window), `hands.py` (working in a window), `ear.py` (voice), `mate.py` (the creature), `deck.py` (the commands of Windows) and `talks.py` (`/meeting`, `/live`). Start from it. On Linux it was tested in a Debian container with X11, not on Wayland. On a Mac it was tried only on the test computers of GitHub. Say so to the person at the start, and say what works at the end.
 
 ## Before you write anything
 0. Run `python3 setup-check.py`: it shows the system, the session type and what is missing. It only reads.

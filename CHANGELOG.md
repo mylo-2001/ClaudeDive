@@ -1,5 +1,25 @@
 # Changes
 
+## 1.1.0
+
+**New on Linux and Mac**
+- **The creature lives on your desktop.** Drag it where you want. Press it and say one sentence: it shows what it heard and starts after two seconds, unless you press it again. A right click opens the large window, hides it or closes it. Without a place of its own it strolls along the edge; `/pet sit` and `/pet walk` decide.
+- **It starts without a window.** Press the creature and a small field opens beside it, with the list of commands behind `/`. Questions with yes and no come there too. `/window`, or `claudedive window`, opens the large one.
+- **It listens.** One sentence each time you press the microphone or the creature. Your voice becomes text on your own computer. The first time it downloads the speech model, after it asks. Not on Macs with an Intel processor, where the speech parts are not offered ready-made.
+- **It works in your programs.** `/do` and a wish: you choose the window, and it writes in its fields and presses its buttons while the mouse stays yours. It asks before it sends, deletes or replaces something. It never pays, and never fills in a password, a code or a card number.
+- **`/live`** watches one window while you work and helps when something goes wrong or you need the next step.
+- **The commands of Windows:** `/tv`, `/home`, `/team` with its creatures, `/meeting`, `/recipes`, `/model`, `/effort`, `/usage`, `/local`, `/openrouter`, `/create`, `/download`, `/history`, and your own skills by name. All are in the list that opens with `/`.
+- **You see what it does.** Its own pointer goes to each button before it presses it. After `/look` and during `/live` it circles the place it means. A porthole shows the hidden browser at work. `/replay` plays the last 30 seconds of work in a program, kept only in memory and only while looking at windows is allowed.
+- **The warning at 97%** of a limit of your plan, with "Stop" and "Go on".
+- Keys and addresses are kept only in the key store of your system. Without one they are not kept.
+
+**Corrected on all systems**
+- In a window that shows a web page, `/do` on Linux and Mac asks before every step, because strangers write what stands there. Browsers and terminals stay closed to it.
+
+**Not there yet on Linux and Mac:** `/hidden`, `/tidy`, `/computer`, `/mcp`, `/plan`, Office files that are open, undo, and listening all the time.
+
+**Tests:** installed and used on a fresh Linux and a fresh Mac computer of GitHub, with a stand-in for Claude. `/tv` (with a pretend TV), `/meeting` and `/live` were tried on Linux only.
+
 ## 1.0.2
 
 **Corrected: buttons that were pressed without a question**

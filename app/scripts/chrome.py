@@ -441,7 +441,8 @@ class Chrome:
         self.call("Input.insertText", self.page, text=text)
 
     def close(self) -> None:
-        threading.Thread(target=lambda: (self.filter.shutdown(), self.filter.server_close()), daemon=True).start()
+        if f := getattr(self, "filter", None):  # a window of ours has none
+            threading.Thread(target=lambda: (f.shutdown(), f.server_close()), daemon=True).start()
         if not self.gone:
             try:
                 self.call("Browser.close", wait=3)

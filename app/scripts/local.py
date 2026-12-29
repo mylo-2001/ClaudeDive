@@ -187,7 +187,7 @@ def shelf() -> list[list[str]]:
 def ask_key(live, where: str) -> bool:
     """Opens the small window for the key; it saves it by itself, here comes only that it did."""
     turn = live.turn
-    live.answer(say("Βάλε το κλειδί στο μικρό παράθυρο. Μένει μόνο στα Windows σου.", "Put the key in the small window. It stays only in your Windows."), hold=8)
+    live.answer(say("Βάλε το κλειδί στο μικρό παράθυρο. Μένει μόνο σε αυτόν τον υπολογιστή.", "Put the key in the small window. It stays only on this computer."), hold=8)
     return __import__("keys").window(where, lambda: turn == live.turn)
 
 

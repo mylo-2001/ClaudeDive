@@ -4,6 +4,7 @@ text is shown before every run, and while it runs the steps that remember, send,
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -201,7 +202,7 @@ def add(live, f: Path | None) -> None:
 def go(live, name: str, what: str, turn: int) -> None:
     if not live.brain:
         raise s.Stop("only with --brain")
-    if not live.sure("recipe", f"{name}\n{what}\n" + say("Την έγραψε άλλος. Να την κάνω τώρα; Κουνάς το ποντίκι και σταματάω.", "Somebody else wrote it. Shall I do it now? Move the mouse and I stop."), say("συνταγή από άλλον", "a recipe from somebody else")):
+    if not live.sure("recipe", f"{name}\n{what}\n" + (say("Την έγραψε άλλος. Να την κάνω τώρα; Κουνάς το ποντίκι και σταματάω.", "Somebody else wrote it. Shall I do it now? Move the mouse and I stop.") if os.name == "nt" else say("Την έγραψε άλλος. Να την κάνω τώρα; Διαλέγεις εσύ το παράθυρο, και σε ρωτάω πριν από κάθε βήμα.", "Somebody else wrote it. Shall I do it now? You choose the window, and I ask you before every step.")), say("συνταγή από άλλον", "a recipe from somebody else")):
         raise s.Stop(say("Εντάξει, δεν την έκανα", "All right, not done"))
     live.brain.closed, live.brain.let = f"{name}\n{what}", set()
     try:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import math
+import os
 import random
 import time
 from ctypes import wintypes as w
@@ -14,11 +15,17 @@ import crab
 import fx
 import lang
 from look import DARK, HIGH, INK, LINE, LIT, LOW
-from monitors import areas
+
+if os.name == "nt":
+    from monitors import areas
+else:
+    from veil import areas
 
 say = lang.say
 ITEMS = (("today", say("Κρύψου για σήμερα", "Hide for today"), "sleep"), ("away", say("Κρύψου μέχρι να σε φωνάξω", "Hide until I call you"), "love"), ("quit", say("Κλείσε το ClaudeDive", "Close ClaudeDive"), "oops"))
 WARM, EMBER = (178, 78, 46), (120, 46, 24)  # the water of the one that ends the program
+if os.name != "nt":  # there a click on it listens, so the menu opens the window for writing
+    ITEMS = (("open", say("Άνοιξε να γράψω", "Open, I want to write"), "happy"), *ITEMS)
 H, GAP, EDGE = 46, 9, 26  # units of 96 dpi; EDGE: room for shadow and splash
 
 
@@ -35,7 +42,7 @@ class Petals:
         try:
             self.font = ImageFont.truetype("seguisb.ttf", round(15 * k))
         except OSError:
-            self.font = ImageFont.load_default(round(15 * k))
+            self.font = ImageFont.truetype(fx.FONT, round(15 * k)) if os.name != "nt" else ImageFont.load_default(round(15 * k))
         self.W = round(max(self.font.getlength(t) for _, t, _ in ITEMS) / k) + 74
         self.wide, self.high = round((self.W + 2 * EDGE) * k), round((len(ITEMS) * (H + GAP) + 2 * EDGE + 26) * k)
         x, y = mouth
@@ -51,6 +58,9 @@ class Petals:
         self.layer = None if screenless else self.open()
 
     def open(self):
+        if os.name != "nt":
+            self.far = 0.0
+            return fx.Layer(self.wide, self.high, (0, 0, self.wide, self.high))
         u = ctypes.windll.user32
         layer = fx.Layer(self.wide, self.high)
         layer.clicks = True
@@ -78,7 +88,33 @@ class Petals:
         if not self.end:
             self.got, self.end = what, time.time()
 
+    def there(self) -> str:
+        """Linux and Mac: step() with the mouse alone. It closes when the mouse goes away from it."""
+        now, p = time.time(), fx.cursor()
+        self.layer.pump()
+        if (p.x, p.y) != self.point and self.point:
+            self.at = self.over(p.x, p.y)
+        self.point = p.x, p.y
+        for kind, x, y in self.layer.events:
+            if kind == "down" and not self.end:
+                hit = self.over(self.x + x, self.y + y)
+                self.choose(ITEMS[hit][0] if hit >= 0 else "none")
+        self.layer.events.clear()
+        near = self.x - 40 * self.k < p.x < self.x + self.wide + 40 * self.k and self.y - 60 * self.k < p.y < self.y + self.high + 90 * self.k
+        self.far = 0.0 if near else self.far or now
+        if self.far and now - self.far > .7:
+            self.choose("none")
+        r, g, b, a = self.frame(now).split()
+        self.layer.raw(Image.merge("RGBA", (b, g, r, a)).tobytes(), self.x, self.y, .92 if fx.GLASS else 1.0)
+        if self.end and now - self.end > (0 if self.still else .42):
+            self.layer.close()
+            self.layer = None
+            return self.got
+        return ""
+
     def step(self) -> str:
+        if os.name != "nt":
+            return self.there()
         u, now, p, msg = ctypes.windll.user32, time.time(), w.POINT(), w.MSG()
         u.GetCursorPos(ctypes.byref(p))
         while u.PeekMessageW(ctypes.byref(msg), self.layer.win, 0, 0, 1):

@@ -4,7 +4,7 @@
 
 **Say or type what you want. Your own Claude does it on your computer.**
 
-<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v1.0.2"><img src="https://img.shields.io/badge/version-1.0.2-8250df" alt="Version 1.0.2"></a>
+<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/version-1.1.0-8250df" alt="Version 1.1.0"></a>
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-1f6feb" alt="Windows 10 | 11">
 <img src="https://img.shields.io/badge/Linux%20%7C%20Mac-first%20version-d29922" alt="Linux and Mac: first version">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043" alt="MIT"></a>
@@ -351,14 +351,20 @@ You accept the terms of each app yourself. In the permissions of ClaudeDive each
 
 | | Windows 10 and 11 | Linux | Mac |
 |---|---|---|---|
-| **State** | Runs. Built and tested on Windows 11 | New. Tested on Debian with X11, in a container. Not yet on Wayland or on many real computers | New. Installer and command were tried on a Mac of GitHub, with a stand-in for Claude. Nobody has used it on a Mac of their own yet |
-| **Look** | On your desktop: button, drop, creature | A terminal window, and the `claudedive` command | A window of water and glass |
+| **State** | Runs. Built and tested on Windows 11 | New. Tested on Debian with X11, in a container. Not yet on Wayland or on many real computers | New. Installed and used on a Mac of GitHub, with a stand-in for Claude. Nobody has told us yet how it runs on a Mac of their own |
+| **Look** | On your desktop: button, drop, creature | The creature on your desktop, a terminal window, and the `claudedive` command | The creature on your desktop, and a window of water and glass |
 | **Questions, sites, files, video** | ✅ | ✅ | ✅ |
 | **Step by step jobs on web pages** | ✅ | ✅ | 🟡 |
-| **Routines, `/battle`, dive, drop, creature** | ✅ | ✅ | 🟡 |
-| **Looks at a window you choose** | ✅ | ✅ one picture when you ask | 🟡 one picture when you ask |
-| **Listens to your voice** | ✅ | ⏳ next, for now you type | ⏳ next, for now you type |
-| **Presses and types in your programs** | ✅ | ⏳ after the voice | ⏳ after the voice |
+| **Creature, drop, dive** | ✅ | ✅ | ✅ |
+| **Small field with the `/` list, own pointer, circles, porthole, `/replay`, warning at 97%** | ✅ | ✅ | ✅ |
+| **Routines, `/battle`** | ✅ | ✅ | 🟡 |
+| **Looks at a window you choose** | ✅ | ✅ | ✅ |
+| **`/live`: watches while you work** | ✅ the whole screen | ✅ one window | 🟡 one window |
+| **Listens to your voice** | ✅ always, or when you press | ✅ one sentence when you press | ✅ one sentence when you press. Only Macs with Apple silicon: for Intel there are no ready speech parts |
+| **Presses and types in your programs** | ✅ everywhere | ✅ in one window you choose, through its buttons and fields | ✅ in one window you choose, through its buttons and fields |
+| **`/tv`, `/home`, `/team`, `/recipes`, `/model`, `/effort`, `/usage`, `/local`, `/openrouter`, your skills** | ✅ | ✅ | 🟡 |
+| **`/meeting`** | ✅ you and the others | ✅ you and the others | 🟡 only your microphone |
+| **`/hidden`, `/tidy`, `/computer`, `/mcp`, `/plan`, Excel and Office, undo** | ✅ | ⏳ | ⏳ |
 | **Camera program** | Photo Booth Pro | Snapshot or Cheese | Photo Booth |
 
 **Whichever system you download it on, it looks first at what your computer needs.** The check only reads:

@@ -3,12 +3,15 @@
     waves.py buddy                    lines from stdin: {"mood": "work|done|listen|stop"}; it leaves when stdin ends"""
 from __future__ import annotations
 
+import base64
 import json
 import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
+
+import lang
 
 HERE = Path(__file__).resolve().parent
 
@@ -17,7 +20,8 @@ class Waves:
     """For the window: what happens is told here, and the pictures follow. Without a screen that can show them nothing happens."""
 
     def __init__(self, on: bool):
-        self.on, self.drop, self.pal, self.lock = on and self.can(), None, None, threading.Lock()
+        self.on, self.drop, self.pal, self.mate, self.lock = on and self.can(), None, None, None, threading.Lock()
+        self.arrow, self.arrived, self.drawn = None, threading.Event(), None
 
     @staticmethod
     def can() -> bool:
@@ -35,6 +39,88 @@ class Waves:
             p.stdin.flush()
         except (OSError, ValueError):
             pass
+
+    def stay(self, place: list | None, heard) -> None:
+        """The creature on the desktop: it stays, and heard(x) gets what the mouse does to it."""
+        if not self.on or self.here():
+            return
+        p = subprocess.Popen([sys.executable, "mate.py", *([json.dumps(place)] if place else [])], cwd=HERE, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", start_new_session=True)
+        self.mate = p
+
+        def read() -> None:
+            for line in p.stdout:
+                try:
+                    x = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(x, dict):
+                    heard(x)
+        threading.Thread(target=read, daemon=True).start()
+
+    def here(self) -> bool:
+        return bool(self.mate and self.mate.poll() is None)
+
+    def pet(self, **x) -> None:
+        if self.here():
+            self.say(self.mate, x)
+
+    def leave(self) -> None:
+        p, self.mate = self.mate, None
+        try:
+            p and p.stdin.close()
+        except (OSError, ValueError):
+            pass
+
+    def show(self, what: str, heard=None):
+        """One of shows.py; heard(line) gets what it answers."""
+        p = subprocess.Popen([sys.executable, "shows.py", what], cwd=HERE, stdin=subprocess.PIPE, stdout=subprocess.PIPE if heard or what == "gauge" else subprocess.DEVNULL, stderr=subprocess.DEVNULL, encoding="utf-8", start_new_session=True)
+        if heard:
+            threading.Thread(target=lambda: [heard(x.strip()) for x in p.stdout], daemon=True).start()
+        return p
+
+    @staticmethod
+    def shut(p) -> None:
+        try:
+            p and p.stdin.close()
+        except (OSError, ValueError):
+            pass
+
+    def point(self, x: float, y: float) -> None:
+        """Our own pointer goes there. Comes back when it has arrived."""
+        if not self.on:
+            return
+        first = not self.arrow or self.arrow.poll() is not None
+        if first:
+            self.arrow = self.show("arrow", lambda line: self.arrived.set())
+        self.arrived.clear()
+        self.say(self.arrow, {"at": [x, y]})
+        self.arrived.wait(2.5 if first else .8)
+
+    def lift(self) -> None:
+        """The work with the pointer is over."""
+        p, self.arrow = self.arrow, None
+        self.shut(p)
+
+    def mark(self, marks: list[dict], long: float) -> None:
+        """Circles and arrows drawn by hand; new ones take the place of the old ones."""
+        self.shut(self.drawn)
+        self.drawn = None
+        if self.on and marks:
+            self.drawn = self.show("marks")
+            self.say(self.drawn, {"marks": marks, "for": long})
+
+    def hole(self):
+        """The porthole of a job in the hidden browser: tell(what, at, picture), and tell(mood=...) at its end."""
+        if not self.on:
+            return None
+        p = self.show("hole")
+
+        def tell(what: str = "", at=None, picture: bytes | None = None, mood: str = "") -> None:
+            what = what or (lang.say("Έτοιμο", "Done") if mood == "done" else lang.say("Σταμάτησε", "Stopped") if mood else "")
+            self.say(p, {**({"say": " ".join(what.split())[:90]} if what else {}), **({"at": [round(at[0]), round(at[1])]} if at else {}), **({"pic": base64.b64encode(picture).decode()} if picture else {}), **({"mood": mood} if mood else {})})
+            if mood:
+                self.shut(p)
+        return tell
 
     def dive(self, word: str = "") -> None:
         if self.on:
@@ -55,10 +141,11 @@ class Waves:
                 return
             if not self.drop or self.drop.poll() is not None:
                 self.drop = self.run("fx.py", "companion")
-            if not self.pal or self.pal.poll() is not None:
+            self.pet(mood="work")
+            if not self.here() and (not self.pal or self.pal.poll() is not None):
                 self.pal = self.run("waves.py", "buddy")
             self.say(self.drop, {"say": now[:60], "mood": "work"})
-            self.say(self.pal, {"mood": "work"})
+            self.pal and self.say(self.pal, {"mood": "work"})
 
     def rest(self, mood: str = "done", now: str = "", text: str = "") -> None:
         """Nothing is being done any more."""
@@ -67,6 +154,7 @@ class Waves:
         for p in (drop, pal):
             if p:
                 self.say(p, {"say": now[:60], "mood": mood})
+        self.pet(mood=mood)
         if self.on and text:
             p = self.run("waves.py", "card")
             self.say(p, {"text": text})
@@ -82,6 +170,9 @@ class Waves:
 
     def off(self) -> None:
         self.rest("stop")
+        self.leave()
+        self.lift()
+        self.mark([], 0)
         self.on = False
 
 
@@ -141,6 +232,40 @@ def card() -> None:
     one.show()
 
 
+def stand_in() -> None:
+    """The files that draw on Windows find here what they ask of it."""
+    from types import SimpleNamespace
+
+    from PIL import ImageFont
+
+    import deck
+    import veil
+    from rules import Stop, hush, plain
+
+    def cursor(ref) -> None:
+        p = veil.cursor()
+        ref._obj.x, ref._obj.y = p.x, p.y
+
+    def nothing(*a) -> int:
+        return 0
+    u = SimpleNamespace(GetDpiForSystem=lambda: 96 * veil.scale(), GetCursorPos=cursor, IsWindow=nothing, IsIconic=nothing, WindowFromPoint=nothing, GetAncestor=nothing)
+    deck.module("screen", Stop=Stop, plain=plain, hush=hush, tie=lambda p: p, STATE=Path(), KEYLIKE=None, u=u)
+    deck.module("coder", NAME="claude")
+    deck.module("files")
+    deck.module("brain", MODELS={}, EFFORT="")
+    sys.modules["button"] = __import__("crab")  # the creature is drawn there
+    import card
+    import fx
+    card.work_area, real = veil.work_area, ImageFont.truetype
+    ImageFont.truetype = lambda font, *a, **k: real(fx.FONT if str(font).startswith("segoe") or str(font) == "seguisb.ttf" else font, *a, **k)
+
+
+def team(what: str) -> None:
+    """The card and the drops of the helpers."""
+    stand_in()
+    __import__(what).show()
+
+
 if __name__ == "__main__":
     sys.stdin.reconfigure(encoding="utf-8")
     what = sys.argv[1] if len(sys.argv) > 1 else ""
@@ -149,4 +274,4 @@ if __name__ == "__main__":
         if what == "mouse":
             print(*veil.cursor())
         raise SystemExit(not veil.ready())
-    {"card": card, "buddy": buddy}[what]()
+    {"card": card, "buddy": buddy, "crew": lambda: team("crew"), "swarm": lambda: team("swarm")}[what]()

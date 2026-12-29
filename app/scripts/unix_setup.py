@@ -17,10 +17,11 @@ from pathlib import Path
 HERE, MAC = Path(__file__).resolve().parent, sys.platform == "darwin"
 sys.path.insert(0, str(HERE))
 import chrome  # noqa: E402
+import ear  # noqa: E402
 import lang  # noqa: E402
 
 say, HOME = lang.say, Path.home()
-VERSION = "1.0.2"
+VERSION = "1.1.0"
 PLACE = HOME / ".local" / "share" / "claudedive"
 WORD = HOME / ".local" / "bin" / "claudedive"
 ENTRY = HOME / ".local" / "share" / "applications" / "claudedive.desktop"
@@ -28,7 +29,9 @@ ICONS = HOME / ".local" / "share" / "icons" / "hicolor"
 MACAPP = HOME / "Applications" / "ClaudeDive.app"
 DATA = HOME / ("Library/Application Support/ClaudeDive" if MAC else ".local/share/claudedive-data")
 MARK = "# made by the installer of ClaudeDive"
-NEEDS = ["pillow==12.3.0", "numpy==2.4.3", "opencv-python-headless==5.0.0.93"] + (["pyobjc-framework-Quartz==13.1", "pyobjc-framework-ScreenCaptureKit==13.1", "pyobjc-framework-ApplicationServices==13.1"] if MAC else ["python-xlib==0.33"])
+NEEDS = ["pillow==12.3.0", "numpy==2.4.3", "opencv-python-headless==5.0.0.93"] + (["pyobjc-framework-Quartz==13.1", "pyobjc-framework-ScreenCaptureKit==13.1", "pyobjc-framework-ApplicationServices==13.1"] if MAC else ["python-xlib==0.33", "jeepney==0.9.0"])
+if (DATA / "speech" / "small.bin").is_file():  # they speak to it: an update brings these parts too
+    NEEDS += ear.PARTS
 
 
 def out(*order: str) -> str:
@@ -123,11 +126,11 @@ def install() -> int:
         old = PLACE.with_name(".claudedive-old")
         shutil.rmtree(old, ignore_errors=True)
         if PLACE.exists():
-            PLACE.rename(old)
+            shutil.move(PLACE, old)  # copies where a rename is not possible
         try:
             new.rename(PLACE)
         except OSError:
-            old.exists() and old.rename(PLACE)
+            old.exists() and not PLACE.exists() and shutil.move(old, PLACE)
             raise
         shutil.rmtree(old, ignore_errors=True)
     finally:
@@ -156,7 +159,8 @@ def icon() -> None:
         (c / "Resources").mkdir(exist_ok=True)
         shutil.copyfile(art / "claudedive.icns", c / "Resources" / "claudedive.icns")
         (c / "Info.plist").write_bytes(plistlib.dumps({"CFBundleName": "ClaudeDive", "CFBundleIdentifier": "io.github.mylo-2001.claudedive", "CFBundleExecutable": "ClaudeDive", "CFBundleIconFile": "claudedive", "CFBundlePackageType": "APPL",
-                                                       "CFBundleShortVersionString": VERSION, "CFBundleVersion": VERSION, "LSMinimumSystemVersion": "14.0", "NSHighResolutionCapable": True}))
+                                                       "CFBundleShortVersionString": VERSION, "CFBundleVersion": VERSION, "LSMinimumSystemVersion": "14.0", "NSHighResolutionCapable": True,
+                                                       "NSMicrophoneUsageDescription": say("Ακούω μία πρόταση όταν πατάς το κουμπί. Η φωνή σου δεν φεύγει από τον υπολογιστή.", "I listen to one sentence when you press the button. Your voice does not leave the computer.")}))
         put(c / "MacOS" / "ClaudeDive", f"#!/bin/sh\n{MARK}\nexec {shlex.quote(str(WORD))}\n", 0o755)
         return
     for n in (48, 128, 256, 512):
@@ -197,6 +201,7 @@ def remove() -> int:
         ENTRY.unlink()
         for n in (48, 128, 256, 512):
             (ICONS / f"{n}x{n}" / "apps" / "claudedive.png").unlink(missing_ok=True)
+    shutil.rmtree(DATA / "speech", ignore_errors=True)  # the model can be fetched again; the jobs stay
     if (PLACE / "app" / "scripts" / "unix_setup.py").is_file():
         shutil.rmtree(PLACE)
     print("  ✓ " + say("Αφαιρέθηκε.", "It is gone."))

@@ -34,6 +34,9 @@ class Over(Exception):
     """The person stopped it, or it took too long."""
 
 
+HEARD = [lambda x: None]  # Linux and Mac: the limits of the plan listen to every answer
+
+
 class Talk:
     """One conversation with a Claude that can only answer. p: the process with stream-json on both ends."""
 
@@ -61,6 +64,8 @@ class Talk:
                 x = json.loads(line)
             except ValueError:
                 continue
+            if isinstance(x, dict):
+                HEARD[0](x)
             self.saw(x)
             if x.get("type") == "result":
                 if x.get("is_error"):

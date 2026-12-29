@@ -11,6 +11,7 @@ out, t0 = Path(sys.argv[1]), time.time()
 sys.path.insert(0, str(Path.home() / ".local/share/claudedive/app/scripts"))
 sys.argv = [sys.argv[0]]
 import unix  # noqa: E402
+unix.WORDS[:] = ["window"]  # with its large window from the start
 
 WHAT = """JSON.stringify({look:document.body.className,title:(document.querySelector('h1,h2')||{}).innerText,field:!!document.getElementById('text').placeholder,
  commands:document.querySelectorAll('#dock button').length,color:getComputedStyle(document.body).backgroundColor,wide:innerWidth,high:innerHeight,side:document.documentElement.scrollWidth-innerWidth})"""

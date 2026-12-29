@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 import fx
 import monitors
 import screen as s
+from crab import creature, dots  # noqa: F401 - others take them from here
 
 u = ctypes.windll.user32
 CLAY, DEEP = (217, 119, 87), (186, 82, 50)  # the creature and the edge; the colour that rises under the mouse
@@ -23,34 +24,6 @@ ON, ON_DEEP = look.PANEL[6] if look.NOW["set"] != "night" else (92, 82, 196), lo
 WHITE = (255, 255, 255, 255)
 HAND = 32649
 GREEK = lang.GREEK
-
-
-def creature(d, cx, cy, z, body, hole, on, now, warm, seen, still) -> None:
-    """The Claude Code creature, from the rectangles of its SVG (24 x 24 units, z pixels each), so every part can move."""
-    step = 0 if still else now * 9
-    hop = 0 if still else (1.6 * warm * abs(math.sin(now * 8)) if not on else 1.5 * min(1, seen * 1.5))
-    shut = not still and now % 4.3 < 0.13
-
-    def box(x1, y1, x2, y2, fill):
-        d.rectangle((cx + (x1 - 12) * z, cy + (y1 - 12.5 - hop) * z, cx + (x2 - 12) * z - 1, cy + (y2 - 12.5 - hop) * z - 1), fill=fill)
-    wave = 1.6 * min(1, seen * 1.5) * math.sin(step * 1.3) if on else 0
-    box(0, 10.95 - wave, 3.1, 14.05 - wave, body)
-    box(20.9, 10.95 + wave, 24, 14.05 + wave, body)
-    box(3, 5, 21, 17.1, body)
-    for i, x in enumerate((4.5, 7.5, 15, 18)):  # legs: they walk while it listens
-        up = 1.3 * max(0, math.sin(step + i * math.pi / 2 * 3)) if on and not still else 0
-        box(x, 17, x + 1.5, 20 - up, body)
-    for x in (6, 16.5):
-        box(x - 0.2, 9.2 if shut else 7.9, x + 1.8, 9.9 if shut else 10.95, (*hole, 255))
-
-
-def dots(d, x, y, z, seen, now, still, fill) -> None:
-    """Three dots that stretch with the voice; z pixels for one unit."""
-    q = 1.7 * z
-    for i in (-1, 0, 1):
-        wave = 0 if still else 0.5 + 0.5 * math.sin(now * 4 - i * 1.1)
-        tall = q + q * 0.4 * wave + min(0.75, seen * 1.5) * (1 if i == 0 else 0.7) * 9 * z
-        d.rounded_rectangle((x + i * q * 3.2 - q, y - tall, x + i * q * 3.2 + q, y + tall), q, fill=fill)
 
 
 class Face:

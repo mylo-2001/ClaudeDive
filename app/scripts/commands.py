@@ -442,6 +442,7 @@ def written(name: str, about: str, guide: str) -> str:
 
 def create(live, text: str, turn: int) -> None:
     import subprocess
+    import sys
 
     import skills
     from screen import STATE, Stop
@@ -459,9 +460,9 @@ def create(live, text: str, turn: int) -> None:
         name, n = f"{base}-{n}", n + 1
     f = STATE / f"{name}.txt"  # Notepad: the person reads all of it, and may change it before the yes
     f.write_text(written(name, about, guide), encoding="utf-8")
-    pad = subprocess.Popen(["notepad.exe", str(f)])
+    pad = subprocess.Popen(["notepad.exe", str(f)] if os.name == "nt" else ["open", "-n", "-e", str(f)] if sys.platform == "darwin" else ["xdg-open", str(f)])
     try:
-        if not live.sure("skill", say(f"{name}\n{about}\nΌλο το κείμενο είναι ανοιχτό στο Σημειωματάριο. Αν αλλάξεις κάτι, αποθήκευσέ το πριν πατήσεις ναι.", f"{name}\n{about}\nThe whole text is open in Notepad. If you change something, save it before you press yes."), str(home())):
+        if not live.sure("skill", say(f"{name}\n{about}\nΌλο το κείμενο είναι ανοιχτό σε άλλο παράθυρο. Αν αλλάξεις κάτι, αποθήκευσέ το πριν πατήσεις ναι.", f"{name}\n{about}\nThe whole text is open in another window. If you change something, save it before you press yes."), str(home())):
             raise Stop(say("Εντάξει, δεν το κράτησα", "All right, not kept"))
         got = draft(f.read_text(encoding="utf-8-sig", errors="replace"))
         if not got:
