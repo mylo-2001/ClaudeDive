@@ -34,6 +34,7 @@ Type `/` in the field and choose, or say it. The names work in seven languages, 
 |---|---|
 | `/team` | Two or three helpers share a job, search the web together and write one file: `/team compare three laptops up to 900 euros as a Word file` |
 | `/hidden` | A web job in a second browser that you do not see, while you keep your mouse: `/hidden find three hotels in Rome and write them in a PDF`. It has none of your accounts, and asks before it sends a form |
+| `/trip` | Looks for flights and places to stay on real pages, and writes a plan with the total: `/trip Paris, 3 nights in March, 2 people, up to 900 euros`. `/trip 1` opens the first choice in your browser. It books only when you ask, and pays only with your click |
 | `/routine` | Does something by itself at a time you say, and can write the result as PDF, Excel, Word or text |
 | `/recipes` | Makes a file of a job it learned, for a friend, and opens the ones friends send |
 | `/remote` | Turns on Claude Code's Remote Control, so you can ask this computer from your phone. `/remote off` ends it |
@@ -64,6 +65,7 @@ Type `/` in the field and choose, or say it. The names work in seven languages, 
 | Command | What it does |
 |---|---|
 | `/model`, `/effort` | The models your own plan has, and how much ClaudeDive thinks before it answers |
+| `/news` | New models in your plan and new commands of Claude Code. It looks once a day and tells you once. Any command of Claude Code works here too, for example `/deep-research electric boats`: it opens in Claude Code after your yes |
 | `/local`, `/openrouter` | Your own model instead of your Claude plan: Ollama or LM Studio here or on your server, or any model of OpenRouter with your key |
 | `/usage` | How much of your plan is used, and when it renews. At 97% a small gauge stays on the screen until you choose to stop or go on. `/usage continue` goes on after a stop |
 
@@ -94,8 +96,8 @@ Type `/` in the field and choose, or say it. The names work in seven languages, 
 
 | Do this | What happens |
 |---|---|
-| `Ctrl+Alt+D` | Opens the field, ready for typing |
-| Hold `Ctrl+Alt+D` and speak | It listens only while you hold the keys |
+| `Ctrl+Alt+D`, Linux `Ctrl+Alt+Space`, Mac `Ctrl+Option+D` | Opens the field, ready for typing |
+| Hold the same keys and speak | It listens only while you hold the keys |
 | Mark words, `Ctrl+Alt+W` | Asks what to do with them |
 | Drop files on the creature or the button | Asks what to do with them: sum up, answer a question, rename, move, edit a video |
 

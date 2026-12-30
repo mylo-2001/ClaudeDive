@@ -32,7 +32,7 @@ from rules import hush
 DATA = Path(os.environ.get("CLAUDEDIVE_DATA", "/data"))
 WEB = os.environ.get("CLAUDEDIVE_BROWSER", "http://web:8788")  # "here": this computer, without the second container
 MODEL = os.environ.get("CLAUDEDIVE_MODEL", "sonnet")
-VERSION = "1.5.0"
+VERSION = "1.7.0"
 UNSIGNED = "Claude did not answer. Is this server signed in? docker compose exec brain claude"
 KINDS, BIG, KEEP, MOST = ("ask", "web", "site", "video"), 2_000_000_000, 60, 30
 ID = re.compile(r"[0-9]{10}-[0-9a-f]{8}")
@@ -187,7 +187,7 @@ def start(args: list[str], rules: str, at: Path, model: str = "") -> subprocess.
     write(f, rules)
     try:
         return subprocess.Popen([exe, "-p", "--model", model or MODEL, "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--setting-sources", "", "--strict-mcp-config",
-                                 "--no-session-persistence", "--system-prompt-file", str(f), *args], cwd=at, env=env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                                 "--no-session-persistence", "--system-prompt-file", str(f), *args], cwd=at, env={**env(), **({"MAX_THINKING_TOKENS": "0"} if model == "haiku" else {})}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     finally:
         t = threading.Timer(30, lambda: f.unlink(missing_ok=True))
         t.daemon = True  # a finished program does not wait for it

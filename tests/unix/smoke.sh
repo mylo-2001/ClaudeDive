@@ -22,6 +22,7 @@ want page "$(claudedive 'make a site' 2>&1)" 'index.html'
 echo hi > a.txt; want file "$(claudedive a.txt 'what is this' 2>&1)" 'a.txt'
 want 'password kept back' "$(claudedive 'my password is hunter2secret99' 2>&1)" 'do not send'
 if command -v ffmpeg > /dev/null; then ffmpeg -v error -y -f lavfi -i testsrc=s=320x180:d=1 film.mp4; want video "$(claudedive film.mp4 'make it tall' 2>&1)" 'film - ClaudeDive.mp4'; else echo "--    video: no ffmpeg here"; fi
+for p in python python3 /usr/bin/python3; do $p -c "import tkinter" 2> /dev/null && { CD_TK=$(command -v $p); export CD_TK; break; }; done  # the pretend programs of the tests are windows of tkinter, which ClaudeDive itself does not need
 py="$HOME/.local/share/claudedive/venv/bin/python"; app="$HOME/.local/share/claudedive/app/scripts"
 want 'parts of this system' "$(cd "$app" && "$py" -c '
 import sys, unix, veil, waves, chrome, backends.base as b
@@ -38,10 +39,19 @@ want 'words while speaking and live watching' "$("$py" "$here/tests/unix/parts.p
 want 'the window in front' "$("$py" "$here/tests/unix/front.py" "$app" 2>&1 | tee "$out/front.txt")" 'wrong: 0'
 want 'the rules' "$("$py" "$here/tests/unix/rules.py" "$app" 2>&1 | tee "$out/rules.txt")" 'wrong: 0'
 want 'the commands of Windows' "$("$py" "$here/tests/unix/deck.py" "$app" 2>&1 | tee "$out/deck.txt")" 'wrong: 0'
+want 'a server of their own, and news of Claude' "$("$py" "$here/tests/unix/far.py" "$app" 2>&1 | tee "$out/far.txt")" 'wrong: 0'
 want 'the creature on the desktop' "$("$py" "$here/tests/unix/creature.py" "$out" "$app" 2>&1 | tee "$out/creature.txt")" 'wrong: 0'
 want 'what it shows on the screen' "$("$py" "$here/tests/unix/shown.py" "$out" "$app" 2>&1 | tee "$out/shown.txt")" 'wrong: 0'
 want 'folders, programs, tour, undo, update' "$("$py" "$here/tests/unix/around.py" "$app" 2>&1 | tee "$out/nearby.txt")" 'wrong: 0'
 want 'Claude Code in a terminal, connections, table, remote' "$("$py" "$here/tests/unix/works.py" "$app" 2>&1 | tee "$out/works.txt")" 'wrong: 0'
+want 'music, pictures of the screen, marked words, memory, dropped files' "$("$py" "$here/tests/unix/gear.py" "$app" "$out" 2>&1 | tee "$out/gear.txt")" 'wrong: 0'
+if [ -n "$CD_OFFICE" ]; then want 'tables, slides and texts in LibreOffice' "$("$py" "$here/tests/unix/suite.py" "$app" "$out" 2>&1 | tee "$out/suite.txt")" 'wrong: 0'; else echo '--    no LibreOffice here'; fi
+want 'the live scene and the claps' "$("$py" "$here/tests/unix/scenes.py" "$app" "$out" 2>&1 | tee "$out/scenes.txt")" 'wrong: 0'
+bus=""; [ "$(uname)" = Linux ] && command -v dbus-run-session > /dev/null && bus="dbus-run-session --"
+want 'the real mouse and keyboard in a strange program' "$("$py" "$here/tests/unix/finger.py" "$app" "$out" 2>&1 | tee "$out/finger.txt")" 'wrong: 0'
+want 'whole jobs from program to program, by the picture' "$($bus "$py" "$here/tests/unix/anyapp.py" "$app" "$out" 2>&1 | tee "$out/anyapp.txt")" 'wrong: 0'
+want 'the key that is held to speak' "$("$py" "$here/tests/unix/talkkey.py" "$app" 2>&1 | tee "$out/talkkey.txt")" 'wrong: 0'
+want 'it plays a game' "$("$py" "$here/tests/unix/gamer.py" "$app" "$out" 2>&1 | tee "$out/gamer.txt")" 'wrong: 0'
 want 'modes, memory, away, greetings, themes' "$("$py" "$here/tests/unix/guard.py" "$app" 2>&1 | tee "$out/guard.txt")" 'wrong: 0'
 want 'listening all the time' "$("$py" "$here/tests/unix/always.py" "$app" 2>&1 | tee "$out/always.txt")" 'wrong: 0'
 if [ -n "${CD_VOICE:-}" ]; then  # 190 MB, on an Intel Mac 480, so only where it is asked for

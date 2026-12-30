@@ -60,7 +60,7 @@ HERE = re.compile(r"\b(εδω|σε αυτο|στο ανοιχτο|στο ιδι�
 def home() -> Path:
     """Where new work goes."""
     d = files.place("desktop") / "ClaudeDive"
-    d.mkdir(exist_ok=True)
+    d.mkdir(parents=True, exist_ok=True)
     return d
 
 

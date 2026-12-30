@@ -54,6 +54,7 @@ class Mate:
         self.z, self.n = 2.6 * k, round(34 * 2.6 * k)
         z, n = self.z, self.n
         self.layer = fx.Layer(n, n, (n / 2 - 12 * z, n / 2 - 9 * z, 24 * z, 18 * z))
+        self.layer.takes()
         self.font = ImageFont.truetype(term.mono() if fx.TERM else fx.FONT, round((12.5 if fx.TERM else 13.5) * k) * 2)
         self.small = ImageFont.truetype(term.mono() if fx.TERM else fx.FONT, round(12.5 * k) * 2)
         self.awake = False  # the microphone stays open: a small light says so
@@ -130,7 +131,10 @@ class Mate:
     def mouse(self, now: float) -> None:
         p = fx.cursor()
         for kind, ex, ey in self.layer.events:
-            if kind == "down" and not self.petals:
+            if kind == "files":
+                self.loved = now + 1.0
+                self.tell(k="files", all=ex)
+            elif kind == "down" and not self.petals:
                 self.grab, self.far = (self.x + ex, self.y + ey, self.x, self.y), False  # from where it was pressed, the mouse may be further by now
             elif kind == "menu" and not self.petals:
                 self.grab = None

@@ -62,7 +62,7 @@ class Lookout(threading.Thread):
         self.looks += 1
         text = f"The person waits for: {self.what}\nThis is look {self.looks}.\nWindow: {s.title(self.h)[:90]}\nControls:\n{rows[:3500]}"
         self.p.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": [
-            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": pic}}, {"type": "text", "text": text}]}}).encode() + b"\n")
+            *([{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": pic}}] if pic else []), {"type": "text", "text": text}]}}).encode() + b"\n")
         self.p.stdin.flush()
         all_, end = "", time.time() + 30
         while time.time() < end and not self.off:

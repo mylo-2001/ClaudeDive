@@ -65,7 +65,7 @@ def mine(message: str = "") -> dict:
         if x.get("type") == "control_response":
             r = (x.get("response") or {}).get("response") or {}
             some = [m for m in r.get("models") or [] if isinstance(m, dict) and re.fullmatch(r"[a-z0-9][a-z0-9.\[\]-]{1,60}", str(m.get("value"))) and m["value"] != "default"]
-            KNOWN.update(models=some, plan=str((r.get("account") or {}).get("subscriptionType") or "")[:30], at=time.time())
+            KNOWN.update(commands=[c for c in r.get("commands") or [] if isinstance(c, dict)][:300], version=r.get("claude_code_version"), models=some, plan=str((r.get("account") or {}).get("subscriptionType") or "")[:30], at=time.time())
         elif x.get("type") == "rate_limit_event":
             limits = x.get("rate_limit_info") or {}
             __import__("limits").saw(x)
@@ -86,6 +86,8 @@ def find(text: str, models: list[dict]) -> dict | None:
     if x := next((m for m in models if t.strip() in (m["value"], s.plain(title(m)))), None):
         return x
     family = next((n for n, words in brain.MODELS.items() if re.search(words, t)), "")
+    if not family:  # a family that came out after this version of ClaudeDive
+        family = next((w for m in models for w in re.findall(r"[a-z]{4,}", s.plain(title(m))) if w not in ("claude", "default", "recommended") and re.search(rf"\b{w}\b", t)), "")
     some = [m for m in models if family and family in s.plain(title(m))]
     if number := re.search(r"\d+(?:[. ]\d+)?", t):
         n = number[0].replace(" ", ".")
@@ -132,7 +134,12 @@ def options(live, which: str) -> list[list[str]]:
         return [[title(m), here(same(now, m)) + str(m.get("description") or "")[:80], m["value"]] for m in models]
     m = next((m for m in models if same(now, m)), None)
     levels = (m.get("supportedEffortLevels") or []) if m else list(LEVELS)
-    return [[LEVELS[x][1], here(x == (brain.EFFORT or "low")) + LEVELS[x][2], x] for x in levels if x in LEVELS]
+    return [[level(x)[1], here(x == (brain.EFFORT or "low")) + level(x)[2], x] for x in levels if re.fullmatch(r"[a-z][a-z-]{1,19}", str(x))]
+
+
+def level(x: str) -> tuple[str, str, str]:
+    """A level that is not known here yet is shown under its own name."""
+    return LEVELS.get(x) or (x, x.title(), say("Καινούριο επίπεδο του Claude", "A new level of Claude"))
 
 
 def model(live, text: str) -> None:
@@ -160,14 +167,14 @@ def effort(live, text: str) -> None:
     if not rows:
         raise s.Stop(say("Αυτό το μοντέλο δεν έχει επίπεδα σκέψης", "This model has no effort levels"))
     t = s.plain(text).strip().replace(" ", "-")
-    level = next((x for x, w in LEVELS.items() if t == x or t in w[0].split()), "")
-    if not text or level not in [r[2] for r in rows]:
-        return live.answer(say("Πόσο σκέφτομαι: ", "How much I think: ") + LEVELS[brain.EFFORT or "low"][1] + say("\nΜπορείς να πεις: ", "\nYou can say: ") + ", ".join(r[0] for r in rows), hold=14)
-    brain.EFFORT = live.keep["effort"] = "" if level == "low" else level
+    want = next((x for x, w in LEVELS.items() if t == x or t in w[0].split()), t)
+    if not text or want not in [r[2] for r in rows]:
+        return live.answer(say("Πόσο σκέφτομαι: ", "How much I think: ") + level(brain.EFFORT or "low")[1] + say("\nΜπορείς να πεις: ", "\nYou can say: ") + ", ".join(r[0] for r in rows), hold=14)
+    brain.EFFORT = live.keep["effort"] = "" if want == "low" else want
     live.save()
     live.brain.use(live.brain.quick)
     threading.Thread(target=live.brain.warm, daemon=True).start()
-    live.answer(say("Πόσο σκέφτομαι: ", "How much I think: ") + f"{LEVELS[level][1]}. {LEVELS[level][2]}.")
+    live.answer(say("Πόσο σκέφτομαι: ", "How much I think: ") + f"{level(want)[1]}. {level(want)[2]}.")
 
 
 def usage(live, text: str = "") -> None:

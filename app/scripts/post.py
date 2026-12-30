@@ -118,6 +118,14 @@ def write(live, to: str, subject: str, text: str, paste: bool) -> tuple[int, str
     """Returns the window and what is really in the mail now."""
     if to and not ADDRESS.fullmatch(to):
         raise s.Stop(say("Δεν έχω ολόκληρη τη διεύθυνση", "I do not have the whole address"))
+    whole = "\n".join(x for x in (say("Προς: ", "To: ") + (to or "-"), say("Θέμα: ", "Subject: ") + subject if subject else "", text, say("και η εικόνα που αντέγραψες", "and the picture you copied") if paste else "") if x)
+    if not live.may(s.Ask("", whole), 0, "page", "Gmail"):  # a page may have put these words into Claude's mouth
+        raise s.Stop(say("Εντάξει, δεν το έγραψα", "All right, not written"))
+    with s.by_person():  # exactly what they just read
+        return fill(live, to, subject, text, paste)
+
+
+def fill(live, to: str, subject: str, text: str, paste: bool) -> tuple[int, str]:
     h, new = page(live)
     old = boxes(h)  # with the ones the person has open
     b = next((x for x in old if empty(h, x)), None)  # an empty one is used, not a second one

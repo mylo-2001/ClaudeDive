@@ -138,7 +138,7 @@ def pieces(stop: threading.Event, longest: float = LONGEST, order: list[str] | N
         p.wait()
 
 
-def sentence(stop: threading.Event, level=lambda x: None, source=None, parts=None) -> bytes:
+def sentence(stop: threading.Event, level=lambda x: None, source=None, parts=None, tail=None) -> bytes:
     """One sentence. It ends by itself after a silence; stop ends it at once and keeps what was said. parts: a Parts that shows the words meanwhile."""
     import numpy as np
     all_, floor, talk, first, last, n, sound, given = [], None, 0, 0.0, 0.0, 0, False, 0.0
@@ -167,11 +167,14 @@ def sentence(stop: threading.Event, level=lambda x: None, source=None, parts=Non
         raise Trouble("nothing")
     if parts:
         parts.end = last
+    if tail is not None:
+        tail[:] = [max(0.0, n / RATE - last - .5)]  # the silence that is cut off below
     return cut(.5)  # without the silence around it: from silence the model makes up words
 
 
-def ever(stop: threading.Event, source=None, going=lambda: True):
-    """Sentence after sentence while the microphone stays open. What is no voice is forgotten after half a second. going: asked three times a second, also in silence and in the middle of a sentence."""
+def ever(stop: threading.Event, source=None, going=lambda: True, each=lambda b: None, tail=None):
+    """Sentence after sentence while the microphone stays open. What is no voice is forgotten after half a second. going: asked three times a second, also in silence and in the middle of a sentence.
+    each: gets every piece of sound, for the claps and the scene. tail: gets how many seconds ago the sentence that comes ended."""
     import numpy as np
 
     def allowed(some):
@@ -179,6 +182,7 @@ def ever(stop: threading.Event, source=None, going=lambda: True):
             if stop.is_set() or n % 11 == 0 and not going():
                 stop.set()
                 return
+            each(b)
             yield b
     source, before, floor = allowed(source or pieces(stop, 1e7)), deque(maxlen=17), None
     for b in source:
@@ -190,7 +194,7 @@ def ever(stop: threading.Event, source=None, going=lambda: True):
         if loud <= max(180.0, (floor or 0) * 3):
             continue
         try:
-            got = sentence(threading.Event(), source=itertools.chain(list(before), source))
+            got = sentence(threading.Event(), source=itertools.chain(list(before), source), tail=tail)
             if stop.is_set():  # half a sentence, and it is not wanted any more
                 return
             yield got
@@ -230,11 +234,25 @@ def words(pcm: bytes, model: Path, language: str, wait: float = 90) -> str:
     return tidy(found, pcm)
 
 
+UNSURE = .5
+
+
+class Heard(str):
+    """What was said, with how sure the model is of it, 0 to 1. Without a number it is not sure."""
+    sure = 0.0
+
+    def __new__(cls, text: str, sure: float = 0.0):
+        it = super().__new__(cls, text)
+        it.sure = sure if 0 <= sure <= 1 else 0.0
+        return it
+
+
 def tidy(found: list, pcm: bytes) -> str:
     text = " ".join(x.strip() for x in found if isinstance(x, str) and not NOISE.search(x.strip()))
     if not text or len(text) > 12 + 30 * len(pcm) / 2 / RATE:  # nobody speaks that fast: the model made it up
         raise Trouble("nothing")
-    return re.sub(r"[\x00-\x1f\x7f]+", " ", text).strip()[:4000]
+    said, marks = [x for x in found if isinstance(x, str) and not NOISE.search(x.strip())], [x for x in found if isinstance(x, float)]
+    return Heard(re.sub(r"[\x00-\x1f\x7f]+", " ", text).strip()[:4000], min(marks) if len(marks) == len(said) and marks else 0.0)
 
 
 class Reader:
@@ -315,11 +333,15 @@ def quiet(model: str, language: str) -> tuple:
     if INTEL:
         import intel
         intel.load(Path(model).parent / "intel")
-        return out, lambda pcm: intel.read(sound(pcm), Path(model).parent / "intel", language)
+        return out, lambda pcm: intel.read(sound(pcm), Path(model).parent / "intel", language, NOISE.search)
     from pywhispercpp.model import Model
     cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 4  # more threads than cores wait for each other
     m = Model(model, n_threads=max(1, min(6, cores - 1)), print_progress=False, print_realtime=False)
-    return out, lambda pcm: [s.text for s in m.transcribe(sound(pcm), language=language)]
+
+    def heard(pcm: bytes) -> list:
+        some = m.transcribe(sound(pcm), language=language, extract_probability=True)
+        return [*(s.text for s in some), *(p if (p := float(getattr(s, "probability", 0) or 0)) == p else 0.0 for s in some if not NOISE.search(s.text.strip()))]  # one number for each part that counts
+    return out, heard
 
 
 def sound(pcm: bytes):

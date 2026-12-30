@@ -34,7 +34,7 @@ There is a version for both with fewer abilities than on Windows: a creature on 
 3. Something does not work: read what it says, then [PORTING.md](PORTING.md) for what each part does. Do not run `install.ps1` there, and do not say it works before you saw it work.
 
 ## Never
-- Never type or ask for a password, key or code. Never accept terms, pay or sign in for the person.
+- Never type or ask for a password, key or code. Never accept terms, pay or sign in for the person yourself; ClaudeDive has its own question for paying.
 - Never turn off an antivirus, SmartScreen, Smart App Control, Gatekeeper or SELinux, and never run this as administrator or root.
 - Never remove a question, a limit or a "no" from the program to make something work.
 - Never download from an address that is not in `install.ps1`, unless the person agrees to exactly that address.

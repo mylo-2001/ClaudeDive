@@ -184,7 +184,11 @@ try {
   let gone = 0; es.onerror = () => { ear = [0, 0, 0, 0]; if (++gone > 4) close(); };
   addEventListener("keydown", e => { if (e.key === "Escape") fetch("/close?k=" + key, { method: "POST" }); });
   requestAnimationFrame(frame);
-} catch (e) { fail("{{Η σκηνή δεν άνοιξε|The visualizer did not open}}"); window.broken = String(e).slice(0, 600); }
+} catch (e) {  // a graphics card that is still waking up, or a window that just became large, can lose the drawing: twice more, then it says so
+  const n = +(sessionStorage.again || 0); console.error("scene", n, gl.isContextLost(), String(e).slice(0, 600));
+  if (n < 2 && !still1) { sessionStorage.again = n + 1; setTimeout(() => location.reload(), 900); } else { fail("{{Η σκηνή δεν άνοιξε|The visualizer did not open}}"); }
+  window.broken = String(e).slice(0, 600);
+}
 if (!window.broken) $("no").style.display = "none";
 }, 30));
 }

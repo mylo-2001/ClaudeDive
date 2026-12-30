@@ -83,8 +83,8 @@ def at(x: int, y: int) -> dict | None:
             release(o)
 
 
-def controls(hwnd: int, limit: int = 900) -> list[dict]:
-    """Visible controls: name, type, id, rect [x, y, width, height] in screen pixels, password, enabled, focus."""
+def controls(hwnd: int, limit: int = 900, far: bool = False) -> list[dict]:
+    """far: also what was scrolled out of sight. Visible controls: name, type, id, rect [x, y, width, height] in screen pixels, password, enabled, focus."""
     ole.CoInitializeEx(None, 0)
     uia, root, req, view, seen, cond, arr = (c_void_p() for _ in range(7))
     try:
@@ -101,7 +101,7 @@ def controls(hwnd: int, limit: int = 900) -> list[dict]:
         no.vt, no.b = 11, 0
         call(uia, 23, OFFSCREEN, byref(no), byref(seen))  # CreatePropertyCondition: the app itself leaves out what is not visible
         call(uia, 25, view, seen, byref(cond))           # CreateAndCondition
-        call(root, 8, 4, cond, req, byref(arr))          # FindAllBuildCache, descendants
+        call(root, 8, 4, view if far else cond, req, byref(arr))          # FindAllBuildCache, descendants
         n = c_int()
         call(arr, 3, byref(n))
         out = []
@@ -110,12 +110,15 @@ def controls(hwnd: int, limit: int = 900) -> list[dict]:
             call(arr, 4, i, byref(e))
             try:
                 r = value(e, RECT)
-                if value(e, OFFSCREEN) or not r or r[2] < 2 or r[3] < 2:
+                if not far and (value(e, OFFSCREEN) or not r or r[2] < 2 or r[3] < 2):
                     continue
+                r = r or [0, 0, 0, 0]
                 out.append({"name": value(e, NAME) or "", "type": TYPES.get(value(e, TYPE), "Other"),
                             "id": value(e, AUTO_ID) or "", "rect": r, "password": bool(value(e, PASSWORD)),
                             "enabled": bool(value(e, ENABLED)), "focus": bool(value(e, FOCUS))})
             except OSError:  # this one disappeared while the app was redrawing; the others are still good
+                if far:
+                    raise
                 continue
             finally:
                 release(e)

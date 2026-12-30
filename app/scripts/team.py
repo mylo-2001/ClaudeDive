@@ -26,7 +26,7 @@ def helper(live, h: int, task: str, i: int, out: dict, turn: int, drops=None) ->
         p, q = brain.launch("haiku", "low", f), queue.Queue()
         threading.Thread(target=brain.Brain.read, args=(p, q), daemon=True).start()
         p.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": [
-            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": pic}},
+            *([{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": pic}}] if pic else []),
             {"type": "text", "text": f"Task: {task}\nApp: {s.exe(h)}, window: {s.title(h)[:90]}\nControls:\n{rows[:6000]}"}]}}).encode() + b"\n")
         p.stdin.flush()
         text, end = [], time.time() + 40

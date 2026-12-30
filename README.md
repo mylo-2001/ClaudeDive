@@ -4,7 +4,7 @@
 
 **Say or type what you want. Your own Claude does it on your computer.**
 
-<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v1.5.0"><img src="https://img.shields.io/badge/version-1.5.0-8250df" alt="Version 1.5.0"></a>
+<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v1.7.0"><img src="https://img.shields.io/badge/version-1.7.0-8250df" alt="Version 1.7.0"></a>
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-1f6feb" alt="Windows 10 | 11">
 <img src="https://img.shields.io/badge/Linux%20%7C%20Mac-new-1f6feb" alt="Linux and Mac: new">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043" alt="MIT"></a>
@@ -113,32 +113,39 @@ The heart is the same everywhere. What differs is how it looks, and how deep it 
 | Without a window | — | The command `claudedive "…"` | The command `claudedive "…"` |
 | Hears you: always, or when you press | ✅ | ✅ | ✅ Intel Macs need a larger file, about 480 MB |
 | **Your programs and files** | | | |
-| Presses and types for you | In every program | In one window you choose | In one window you choose |
+| Presses and types for you | Every program, browsers after you allow it | The same, with X11 | The same |
+| One job in several programs | ✅ | ✅ | ✅ |
+| Shops, bookings, mail and bank pages, with your yes | ✅ | ✅ | ✅ |
+| Hold a key and speak | `Ctrl+Alt+D` | `Ctrl+Alt+Space` | `Ctrl+Option+D` |
 | `/live`: watches and guides you | The window in front | In one window you choose | In one window you choose |
-| Works inside an open Excel or Word | ✅ | — | — |
+| Works inside an open office program | Excel, Word, PowerPoint | LibreOffice | LibreOffice |
 | `/table`: a table from the screen into Excel | ✅ | ✅ | ✅ |
-| `/tidy` a folder, and put it back | ✅ | ✅ | ✅ |
-| Dropped files | On the creature or the button | In its window | In its window |
-| Marked words: translate, rewrite, explain | ✅ | — | — |
+| `/tidy` a folder or rename many files, and put it back | ✅ | ✅ | ✅ |
+| Dropped files | On the creature or the button | On the creature or in its window | On the creature or in its window |
+| Marked words: translate, rewrite, explain | ✅ | ✅ On Wayland copy them first | ✅ |
 | `/computer`: what slows it, and the volume | Volume of each program | Volume of each program | Volume of Spotify and Music only |
 | **Work and code** | | | |
 | Answers, web research, websites, videos | ✅ | ✅ | ✅ |
-| `/team`, `/hidden`, `/routine`, `/recipes` | ✅ | ✅ | ✅ |
+| `/team`, `/hidden`, `/trip`, `/routine`, `/recipes` | ✅ | ✅ | ✅ |
 | `/plan`, `/goal`, `/continue`, `/fix` with Claude Code | ✅ | ✅ | ✅ |
 | Your skills, `/mcp`, `/plugin`, connected services | ✅ | ✅ | ✅ |
 | `/remote`: jobs from your phone | ✅ | ✅ | ✅ |
-| `/meeting`: notes of a call | You and the others | You and the others | Only your microphone |
+| `/meeting`: notes of a call | You and the others | You and the others | You and the others, with Screen Recording on |
 | `/model`, `/effort`, `/usage`, `/local`, `/openrouter` | ✅ | ✅ | ✅ |
+| `/news`: new models and Claude Code commands, found by themselves | ✅ | ✅ | ✅ |
+| `/server`: jobs on a server of your own | ✅ and from your phone | ✅ | ✅ |
 | **The day around you** | | | |
 | `/mode`, `/seen`, `/missed`, `/hello` | ✅ | ✅ | ✅ `/seen` leaves Safari out |
 | `/tv` and `/home` | ✅ | ✅ | ✅ |
-| Next song, and playing music by name | ✅ | — | — |
-| Snips and recording the screen | ✅ | — | — |
-| Memory as notes in Obsidian | ✅ | — | — |
+| Next song, and playing music by name | Spotify | Spotify and other players | Spotify and Music |
+| Snips and recording the screen | ✅ | ✅ | ✅ |
+| Memory as notes in Obsidian | ✅ | ✅ | ✅ |
 | **Fun** | | | |
 | Creature, dive, drops, `/replay`, `/theme` | ✅ | ✅ in terminal style | ✅ in liquid glass |
 | `/battle` with a friend | ✅ | ✅ | ✅ |
-| The visualizer, claps, playing your games | ✅ | — | — |
+| `/visualizer`: a scene that moves with the music | ✅ | ✅ | ✅ The sound of the Mac needs Screen Recording |
+| Two claps, and it listens | ✅ | ✅ | ✅ |
+| Plays your single-player games | ✅ | ✅ With X11 | Keys and clicks work, quick jumps come too late for now |
 | Camera program | Photo Booth Pro | Snapshot or Cheese | Photo Booth |
 | **How far it was tried** | | | |
 | Tested on | One real Windows 11 laptop | Ubuntu with X11, on a computer of GitHub | Macs of GitHub, Apple silicon and Intel |
@@ -159,6 +166,7 @@ Say what you want in your own words, or type `/` and choose. These are the ones 
 | `/plan` | Claude Code writes first what it will do. You approve it or say what to change, and then it starts |
 | `/team` | Two or three helpers share a job, search the web together and write one file: `/team compare three laptops up to 900 euros as a Word file` |
 | `/hidden` | A web job in a second browser that you do not see, while you keep your mouse: `/hidden find three hotels in Rome and write them in a PDF`. It has none of your accounts, and asks before it sends a form |
+| `/trip` | Looks for flights and places to stay on real pages, and writes a plan with the total: `/trip Paris, 3 nights in March, 2 people, up to 900 euros`. `/trip 1` opens the first choice in your browser. It books only when you ask, and pays only with your click |
 | `/routine` | Does something by itself at a time you say, and can write the result as PDF, Excel, Word or text |
 | `/remote` | Turns on Claude Code's Remote Control, so you can ask this computer from your phone. `/remote off` ends it |
 | `/seen` | Finds what you saw in the last two hours: `/seen the article about batteries`. Needs its own switch |
@@ -166,7 +174,7 @@ Say what you want in your own words, or type `/` and choose. These are the ones 
 | `/update` | Looks for a new version, shows what is in it and installs it after your yes |
 | `/doctor` | Examines ClaudeDive. Add the problem: `/doctor it does not hear me` |
 
-Press `Ctrl+Alt+D` to open the field, or hold it and speak. Mark words and press `Ctrl+Alt+W` to change them. These keys are for Windows.
+Press `Ctrl+Alt+D` to open the field, or hold it and speak. Mark words and press `Ctrl+Alt+W` to change them. On Linux the first is `Ctrl+Alt+Space`, on a Mac `Ctrl+Option+D`; the second is for Windows.
 
 **[All commands, with examples, skills and services](guide/commands.md)**
 
@@ -186,7 +194,8 @@ Everything except the screen starts switched off, and you choose what to turn on
 - **Goes to Anthropic, with your account:** your request, a picture of the window you work in and the names of its buttons, when Claude has to think.
 - **Stays on your computer:** your voice, the memory of the screen, and what you ask it to remember.
 - **Always asks first:** before it sends, publishes or deletes.
-- **Never does:** passwords, payments, accepting terms, signing in.
+- **Pays only with your click:** when you asked it to buy, with a card the shop already has. You see the shop and the amount first. It never sees or fills in card numbers.
+- **Never does:** passwords, codes, sending money to people, accepting terms, signing in.
 - **Stops** when you move the mouse.
 
 There is no server of ours and no tracking. It uses the limits of your own Claude plan.
@@ -197,7 +206,8 @@ There is no server of ours and no tracking. It uses the limits of your own Claud
 
 - Tested on **one** Windows 11 laptop. Windows 10, ARM and desktop PCs are untested, and so are most real Linux and Mac computers.
 - It can stop one step early in long jobs. Check important results.
-- It sometimes takes talk with other people for an order. On Windows, hold `Ctrl+Alt+D` while you speak and it hears only that.
+- It sometimes takes talk with other people for an order. Hold the key while you speak (`Ctrl+Alt+D`, on Linux `Ctrl+Alt+Space`, on a Mac `Ctrl+Option+D`) and it hears only that.
+- Terminals and code editors are never pressed or written in. Code goes through Claude Code.
 - Some features were tried only with stand-ins, for example your own models and the smart home.
 
 [All limits, and the speed that was measured](guide/tested.md)

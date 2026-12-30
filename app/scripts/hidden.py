@@ -35,7 +35,8 @@ def parse(raw: str) -> str:
 
 
 class Job:
-    def __init__(self, live, words: str):
+    def __init__(self, live, words: str, name: str = "", after=lambda said: said):
+        self.name, self.after = name, after  # the short name of a longer order; what becomes of the finished text
         self.live, self.words, self.on, self.ask, self.hole = live, words, True, None, None
 
     def going(self) -> bool:
@@ -91,13 +92,15 @@ class Job:
             rules.write_text(surf.RULES, encoding="utf-8")
             talk = surf.Talk(brain.launch("sonnet", "low", rules), limits.saw)
             web = chrome.Chrome(ROOM)
-            what = papers.kind(self.words)
+            what = papers.kind(self.name or self.words)
             note = f"Today is {time.strftime('%A %Y-%m-%d')}." + (" The program saves what you write in done as the file they want, so write its whole content there (rows with cells between | for a table) and never say that you cannot make files." if what else "")
             got = surf.surf(self.words, talk, self.tell, self.yes, self.going, web, note)
             words, mood = got["text"], "done" if got["ok"] else "stop"
+            if got["ok"]:
+                words = self.after(words)
             if got["ok"] and what:
                 import coder
-                f = papers.save(what, " ".join(re.sub(r"\S*(?:://|www\.)\S*", "", self.words).split()[:7]), re.sub(r"(?m)^#+\s*|\*\*", "", words), coder.home() / "Hidden")
+                f = papers.save(what, " ".join(re.sub(r"\S*(?:://|www\.)\S*", "", self.name or self.words).split()[:7]), re.sub(r"(?m)^#+\s*|\*\*", "", words), coder.home() / "Hidden")
                 words = say(f"Έτοιμο: {f}", f"Done: {f}")
         except surf.Over as e:
             words = {"stopped": "", "limit": say("Το πλάνο σου έφτασε στο όριο, η κρυφή δουλειά σταμάτησε", "Your plan reached its limit, the hidden job stopped"),
@@ -136,7 +139,7 @@ def stop() -> bool:
     return bool(got)
 
 
-def do(live, text: str) -> None:
+def do(live, text: str, name: str = "", after=lambda said: said) -> None:
     words = text.strip()
     if s.plain(words) in ("stop", "off", "σταματα", "στοπ", "κλεισε"):
         return live.show(say("Σταμάτησα την κρυφή δουλειά", "I stopped the hidden job") if stop() else say("Δεν τρέχει κρυφή δουλειά", "No hidden job is running"), "done")
@@ -149,7 +152,7 @@ def do(live, text: str) -> None:
     with LOCK:
         if NOW:
             raise s.Stop(say("Τρέχει ήδη μια κρυφή δουλειά. Πες «στοπ» για να τη σταματήσω", "A hidden job is already running. Say “stop” to end it"))
-        job = Job(live, words)
+        job = Job(live, words, name, after)
         NOW.append(job)
     threading.Thread(target=job.work, daemon=True).start()
     live.show(say("Το κάνω στα κρυφά, το ποντίκι μένει δικό σου", "I do it out of sight, the mouse stays yours"), "done")

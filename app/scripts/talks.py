@@ -26,10 +26,14 @@ NOW: list = []  # the notes that are taken at this moment
 
 
 # ---------- /meeting
-def speakers() -> list[str]:
-    """Linux: what comes out of the speakers, the others in a call. On a Mac no program may hear that without a driver of its own."""
+def speakers():
+    """What comes out of the speakers, the others in a call: a program that gives it, or on a Mac a source of its own, when it may look at the screen (that is one permission there)."""
     import shutil
-    at = "" if MAC else shutil.which("parec")
+    if MAC:
+        import Quartz
+        import scenes
+        return scenes.others if Quartz.CGPreflightScreenCaptureAccess() else []
+    at = shutil.which("parec")
     return [at, "--device=@DEFAULT_MONITOR@", "--format=s16le", f"--rate={ear.RATE}", "--channels=1", "--latency-msec=60", "--client-name=ClaudeDive"] if at else []
 
 
@@ -55,7 +59,7 @@ class Notes:
                 work[-1].start()
             one, talk = [], 0
         try:
-            for b in ear.pieces(self.off, HOURS, order):
+            for b in order(self.off) if callable(order) else ear.pieces(self.off, HOURS, order):
                 x = np.frombuffer(b[:len(b) // 2 * 2], np.int16).astype(np.float32)
                 loud = float(np.sqrt((x * x).mean())) if len(x) else 0.0
                 n += 1

@@ -24,7 +24,7 @@ $o=@('Word','Excel','PowerPoint' | Where-Object { Test-Path "Registry::HKEY_CLAS
 found: dict = {}
 lock = threading.Lock()
 
-VERSION = "1.5.0"  # the same as the release on GitHub
+VERSION = "1.7.0"  # the same as the release on GitHub
 PACKAGES = "numpy==2.4.3 pillow==12.3.0 opencv-python-headless==5.0.0.93 pywin32==312"  # the same as in install.ps1
 
 
@@ -34,8 +34,8 @@ def other() -> str:
 
 
 def sorry(name: str) -> str:
-    return (f"Αυτός ο υπολογιστής έχει {name}. Το ClaudeDive δουλεύει προς το παρόν μόνο σε Windows, και δεν εγκαταστάθηκε τίποτα.\n"
-            f"This computer runs {name}. ClaudeDive works on Windows only for now, and nothing was installed.")
+    return (f"Αυτός ο υπολογιστής έχει {name}, και αυτό το αρχείο είναι για Windows. Δεν εγκαταστάθηκε τίποτα. Εδώ τρέξε: sh install.sh\n"
+            f"This computer runs {name}, and this file is for Windows. Nothing was installed. Here run: sh install.sh")
 
 
 def works(try_it) -> bool:

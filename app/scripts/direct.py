@@ -223,11 +223,13 @@ def put(e: c_void_p, c: dict, to) -> bool:
 
 
 # ---------- steps ----------
-def may_touch(h: int) -> None:
+def may_touch(h: int, by_hand: bool = False) -> None:
     if s.HALT.is_set():
         raise s.Stop("stopped by voice")
     if s.exe(h) in s.NO_HANDS | s.SECRET:
         raise s.Stop(f"'{s.exe(h)}' can be looked at but not used")
+    if not by_hand:
+        s.person_only(h)
 
 
 def field(h: int, target) -> dict:
@@ -246,7 +248,7 @@ def field(h: int, target) -> dict:
 
 def set_(h: int, target, to, by_hand) -> tuple:
     """Puts `to` in a control. Returns (label, way back or None, type). by_hand(step) does it with mouse and keyboard where the app wants that."""
-    may_touch(h)
+    may_touch(h, True)
     c = field(h, target)
     if c["type"] in ("RadioButton", "TabItem", "ListItem", "TreeItem") and YES.fullmatch(str(to).lower()) and s.exe(h) not in s.BROWSERS:
         return pick(h, c["name"])
@@ -293,6 +295,8 @@ def set_(h: int, target, to, by_hand) -> tuple:
                 time.sleep(0.15)
             each(h, same(h, c), lambda e, k: uia.call(e, 3))  # SetFocus
             time.sleep(0.05)
+            if not any(x["focus"] and named(c)(x) for x in s.controls(h)):  # another page came to the front: the letters would land there
+                raise s.Stop(f"no control called that way took the focus: look, open {c['type']} '{c['name']}' and click the option")
             by_hand({"type": str(to)})
             for _ in range(10):
                 time.sleep(0.05)
@@ -539,7 +543,7 @@ def press(h: int, name: str, last: bool) -> bool:
     def go():
         def use(e, k):
             p = None if last else pattern(e, EXPAND)
-            if p or (p := pattern(e, 10000)):  # Invoke
+            if p or last and (p := pattern(e, 10000)):  # Invoke
                 got.append(True)
                 uia.call(p, 3)
             return True
@@ -574,9 +578,16 @@ def shut(h: int) -> None:
         time.sleep(0.06)
 
 
-def opened(h: int, name: str) -> list[str]:
+def free(h: int, name: str) -> bool:
+    """An entry that cannot open may be the action itself: it is run only when a click on it needs no question. Raises otherwise."""
+    items = s.controls(h)
+    s.guard(h, next((c for c in items if c["type"] == "MenuItem" and c["name"] == name), {"name": name, "type": "MenuItem", "rect": [0, 0, 1, 1], "id": ""}), items, name, None)
+    return True
+
+
+def opened(h: int, name: str, run: bool = True) -> list[str]:
     before, open_, end = entries(h), len(s.popups(h)), time.time() + 1.0
-    if press(h, name, False):
+    if press(h, name, False) or run and free(h, name) and press(h, name, True):
         while time.time() < end:
             time.sleep(0.05)
             if now := [n for n in entries(h) if n not in before]:
@@ -595,13 +606,13 @@ def tree(h: int) -> str:
     may_touch(h)
     out = []
     for top in bar(h):
-        inside = opened(h, top)
+        inside = opened(h, top, False)  # only looking: nothing is run
         out.append(f"{top}: {', '.join(inside[:30]) or 'empty'}")
         shut(h)
     return "\n".join(out)
 
 
-def menu(h: int, path: list[str]) -> str:
+def menu(h: int, path: list[str], unasked=lambda name: False) -> str:
     """Goes through a menu by its names, for example ["File", "Export", "PDF"]. The last entry gets the same check as a click."""
     may_touch(h)
     shut(h)
@@ -612,6 +623,9 @@ def menu(h: int, path: list[str]) -> str:
         if not hit:
             shut(h)
             raise s.Stop(f"no control called '{want}' in the menu {' > '.join(path[:i]) or 'bar'}; there is: {', '.join(here[:30])}")
+        if unasked(hit):  # a part of the name is enough to find it, so the whole name is what counts
+            shut(h)
+            raise s.Stop(f"'{hit}' was not run: nobody asked to save")
         if i == len(path) - 1:
             items = s.controls(h)
             c = next((c for c in items if c["type"] == "MenuItem" and c["name"] == hit), None)
@@ -623,7 +637,11 @@ def menu(h: int, path: list[str]) -> str:
             if not press(h, hit, True):
                 raise s.Stop(f"no control called '{hit}' can be chosen directly: click it")
             return hit
-        here = opened(h, hit)
+        try:
+            here = opened(h, hit)
+        except (s.Ask, s.Stop):
+            shut(h)
+            raise
         if not here:
             if len(open_ := s.popups(h)) > i:  # it is open, but the program does not list what is in it
                 there = points(open_[-1])

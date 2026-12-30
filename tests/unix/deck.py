@@ -46,7 +46,7 @@ ok("Greek names of the commands", deck.parse("/μοντέλο opus") == ("model"
 ok("a question stays a question", deck.parse("what is 5+5?") is None and deck.parse("ποια τηλεόραση να αγοράσω") is None)
 import commands  # noqa: E402
 own = {n: unix.sort("/" + n)["kind"] for n in ("live", "pet", "routine", "battle", "permissions")}
-ok(f"every command of Windows is known here {own}", not set(commands.ALL) - set(deck.KNOWN) - set(own) - {"server", "text"} and "ask" not in own.values())
+ok(f"every command of Windows is known here {own}", not set(commands.ALL) - set(deck.KNOWN) - set(own) - {"visualizer"} and "ask" not in own.values())
 ok("the list", go("/help")[1].count("/") > 10 and len(deck.rows()) > 10)
 ok("the check", "ClaudeDive" in go("/doctor")[1])
 ok("skills only with the permission", go("/skills")[0] == "failed" or "skills" in go("/skills")[1])
@@ -61,6 +61,18 @@ if home[0] == "done":
     ok("the store gives it back", deck.read(sys.modules["home"].spot("desk")) == where)
     go("/home remove desk")
     ok("and forgets it", deck.read(sys.modules["home"].spot("desk")) == "")
+tasks.clear()
+ok("a trip is a job for the hidden browser", go("/trip Paris, 3 nights in March")[0] == "done" and len(tasks) == 1 and tasks[0][0] == "web" and "Paris" in tasks[0][1] and "pay nothing" in tasks[0][1])
+j = server.new("web", tasks[0][1], True)
+j.update(state="done", end=time.time(), text_out="Paris\n1. Flight 200 EUR https://www.google.com/travel/flights?q=x\n2. Hotel https://www.booking.com/searchresults.html?ss=Lilas\n3. Odd https://evil.example\\.booking.com/")
+import gear  # noqa: E402
+opened, real_page = [], gear.page
+gear.page = opened.append
+said = go("/trip 2")[1]
+gear.page = real_page
+ok("and its choice opens in the browser of the person", opened == ["https://www.booking.com/searchresults.html?ss=Lilas"] and "www.booking.com" in said)
+ok("there is no choice with an odd address", go("/trip 3")[0] == "failed")
+tasks.clear()
 go("/recipes")
 j = server.new("do", "write the total and save", True)
 j.update(state="done", end=time.time())

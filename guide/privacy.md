@@ -17,7 +17,9 @@ Everything except the screen starts switched off. **Turn all on** leaves out Mem
 - **Asked elsewhere:** GitHub once a day for the newest version number, and GitHub or npm when you use `/download`, `/install` or `/update`. They get the name you asked for, nothing about you.
 - **Stays on your PC:** the sound of your voice and of a meeting, and what you ask it to remember. The memory of the screen, and the titles of windows that opened while you were away, are gone when ClaudeDive closes.
 - **Always asks first:** before it sends, publishes or deletes.
-- **Never does:** passwords, payments, accepting terms, signing in, installing programs.
+- **Pages with mail, a bank, a payment or a sign-in:** it asks before it looks. On mail and bank pages it also asks before each step. No picture of a bank, payment or sign-in page leaves the computer, only the list of buttons and texts, without card numbers.
+- **Paying:** only when you asked it to buy, with a card the shop already has, and with your click after you saw the shop and the amount. A spoken word does not count.
+- **Never does:** passwords, card details, sending money to people, accepting terms, signing in, installing programs.
 - **Stops** when you move the mouse.
 
 It uses your Claude plan's limits. There is no server of ours and no tracking.

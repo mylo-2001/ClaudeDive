@@ -60,6 +60,13 @@ ok("it sorts the folder", r[0] == "done" and (down / "PDF/a.pdf").read_text() ==
 r = go("put it back")
 ok("and puts it back", r[0] == "done" and sorted(p.name for p in down.iterdir()) == sorted(names), (r, list(down.iterdir())))
 ok("only once", go("undo")[0] == "failed")
+import once  # noqa: E402
+real_ask, once.ask = once.ask, lambda *a, **k: '{"pattern": "Trip {n}", "order": "name"}'
+r = go("rename all photos in downloads to Trip 1")
+ok("many files get new names", r[0] == "done" and (down / "Trip 01.png").read_text() == "b.png" and (down / "Trip 02.png").read_text() == "c.png" and (down / "a.pdf").exists() and "Trip 01.png" in asked[-1], (r, list(down.iterdir())))
+r = go("put it back")
+ok("and their old ones again", r[0] == "done" and sorted(p.name for p in down.iterdir()) == sorted(names), (r, list(down.iterdir())))
+once.ask = real_ask
 (home / "Documents/Invoices/i.pdf").write_text("i")
 r = go("tidy the folder invoices")
 ok("a folder by its name", r[0] == "done" and (home / "Documents/Invoices/PDF/i.pdf").exists(), r)

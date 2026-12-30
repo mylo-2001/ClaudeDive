@@ -23,7 +23,7 @@ import lang
 import screen as s
 
 say = lang.say
-u = s.u
+u = getattr(s, "u", None)  # only on Windows; gamer.py has the eyes and hands for Linux and Mac
 GAME = r"(?:παιχνιδι\w*|game|minecraft|μα[ιη]νκραφτ|μινεκραφτ|μαινκραφτ|mincraft|paixnidi)"
 KNOWN = {"javaw", "java", "minecraft.windows", "minecraft"}
 WORK = {"explorer", "code", "cursor", "windsurf", "devenv", "winword", "excel", "powerpnt", "outlook", "olk", "onenote", "notepad", "notepad++", "acrobat", "acrord32", "cmd", "powershell", "pwsh", "windowsterminal", "wt", "conhost",
@@ -170,7 +170,7 @@ def true(rule: dict, now: np.ndarray, before: np.ndarray | None) -> bool:
 
 
 def tick() -> int:
-    return ctypes.windll.kernel32.GetTickCount()
+    return ctypes.windll.kernel32.GetTickCount() if u else int(time.monotonic() * 1000)
 
 
 class Hold:
@@ -193,6 +193,11 @@ class Hold:
     def mouse(self, flags: int, dx: int = 0, dy: int = 0) -> None:
         self.raw(s.INPUT(0, s.INPUT.U(mi=s.MOUSE(dx, dy, 0, flags, 0, 0))))
 
+    def put(self, x: int, y: int) -> None:
+        """The pointer goes there."""
+        u.SetCursorPos(x, y)
+        self.sent.append(tick())
+
     def press(self, what: str, until: float) -> None:
         """what: 'k:w' or 'm:left'. Pressed again while it is down, it only stays longer."""
         if what not in self.down:
@@ -203,7 +208,10 @@ class Hold:
         for what in [k for k, t in self.down.items() if t <= now]:
             del self.down[what]
             self.was.append(what)
-            self.key(what[2:], True) if what[0] == "k" else self.mouse(BUTTON[what[2:]][1])
+            try:
+                self.key(what[2:], True) if what[0] == "k" else self.mouse(BUTTON[what[2:]][1])
+            except Exception as e:  # noqa: BLE001 - the others are let go all the same
+                print("  (not let go:", what, type(e).__name__, ")", flush=True)
 
     def mine(self) -> str:
         """"" while only we play; else why it ends."""
@@ -349,6 +357,14 @@ class Player:
         self.live, self.h, self.long, self.model, self.count = live, h, int(long), model, minds
         self.eye, self.looks, self.delays, self.fired, self.frames, self.log = None, 0, [], 0, 0, []
 
+    eyes = staticmethod(lambda size: Eye(size))
+
+    def place(self) -> tuple[int, int, int, int]:
+        return s.rect(self.h)
+
+    def fit(self) -> None:
+        fits(self.h)
+
     def run(self, going=lambda: True) -> str:
         """Plays until the end and says how it ended."""
         fits(self.h)
@@ -387,12 +403,12 @@ class Player:
                 return {"stop": "", "person": say("Δικό σου", "It is yours"), "away": say("Σταμάτησα, άνοιξε άλλο παράθυρο", "I stopped, another window opened")}[why]
             if now - begin > self.long:
                 return say("Τέλος χρόνου. Πες «παίξε εσύ» για συνέχεια", "Time is up. Say “play it yourself” to go on")
-            box = s.rect(self.h)
+            box = self.place()
             k = min(1.0, WIDE / box[2])
             size = (round(box[2] * k), round(box[3] * k))
             if not eye or eye.size != size:
-                eye = self.eye = Eye(size)
-            fits(self.h)  # a page can become another page while we play
+                eye = self.eye = self.eyes(size)
+            self.fit()  # a page can become another page while we play
             free = next((m for m in minds if not m.busy), None) if now - last > .45 else None
             small = eye.look(box, bool(free))
             if free:
@@ -445,8 +461,7 @@ class Player:
                     except ImportError:  # without cv2 it turns once by the distance
                         turns.append({"left": [(d["aim"][0] - size[0] / 2) / aim.gain - view[0] + d["gone"][0], 0], "end": now + .3, "last": now})
                 elif "point" in d:
-                    u.SetCursorPos(box[0] + round(d["point"][0] / k), box[1] + round(d["point"][1] / k))
-                    hold.sent.append(tick())
+                    hold.put(box[0] + round(d["point"][0] / k), box[1] + round(d["point"][1] / k))
                 else:
                     turns.append({"left": d["turn"], "end": now + d["for"], "last": now})
             dx, dy = aim.step(small, (view[0] - shown[0], view[1] - shown[1]))

@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
+import sys
 import time
 from pathlib import Path
 from urllib.parse import quote
@@ -16,9 +18,13 @@ SECRET = re.compile(s.HUSH.pattern + r"|κωδικ|καρτα[σ]? (?:μου|τ�
 FOLDER, OLD = "ClaudeDive", 400
 
 
+LISTS = [Path(os.environ.get("APPDATA", "")) / "obsidian" / "obsidian.json"] if os.name == "nt" else [Path.home() / x / "obsidian" / "obsidian.json" for x in (
+    ("Library/Application Support",) if sys.platform == "darwin" else (".config", ".var/app/md.obsidian.Obsidian/config", "snap/obsidian/current/.config"))]
+
+
 def vaults() -> dict[str, tuple[Path, bool]]:
     """Name -> (folder, open now). Obsidian keeps the list itself."""
-    f = Path(os.environ.get("APPDATA", "")) / "obsidian" / "obsidian.json"
+    f = next((x for x in LISTS if x.is_file()), LISTS[0])
     try:
         got = json.loads(f.read_text(encoding="utf-8")).get("vaults", {})
         return {Path(v["path"]).name: (Path(v["path"]), bool(v.get("open"))) for v in got.values() if Path(v["path"]).is_dir()}
@@ -87,6 +93,7 @@ def facts(live, text: str, most: int = 14) -> list[str]:
     """What fits these words first, then the newest."""
     sync(live)
     known = (live.keep.get("vault_seen") if home(live) else None) or live.keep["remember"]
+    known = [x for x in known if not s.hush(x)]  # the person can write there too, and a password does not go along with a question
     want = stems(text)
     first = [x for x in known if want & stems(x)][-most:]
     return [*first, *[x for x in known[-most:] if x not in first]][:most]
@@ -124,7 +131,8 @@ def find(live, words: str) -> str:
 
 def forget(live) -> None:
     """Everything it wrote goes to the vault's own bin, where the person can take it back."""
-    if (h := home(live)) and h.is_dir():
+    h = Path(live.keep["vault"]) / FOLDER if live.keep.get("vault") else None  # also when the switch is off now: "everything" is everything
+    if h and h.is_dir():
         to = h.parent / ".trash" / f"{FOLDER} {time.strftime('%Y-%m-%d %H.%M.%S')}"
         to.parent.mkdir(exist_ok=True)
         h.rename(to)
@@ -145,7 +153,8 @@ def do(live, how: str) -> None:
     if how == "open":
         if not (f := note(live)) or not f.exists():
             raise s.Stop(say("Πες πρώτα «κράτα τη μνήμη στο Obsidian»", "First say “keep the memory in Obsidian”"))
-        os.startfile("obsidian://open?path=" + quote(str(f)))
+        to = "obsidian://open?path=" + quote(str(f))
+        os.startfile(to) if os.name == "nt" else subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", to], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         return live.show(say("Το ανοίγω", "Opening it"), "done")
     if not live.allowed("memory") or not live.allowed("obsidian"):
         live.permit()

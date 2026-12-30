@@ -67,6 +67,7 @@ ALL = {
     "restore": ("restore επαναφορα epanafora restaurer wiederherstellen restaurar ripristina", "επαναφορά",
                 say("Ξαναβάζω ένα skill που έβγαλες", "Put back a skill you took out"), say("Γράψε το όνομα του skill", "Write the name of the skill")),
     "model": ("model models μοντελο μοντελα montelo montela modele modell modelo modello", "μοντέλο", say("Ποιο Claude δουλεύει, από όσα έχει το πλάνο σου", "Which Claude works, of those in your plan"), say("Κοιτάω ποια μοντέλα έχεις", "Looking which models you have")),
+    "news": ("news whats-new new νεα νεο καινουρια nea neo kainouria kenouria neuheiten neues nouveautes novedades novita novidades", "νέα", say("Τι νέο έφερε το Claude: μοντέλα και εντολές του Claude Code", "What Claude brought: models and commands of Claude Code"), ""),
     "local": ("local ollama lmstudio lm-studio offline τοπικο τοπικα topiko lokal lokales locale", "τοπικό", say("Δικό σου μοντέλο αντί για Claude: Ollama ή LM Studio, εδώ ή σε server", "Your own model instead of Claude: Ollama or LM Studio, here or on a server"), say("Διάλεξε, ή βάλε τη διεύθυνση του server", "Choose, or paste the address of the server")),
     "openrouter": ("openrouter open-router router api apikey api-key κλειδι", "openrouter", say("Οποιοδήποτε μοντέλο με δικό σου κλειδί, πληρώνεις εκεί", "Any model with your own key, you pay there"), say("Φέρνω τα μοντέλα και τις τιμές", "Getting the models and prices")),
     "tv": ("tv television τηλεοραση τιβι tileorasi thleorash tilevrasi thlevrash fernseher televiseur television televisore televisao", "τηλεόραση", say("Τηλεχειριστήριο για Google TV και Android TV, στο ίδιο wifi", "Remote for Google TV and Android TV, in the same wifi"), say("Κοιτάω την τηλεόραση", "Looking at the TV")),
@@ -76,8 +77,10 @@ ALL = {
     "ask": ("ask web find question ρωτα ρωτησε ερωτηση ψαξε βρεσ rota rwta psakse vres frage frag demande cherche pregunta busca domanda chiedi cerca pergunta procura", "ρώτα", say("Ρώτα ή ψάξε κάτι. Γράψε πολλά /ρώτα στη σειρά και τα κάνουν μαζί τα ζωάκια", "Ask or look something up. Write several /ask in a row and the creatures do them together"), say("Γράψε την ερώτηση", "Write the question")),
     "server": ("server vps σερβερ servidor serveur", "server", say("Δουλειές στον δικό σου server, και με κλειστό υπολογιστή. Και το κινητό σου από παντού", "Jobs on your own server, also with this computer off. And your phone from anywhere"), say("Γράψε τη δουλειά, ή τη διεύθυνση του server σου", "Write the job, or the address of your server")),
     "hidden": ("hidden background ghost κρυφα κρυφη kryfa krifa cache versteckt oculto nascosto escondido", "κρυφά", say("Δουλειά σε σελίδες, σε δικό μου browser που δεν φαίνεται. Το ποντίκι μένει δικό σου", "A job on web pages in a browser of mine that is not shown. The mouse stays yours"), say("Γράψε τη δουλειά, π.χ. βρες τρία ξενοδοχεία στο Ναύπλιο", "Write the job, for example find three hotels in Nafplio")),
+    "trip": ("trip travel holiday ταξιδι ταξιδια διακοπεσ taksidi taxidi voyage reise viaje viaggio viagem", "ταξίδι", say("Βρίσκει εισιτήρια και ξενοδοχείο, και φτιάχνει πλάνο με ημερομηνίες και κόστος. Μετά το κλείνετε μαζί", "Finds tickets and a place to stay, and makes a plan with dates and costs. Then you book it together"), say("Γράψε πού και πότε, π.χ. Παρίσι, 4 μέρες τον Μάρτιο, 2 άτομα", "Write where and when, for example Paris, 4 days in March, 2 people")),
     "pet": ("pet creature crab ζωακι ζωο πλασματακι zoaki zwaki zvaki animal haustier tier mascota animale mascote", "ζωάκι", say("Το ζωάκι: έλα, κρύψου, κάτσε, περπάτα, χρώμα", "The creature: come, hide, sit, walk, colour"), say("Έρχεται", "Coming")),
     "battle": ("battle duel arena μαχη μαχεσ μονομαχια maxi maxh mahi monomaxia bataille duell kampf batalla battaglia batalha", "μάχη", say("Μια μικρή μάχη: με το ρομπότ, με όποιον κάθεται δίπλα ή με φίλο στο ίδιο Wi-Fi", "A small duel: with the robot, with whoever sits next to you, or a friend in the same Wi-Fi"), ""),
+    "visualizer": ("visualizer scene σκηνη skini skhnh visualiseur visualizador szene cena", "σκηνή", say("Μια ζωντανή σκηνή σε όλη την οθόνη: ζωγραφίζει ό,τι λες και κινείται με τη μουσική", "A live scene on the whole screen: it paints what you say and moves with the music"), ""),
     "replay": ("replay again-what επαναληψη epanalipsi epanalhpsh ralenti wiederholung repeticion replica", "επανάληψη", say("Τα τελευταία 30 δευτερόλεπτα από ό,τι έκανα, βήμα βήμα", "The last 30 seconds of what I did, step by step"), ""),
     "computer": ("computer pc hogs mixer cpu processes υπολογιστησ υπολογιστη ypologistis ypologisths ordinateur rechner ordenador computador", "υπολογιστής", say("Τι τον βαραίνει, τι κόλλησε, και ήχος για κάθε πρόγραμμα", "What slows it, what hangs, and the volume of each program"), say("Διάλεξε", "Choose")),
     "effort": ("effort thinking σκεψη skepsi skepsh reflexion denken pensiero pensamiento", "σκέψη", say("Πόσο σκέφτεται πριν απαντήσει", "How much it thinks before it answers"), say("Κοιτάω τα επίπεδα", "Looking at the levels")),
@@ -633,6 +636,9 @@ def do(live, name: str, text: str, turn: int) -> None:
         return live.permit()
     if name == "doctor":
         return live.act("doctor", text.strip())
+    if name == "visualizer":
+        t = plain(text)
+        return live.act("stage", "close" if re.match(r"(?:close|off|stop|κλεισ|σταματ)", t) else "open here" if re.match(r"(?:here|εδω|main)", t) else "open")
     if name == "skills":
         return live.skill("list", "", "", turn)
     if name == "update":
@@ -696,10 +702,14 @@ def do(live, name: str, text: str, turn: int) -> None:
         if not text.strip():
             raise Stop(say("Γράψε και την ερώτηση", "Write the question too"))
         return live.brain.ask(text.strip(), turn)
+    if name == "news":
+        return __import__("news").do(live, text)
     if name == "server":
         return __import__("away").do(live, text, turn)
     if name == "hidden":
         return __import__("hidden").do(live, text)
+    if name == "trip":
+        return __import__("trip").do(live, text)
     if name == "pet":
         import pet
         words = text.strip()

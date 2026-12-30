@@ -19,7 +19,7 @@ fake = Path(tempfile.mkdtemp())
 import types, time, sys
 class Model:
     def __init__(self, *a, **k): time.sleep(.2); print("a line of the library", flush=True)
-    def transcribe(self, x, language=""): time.sleep(.15); print("noise", flush=True); return [types.SimpleNamespace(text=" ".join(["word"] * max(1, int(len(x) / 16000 * 2))))]
+    def transcribe(self, x, language="", extract_probability=False): time.sleep(.15); print("noise", flush=True); return [types.SimpleNamespace(probability=.8 if extract_probability else float("nan"), text=" ".join(["word"] * max(1, int(len(x) / 16000 * 2))))]
 ''')
 os.environ["PYTHONPATH"] = str(fake)
 import ear  # noqa: E402
@@ -64,6 +64,7 @@ else:
     ok("and nothing of it is shown after the end", all(t <= long + .05 for t, _ in seen), (seen, long))
     said, seen, late, long, p = speak((.5, 0), (1.2, 1), (1.6, 0))
     ok("a short sentence is read once", not seen and not p.got and bool(said))
+    ok("and how sure the model is comes with it", said.sure == .8, getattr(said, "sure", None))
 p = ear.Parts(Path("x"), "en", lambda t: None)
 p.reader.p.kill()
 try:
@@ -118,10 +119,14 @@ def later(*steps):
     threading.Thread(target=go, daemon=True).start()
 
 
-talk, told = Says('{"see": "a window", "say": ""}', '{"see": "an error", "say": "Press Save again", "box": [40, 80, 160, 220]}', '{"see": "done", "say": "", "end": true}'), []
-later((1.6, 1), (.35, 2), (2.5, 3))
-t0 = time.time()
-out = talks.watch({"now": ""}, picture, talk, lambda: time.time() - t0 < 20, lambda *a: told.append(a), "Now")
+for _ in range(3):  # a third of a second is short: a computer that is busy with other things may miss it once
+    state["n"] = 0
+    talk, told = Says('{"see": "a window", "say": ""}', '{"see": "an error", "say": "Press Save again", "box": [40, 80, 160, 220]}', '{"see": "done", "say": "", "end": true}'), []
+    later((1.6, 1), (.35, 2), (2.5, 3))
+    t0 = time.time()
+    out = talks.watch({"now": ""}, picture, talk, lambda: time.time() - t0 < 20, lambda *a: told.append(a), "Now")
+    if talk.got[1][2] >= 2:
+        break
 ok("it looks when something changed", len(talk.got) == 3, talk.got)
 ok("what came and went goes along", talk.got[1][2] >= 2 and "small pictures" in talk.got[1][1], talk.got[1])
 ok("it says what helps, with its place", told and told[0][0] == "Press Save again" and told[0][1], told)

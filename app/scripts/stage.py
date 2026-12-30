@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import screen as s
 
-GREEK = s.Companion.GREEK
+GREEK = lang.GREEK
 TITLE = lang.say("ClaudeDive σκηνή", "ClaudeDive Visualizer")
 # what it is called elsewhere: visualizer, visualiseur, visualizador, scène, Szene ... (plain letters)
 ABROAD = re.compile(r"(?:claude,? )?(?:(?P<shut>close|stop|end|quit|exit|hide|turn off|ferme[rz]?|arrete[rz]?|quitte|schlie(?:ß|ss)e?|beende|stopp\w*|cierra|deten|para|chiudi|ferma|fecha|feche|encerra|pare|sluit|zamknij|kapat|закрои|inchide)"
@@ -346,6 +346,34 @@ class Painter:
 
 
 # ---------- the sound of the computer ----------
+class Meter:
+    """Bass, middle, high and beat out of the sound of the last twentieth of a second."""
+    N = 2048
+
+    def __init__(self, rate: int):
+        import numpy as np
+        self.np, self.ring, self.win = np, np.zeros(self.N, np.float32), np.hanning(self.N)
+        f = np.fft.rfftfreq(self.N, 1 / rate)
+        self.bands = [(f > 35) & (f < 150), (f > 300) & (f < 2200), (f > 4000) & (f < 12000)]
+        self.top, self.mean, self.beat, self.heard = [1e-4] * 3, 0.0, 0.0, 0.0
+
+    def add(self, x) -> None:
+        self.ring, self.heard = self.np.concatenate((self.ring, x))[-self.N:], time.time()
+
+    def numbers(self) -> list[float]:
+        np = self.np
+        if time.time() - self.heard > .15:
+            self.ring = np.zeros(self.N, np.float32)  # nothing plays: the system sends nothing
+        spec, out = np.abs(np.fft.rfft(self.ring * self.win)) / self.N, []
+        for i, b in enumerate(self.bands):
+            v = float(np.sqrt((spec[b] ** 2).mean()))
+            self.top[i] = max(v, self.top[i] * .9985, 2e-6)  # loud and quiet songs move the picture alike
+            out.append(min(1.0, (v / self.top[i]) ** 1.3) if v > 3e-6 else 0.0)
+        self.beat = 1.0 if out[0] > .45 and out[0] > self.mean * 1.35 and self.beat < .35 else self.beat * .86
+        self.mean += (out[0] - self.mean) * .08
+        return [round(v, 3) for v in (*out, self.beat)]
+
+
 class Ear(threading.Thread):
     """Bass, middle, high and beat of whatever plays on the speakers (WASAPI loopback). Only four numbers leave this class."""
 
@@ -385,10 +413,7 @@ class Ear(threading.Thread):
         ok(call(client, 3, ctypes.c_int(0), ctypes.c_uint32(0x20000), ctypes.c_longlong(2_000_000), ctypes.c_longlong(0), fmt, None), "start")
         ok(call(client, 14, g("C8ADBD64-E71E-48A0-A4DE-185C395CD317"), ref(cap)), "capture")
         ok(call(client, 10), "run")
-        N, ring = 2048, np.zeros(2048, np.float32)
-        win, f = np.hanning(N), np.fft.rfftfreq(N, 1 / rate)
-        bands = [(f > 35) & (f < 150), (f > 300) & (f < 2200), (f > 4000) & (f < 12000)]
-        top, mean, beat, heard, born = [1e-4] * 3, 0.0, 0.0, 0.0, time.time()
+        meter, born = Meter(rate), time.time()
         try:
             while self.on:
                 size = ctypes.c_uint32()
@@ -399,21 +424,10 @@ class Ear(threading.Thread):
                     if n.value:
                         x = np.zeros(n.value, np.float32) if flags.value & 2 else np.frombuffer(ctypes.string_at(data, n.value * ch * 4), np.float32).reshape(-1, ch).mean(1)
                         self.raw(x, rate)
-                        ring = np.concatenate((ring, x))[-N:]
-                        heard = time.time()
+                        meter.add(x)
                     call(cap, 4, n)
                     ok(call(cap, 5, ref(size)), "sound went away")
-                if time.time() - heard > .15:
-                    ring = np.zeros(N, np.float32)  # nothing plays: Windows sends nothing
-                spec = np.abs(np.fft.rfft(ring * win)) / N
-                out = []
-                for i, b in enumerate(bands):
-                    v = float(np.sqrt((spec[b] ** 2).mean()))
-                    top[i] = max(v, top[i] * .9985, 2e-6)  # loud and quiet songs move the picture alike
-                    out.append(min(1.0, (v / top[i]) ** 1.3) if v > 3e-6 else 0.0)
-                beat = 1.0 if out[0] > .45 and out[0] > mean * 1.35 and beat < .35 else beat * .86
-                mean += (out[0] - mean) * .08
-                self.now = [round(v, 3) for v in (*out, beat)]
+                self.now = meter.numbers()
                 time.sleep(.025)
                 if time.time() - born > 20 and self.moved(many, one, call, ref, P):
                     return
@@ -524,11 +538,19 @@ class Stage:
         """Fills the second monitor, or the only one. Gives the address of the page."""
         if self.on:
             return self.url
-        self.on, self.ear = True, Ear()
+        self.on, self.ear = True, (Ear if os.name == "nt" else __import__("scenes").Speakers)()
         self.ear.start()
         self.url = f"http://127.0.0.1:{self.serve()}/?k={self.key}"
         threading.Thread(target=self.painter.warm, daemon=True).start()
-        if browser:
+        if browser and os.name != "nt":
+            import scenes
+            try:
+                self.window = scenes.browse(self.url, here)
+            except (s.Stop, OSError):
+                self.close()
+                raise
+            threading.Thread(target=self.watch, args=(0,), daemon=True).start()
+        elif browser:
             import monitors
             at = monitors.areas()
             x, y = at[0 if here or len(at) < 2 else 1][:2]

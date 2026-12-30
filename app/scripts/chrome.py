@@ -98,7 +98,10 @@ def home() -> list:
 
 def outside(a: str) -> bool:
     x = ipaddress.ip_address(a)
-    return x.is_global and not (x.version == 6 and (x in ipaddress.ip_network("64:ff9b::/96") or any(x in n for n in home())))
+    return x.is_global and not x.is_multicast and not (x.version == 6 and (x.is_site_local or x in ipaddress.ip_network("::/96") or x in ipaddress.ip_network("64:ff9b::/96") or any(x in n for n in home())))
+
+
+PINS: dict[str, list[str]] = {}  # as long as this browser lives
 
 
 def reach(host: str, port: int) -> list[tuple[str, int]]:
@@ -106,8 +109,13 @@ def reach(host: str, port: int) -> list[tuple[str, int]]:
     if port not in (80, 443, 8080, 8443):
         return []
     try:
-        some = [a[4][0].split("%")[0] for a in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)]
-        return [(a, port) for a in dict.fromkeys(some)] if some and all(map(outside, some)) else []
+        if host.lower() in PINS:  # a name keeps the address it had first, or a page could give its own name to a device at home
+            return [(a, port) for a in PINS[host.lower()]]
+        some = list(dict.fromkeys(a[4][0].split("%")[0] for a in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)))
+        if not some or not all(map(outside, some)):
+            return []
+        PINS[host.lower()] = some
+        return [(a, port) for a in some]
     except (ValueError, OSError):
         return []
 
@@ -117,6 +125,7 @@ class Filter(socketserver.ThreadingTCPServer):
     daemon_threads = True
 
     def __init__(self):
+        PINS.clear()
         super().__init__(("127.0.0.1", 0), Pipe)
         threading.Thread(target=self.serve_forever, daemon=True).start()
 

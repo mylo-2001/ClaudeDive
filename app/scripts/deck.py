@@ -21,11 +21,11 @@ from rules import Stop, hush, plain
 
 say = lang.say
 MAC = sys.platform == "darwin"
-KNOWN = ("tv", "home", "model", "effort", "usage", "local", "openrouter", "team", "skills", "create", "download", "remove", "restore", "history", "doctor", "help", "ask", "meeting", "recipes", "replay", "rule", "preferences", "try", "pause", "resume", "tidy", "computer", "tour", "language", "update", "plan", "goal", "continue", "fix", "install", "mcp", "plugin", "remote", "hidden", "table", "mode", "missed", "seen", "speed", "hello", "look")
+KNOWN = ("tv", "home", "model", "effort", "usage", "local", "openrouter", "team", "skills", "create", "download", "remove", "restore", "history", "doctor", "help", "ask", "meeting", "recipes", "replay", "rule", "preferences", "try", "pause", "resume", "tidy", "computer", "tour", "language", "update", "plan", "goal", "continue", "fix", "install", "mcp", "plugin", "remote", "hidden", "trip", "table", "mode", "missed", "seen", "speed", "hello", "look", "news", "server", "text")
 TRIED: list = []  # the last rehearsal: the job, its window, when
-OWN = {"home", "local", "openrouter", "mcp"}  # their words may carry an address or a key: never kept with the job
+OWN = {"home", "local", "openrouter", "mcp", "server"}  # their words may carry an address or a key: never kept with the job
 KEEP = Path()
-HOST = SimpleNamespace(guard=None, pet=lambda on: None, picture=lambda most: b"", replay=None, again=lambda: None, sure=lambda text: False, fill=lambda title, about, secret=False: None, rights=lambda: None, right=lambda name: False, effects=lambda: False, task=lambda name, what, strict: None, speech=Path())
+HOST = SimpleNamespace(front=lambda: None, private=lambda h: True, want=lambda text: None, guard=None, closed=lambda: False, pet=lambda on: None, picture=lambda most: b"", replay=None, again=lambda: None, sure=lambda text: False, fill=lambda title, about, secret=False: None, rights=lambda: None, right=lambda name: False, effects=lambda: False, task=lambda name, what, strict: None, speech=Path())
 WHOLE: dict[str, str] = {}  # the words of a job as they were written, only in memory
 CHILDREN: list[subprocess.Popen] = []
 
@@ -37,6 +37,8 @@ def tie(p: subprocess.Popen) -> subprocess.Popen:
 
 
 def end() -> None:
+    if gear := sys.modules.get("gear"):
+        gear.halt(6)
     for p in CHILDREN:
         if p.poll() is None:
             p.kill()
@@ -67,6 +69,26 @@ def launch(model: str, effort: str, at: Path):
                                 cwd=KEEP / "work", env=local.env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL))
 
 
+def lines(p, q) -> None:
+    """Each finished line of the answer goes on the queue, then None at the end of the turn."""
+    text = ""
+    for raw in iter(p.stdout.readline, b""):
+        try:
+            m = json.loads(raw)
+        except ValueError:
+            continue
+        if m.get("type") == "stream_event":
+            text += m["event"].get("delta", {}).get("text", "")
+            *some, text = text.split("\n")
+            for x in some:
+                q.put(x)
+        elif m.get("type") == "result":
+            q.put(text)
+            text = ""
+            q.put(None)
+    q.put(None)
+
+
 def papers_home() -> Path:
     d = Path.home() / "ClaudeDive"
     d.mkdir(mode=0o700, exist_ok=True)
@@ -85,13 +107,12 @@ def install(at: Path) -> None:
     subprocess.Popen = Quiet
     show = lambda what: [str(Path(__file__).with_name("waves.py")), what] if HOST.effects() else ["-c", "import sys; sys.stdin.read()"]  # without effects the work goes on all the same
     module("screen", HALT=threading.Event(), Stop=Stop, plain=plain, hush=hush, tie=tie, STATE=work, SHOW=show, Ask=lambda head, text: SimpleNamespace(text=text), **{x: getattr(rules, x) for x in ("HARD", "HUSH", "KEYLIKE", "RISKY", "VAGUE")})
-    module("brain", MODELS=rules.MODELS, EFFORT="", launch=launch)
+    module("brain", MODELS=rules.MODELS, EFFORT="", launch=launch, Brain=SimpleNamespace(read=lines))
     import nearby
     module("files", **{x: getattr(nearby, x) for x in ("place", "own", "free", "one", "explorer", "SEEN")})
     module("duck", programs=lambda calls=False: [(x["name"].lower(), None) for x in nearby.sounds()], FREE=set())
     import tour
     tour.steps = nearby.steps
-    module("stage", Ear=object)
     module("laptop", say=say)
     import works
     works.fit()
@@ -238,6 +259,7 @@ class Live:
     links = maker = None
     listed = None  # the numbers of /continue
     linked_last = (0.0, "")
+    passed = None  # a sentence that the scene gave back
     LOCK = threading.Lock()
 
     def __init__(self, server, j: dict):
@@ -324,7 +346,7 @@ def load(server) -> None:
     import surf
     surf.HEARD[0] = limits.saw
     local.load(Live(server, {"id": "", "state": "works"}))
-    if (e := str(Live.keep.get("effort") or "")) in ("medium", "high", "xhigh", "max"):
+    if (e := str(Live.keep.get("effort") or "")) != "low" and re.fullmatch(r"[a-z][a-z-]{1,19}", e):
         brain.EFFORT = e
     first, env = server.start, server.env
 
@@ -338,6 +360,17 @@ def load(server) -> None:
         model = model or (mine if re.fullmatch(r"[a-z0-9][a-z0-9.\[\]-]{1,60}", mine) else "")
         return first([*args, *(["--effort", brain.EFFORT] if brain.EFFORT and model != "haiku" and not local.ON else [])], rules_, at, local.who(model) if local.ON else model)
     server.start, server.env = start, lambda: local.env() if local.ON else env()
+    plainly = server.DO["ask"]
+
+    def ask(j: dict) -> str:
+        """A question goes with what they asked to be remembered, and in Obsidian the talk is written down. Both only with their permissions."""
+        import gear
+        import vault
+        live = Live(server, j)
+        said = plainly({**j, "text": gear.known(live, j["text"]) + j["text"]})
+        vault.talked(live, j["text"], said)
+        return said
+    server.DO["ask"] = ask
 
 
 def rows() -> list[list[str]]:
@@ -350,6 +383,16 @@ def rows() -> list[list[str]]:
 # ---------- which command it is
 def parse(text: str) -> tuple[str, str] | None:
     """('tv', 'louder|3') or None. Only what the person wrote or said comes here, never what a page or a file says."""
+    import scenes
+    if how := scenes.parse(text):
+        return "scene", how
+    got = order(text)
+    if text != Live.passed and scenes.wants(text, got):
+        return "paint", text
+    return got
+
+
+def order(text: str) -> tuple[str, str] | None:
     import commands
     import crew
     import home
@@ -367,11 +410,20 @@ def parse(text: str) -> tuple[str, str] | None:
     word = plain(text).strip(" .!;?")
     if Live.tour and re.fullmatch(r"(?:claude )?(?:επομενο|παμε στο επομενο|συνεχισε|next|go on|epomeno|weiter|suivant|siguiente|avanti|seguinte|τελοσ|κλεισε (?:την )?ξεναγηση|αρκει|end|stop|telos|ende|fin|fine|fim)", word):
         return "tour?", text
+    import play
+    if how := play.parse(text):
+        return "game", how
+    import gear
+    if got := gear.parse(text):
+        return got
     if re.fullmatch(r"(?:claude )?(?:αναιρεσε|αναιρεση|παρ(?:ε)? το πισω|γυρνα το πισω|(?:κανε ?το )?οπωσ ηταν(?: πριν)?|undo(?: it| that| this)?|put it back|take it back|anairese|gyrna to piso)", word):
         return "undo", ""
     import pc
     if how := pc.parse(text):
         return "computer", "\n".join(how)
+    import trip
+    if how := trip.parse(text):
+        return "trip", how
     if got := commands.parse(text):
         if got[0] in KNOWN:
             return got
@@ -388,6 +440,8 @@ def parse(text: str) -> tuple[str, str] | None:
     if n := home.find(me, text):
         return "home", n
     if got := skills.parse(text):
+        if got[0] == "slash" and not (HOST.right("skills") and any(x.name.lower() == got[1].lower() for x in skills.find())) and (name_ := __import__("news").find(me, got[1])):
+            return "news", f"{name_} {got[2] if len(got) > 2 else ''}".strip()
         if got[0] == "slash" and not HOST.right("skills"):  # their folder is not even read
             raise Stop(say(f"Δεν ξέρω το /{got[1][:30]}. Αν είναι skill σου, άνοιξε το «Τα skills μου» στις άδειες.", f"I do not know /{got[1][:30]}. If it is a skill of yours, turn on “My skills” in the permissions."))
         if got[0] != "slash" or any(x.name.lower() == got[1].lower() for x in skills.find()):
@@ -431,6 +485,31 @@ def run(server, j: dict) -> str:
             if how not in ("level", "mixer", "hogs", "stuck", "end"):  # typed after the slash
                 how, arg = (__import__("pc").parse(rest) or ("hogs", "")) if rest.strip() else ("hogs", "")
             nearby.computer(live, how, arg)
+        elif what == "game":
+            __import__("gamer").do(live, rest, HOST)
+        elif what == "scene":
+            __import__("scenes").do(live, rest, HOST)
+        elif what == "paint":
+            did = __import__("scenes").paint(rest)
+            if did == "pass":  # it was for ClaudeDive itself
+                Live.passed = rest
+                HOST.want(rest)
+            live.answer(say("Στη σκηνή", "On the scene") if did == "done" else say("Το κάνω εγώ", "I do it") if did == "pass" else say("Δεν είχε κάτι να ζωγραφίσω", "There was nothing to paint in it"))
+        elif what in ("music", "shot", "marked", "memory", "vault"):
+            __import__("gear").do(live, what, rest)
+        elif what == "text":
+            import picked
+            if not rest.strip():
+                raise Stop(say("Μάρκαρε κείμενο και γράψε τι να το κάνω, π.χ. /κείμενο μετάφρασέ το στα αγγλικά", "Mark a text and write what to do with it, for example /text translate it into Greek"))
+            how = picked.parse(rest) or picked.parse(rest + " " + say("αυτό", "this"))
+            if not how:
+                raise Stop(say("Μπορώ: μετάφραση, πιο ευγενικό, πιο σύντομο, διόρθωση, περίληψη, εξήγηση, απάντηση, πίνακα Excel", "I can: translate, more polite, shorter, correct, summary, explain, reply, a table for Excel"))
+            __import__("gear").do(live, "marked", how[1])
+        elif what == "server":
+            __import__("away").do(live, rest, 0)
+        elif what == "news":
+            live.j["uses"] = "code"
+            __import__("news").do(live, rest)
         elif what == "language":
             language(live, rest)
         elif what == "links":
@@ -444,6 +523,19 @@ def run(server, j: dict) -> str:
                 raise Stop(say("Γράψε και τη δουλειά, π.χ. /κρυφά βρες τρία ξενοδοχεία στη Ρώμη", "Write the job too, for example /hidden find three hotels in Rome"))
             HOST.task("web", rest.strip(), False)
             live.answer(say("Ξεκινάω, σε δικό μου browser που δεν φαίνεται", "I begin, in a browser of my own that is not shown"))
+        elif what == "trip":
+            import trip
+            done = sorted((x for x in list(server.JOBS.values()) if x["kind"] == "web" and x["state"] == "done" and trip.MARK in x["text"]), key=lambda x: x["born"])
+            if done and (live.keep.get("trip") or {}).get("job") != done[-1]["id"]:
+                live.keep["trip"] = {"job": done[-1]["id"], "links": trip.links(done[-1].get("text_out") or "")}
+                live.save()
+            if got_ := trip.pick(live, rest):
+                import gear
+                gear.page(got_[1])
+                live.answer(trip.next_(*got_))
+            else:
+                HOST.task("web", " ".join(rest.split())[:60] + "\n" + trip.wish(live, rest), False)
+                live.answer(say("Ψάχνω εισιτήρια και ξενοδοχεία, σε δικό μου browser που δεν φαίνεται. Μετά γράψε /ταξίδι 1 για να ανοίξω την πρώτη επιλογή", "I look for tickets and places to stay, in a browser of my own that is not shown. Then write /trip 1 and I open the first choice"))
         elif what == "mode":
             __import__("guard").mode(live, rest, HOST.pet)
         elif what == "seen" and not live.keep["agreed"]["recall"]:

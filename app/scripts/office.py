@@ -9,9 +9,9 @@ import threading
 
 import laptop
 import screen as s
+import shape
 
 say = laptop.say
-BAD = re.compile(r"\||webservice|hyperlink|\bcall\s*\(|register|\bexec\s*\(|importdata|\brtd\s*\(|\bdde", re.I)  # formulas that reach out of the sheet
 # Data comes in as JSON and is only ever put into cells and text boxes, never run.
 SHELL = r"""
 $ErrorActionPreference='Stop'
@@ -98,35 +98,17 @@ def ask(x: dict, wait: float = 30) -> dict:
 
 def put(step: dict, here: bool) -> tuple[str, int, object]:
     """(what to tell Claude, the window, the way back). `here`: the person wants it in the open document."""
-    colour = step.get("color") if re.fullmatch(r"#[0-9a-fA-F]{6}", str(step.get("color", ""))) else "#1F4E79"
-    if "sheet" in step:
-        rows = [[c if isinstance(c, (int, float, str)) or c is None else str(c) for c in r][:40] for r in step["sheet"] if isinstance(r, list)][:400] if isinstance(step["sheet"], list) else []
-        if not rows:
-            raise s.Stop("needs exactly one of: a list of rows")
-        if any(isinstance(c, str) and c[:1] in "=+-@" and BAD.search(c) for r in rows for c in r):
-            raise s.Stop(say("Αυτός ο τύπος βγαίνει έξω από το φύλλο, δεν τον βάζω", "That formula reaches out of the sheet, I leave it out"))
-        x = {"do": "sheet", "rows": rows, "at": step["at"] if re.fullmatch(r"[A-Za-z]{1,3}[1-9]\d{0,5}", str(step.get("at", ""))) else "A1", "head": step.get("head", True) is True, "color": colour, "here": here,
-             "over": here and step.get("over") is True}
-    elif "slides" in step:
-        slides = [{"title": str(q.get("title", ""))[:200], "points": [str(z)[:400] for z in (q.get("points") if isinstance(q.get("points"), list) else [q.get("points", "")])][:12]} for q in step["slides"] if isinstance(q, dict)][:40] \
-            if isinstance(step["slides"], list) else []
-        if not slides:
-            raise s.Stop("needs exactly one of: a list of slides")
-        x = {"do": "slides", "slides": slides, "color": colour, "here": here}
-    else:
-        parts = [{"as": q.get("as") if q.get("as") in ("h", "h2", "p", "li") else "p", "text": str(q.get("text", ""))[:8000]} for q in step["doc"] if isinstance(q, dict)][:300] if isinstance(step["doc"], list) else \
-            [{"as": "p", "text": z} for z in str(step["doc"]).split("\n") if z.strip()]
-        if not parts:
-            raise s.Stop("needs exactly one of: a list of paragraphs")
-        x = {"do": "doc", "parts": parts, "here": here}
+    try:
+        x = shape.clean(step, here)
+    except shape.Wrong as e:
+        raise s.Stop(str(e)) from None
+    except shape.Outside:
+        raise s.Stop(say("Αυτός ο τύπος βγαίνει έξω από το φύλλο, δεν τον βάζω", "That formula reaches out of the sheet, I leave it out")) from None
     got = ask(x)
     if not got["ok"]:
-        if got["why"] == "FULL":
-            return 'There is something in those cells already; nothing was written. Choose a free "at", or add "over": true only if they asked to replace it.', 0, None
-        return f"Office refused ({got['why'][:150]}); nothing was written. Try once more in a simpler form, or do it in the window.", 0, None
+        return shape.told(got), 0, None
     n = got["n"]
-    told = f"Written into {'a new' if got['new'] else 'the open'} document {got['name']}." + (f" {got['bad']} cells show an error: correct them." if got.get("bad") else "")
-    return told, int(got["hwnd"]), lambda: ask({"do": "back", "n": n})["ok"]
+    return shape.told(got), int(got["hwnd"]), lambda: ask({"do": "back", "n": n})["ok"]
 
 
 def change(old: str, new: str) -> int:

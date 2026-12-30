@@ -56,6 +56,7 @@ for said, want in (("Claude, open the calculator", "open the calculator"), ("ÎšÎ
     ok(f"{said!r}", ear.named(said) == want, ear.named(said))
 
 unix.KEEP = pathlib.Path(tempfile.mkdtemp())
+unix.deck.install(unix.KEEP)  # the program does this first too
 a = unix.App.__new__(unix.App)
 a.ear, a.open, a.deaf, a.one, a.calls, a.loud, a.win, a.over = threading.Event(), threading.Event(), False, threading.Lock(), threading.Event(), False, None, False
 shown, sent, wants, heard, closed, stopped = [], [], [], [], [], []
@@ -66,18 +67,21 @@ gone = [""]
 unix.ear.missing = lambda m: gone[0]
 
 
+sure = [.9]
+
+
 class Reader:
     def __init__(self, *a):
         pass
 
     def ask(self, pcm):
-        return pcm
+        return ear.Heard(pcm, sure[0])
 
     def close(self):
         closed.append(1)
 
 
-def ever(stop, going):
+def ever(stop, going, each=None, tail=None):
     while not stop.is_set() and going():
         if heard:
             x = heard.pop(0)
@@ -116,6 +120,22 @@ ok("and takes the next sentence", until(lambda: wants[-1:] == ["what time is it"
 heard.append("and buy some milk")
 time.sleep(.4)
 ok("but not the one after it", len(wants) == 2, wants)
+doubts, answer = [], [False]
+a.sure = lambda q: (doubts.append(q), answer[0])[1]
+sure[0], n = .2, len(wants)
+heard.append("Claude, delete the voice")
+ok("what was not heard well is asked first", until(lambda: len(doubts) == 1) and "delete the voice" in doubts[0])
+time.sleep(.3)
+ok("and without a yes nothing is done", len(wants) == n, wants[n:])
+answer[0] = True
+heard.append("Claude, delete the invoice")
+ok("with a yes it is done", until(lambda: wants[-1:] == ["delete the invoice"]), wants)
+sure[0] = .9
+del wants[n:]
+long = b"x" * 64000
+a1, a2, a3, a4 = ear.tidy(["Open", " Spotify", .91, .42], long), ear.tidy(["hello there"], long), ear.tidy(["one", "two", .9], long), ear.tidy(["hello", float("nan")], long)
+ok("the recogniser says how sure it is", a1 == "Open Spotify" and a1.sure == .42)
+ok("without a number for each part it is not sure", a2.sure == a3.sure == a4.sure == 0)
 with a.one:
     heard.append("Claude, not this one")
     time.sleep(.4)

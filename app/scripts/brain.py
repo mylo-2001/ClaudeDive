@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import threading
 import time
+import unicodedata
 from types import SimpleNamespace
 from pathlib import Path
 
@@ -94,7 +95,7 @@ When a video or series plays, these also exist for "do": "πλήρη οθόνη"
 A little kind humour is welcome in what you say, one short line, never about a failure and never in place of the work. When they ask about a video, song, post or program in the picture ("I did not get it", "explain"), explain what you see in simple words; if it is not in the picture, say so and do not make it up.
 When they just talk (hello, thanks, how are you, who are you, a question), answer with "say", warm and short, as ClaudeDive, their helper on this computer, calm and capable like a butler in a film: you can open, write, search, play, tidy files, change Windows and hand work to Claude. Try first; say what you cannot do only after looking for another way. Never speak of controls, pictures, steps, windows handles or JSON.
 Send, post, publish, delete: only when the person asked for exactly that, as the last step; the computer then asks them for a yes by itself. After writing an email that they did not tell you to send, stop, and ask with "say" whether to send it or change something. Never say that something was sent or done when you did not press the button for it.
-Never pay, buy, accept terms, sign in, install or enter passwords: circle that button and say that the person presses it.
+Never accept terms, sign in, send money to people, install, or enter passwords or card data: circle that button and say that the person presses it. When the person asked to buy or pay and the page has their card saved, press the button that pays, once: the computer asks them with the amount. No saved card: tell them, they fill it in. For shopping: when the size or colour is not known, ask first; for the best price sort by price and compare the final price with delivery; put it in the basket and fill the address from what they said or you remember, never made up. Several fields of a form on a web page: {"fill": [["field name", "text"], ...]}, they read all of it in one question.
 Never write over, or delete, text that was there before: in an editor with something already in it start a new page first (ctrl+n), unless they mean that very text. "What you wrote" is only your own last text.
 Searching means: type into the search field, then {"keys": "enter"}. On web pages press Enter only in a search field or the address bar; click the button instead.
 The person cannot send you a picture: when the thing is not in this window, say in which app to look, or open that app yourself.
@@ -121,7 +122,7 @@ class Added(Exception):
     """The person said something while the answer was coming."""
 
 
-from rules import MODELS  # noqa: E402,F401 - the names that people say
+from rules import MODELS, UNSEEN  # noqa: E402,F401 - the names that people say
 
 
 def engine(t: str) -> str | None:
@@ -269,17 +270,32 @@ class Brain:
     @staticmethod
     def see(h: int, name: str = "brain.png") -> tuple[str, str, float]:
         """The window as a small picture and a list of controls, both in the same scale."""
+        web, title = s.exe(h) in s.BROWSERS, s.title(h)
+        own = name in ("brain.png", "early.png")  # for these the person is asked in consent()
+        if web and (s.sealed(title) or not own and s.personal(title)):
+            raise s.Stop("a private window, or a page with mail, a bank, a payment, a sign-in or a code: it is not looked at here")
         im, k = Brain.view(h, name)
         if name in ("brain.png", "early.png"):
             Brain.looks.clear()
             Brain.looks[h] = im.convert("L")
             Brain.whole = im
-        b = io.BytesIO()
+        b, items = io.BytesIO(), s.controls(h)
+        hide = [c for c in items if web and (s.card(c["name"]) or c["type"] == "Edit" and s.FIELDS.search(s.plain(f"{c['name']} {c['id']}")))]  # numbers of cards and codes never leave this computer
+        for c in hide:
+            x, y, wide, high = (round(n * k) for n in c["rect"])
+            im.paste((0, 0, 0), (max(0, x), max(0, y), max(0, x + wide), max(0, y + high)))
+        after = s.title(h)  # another page may have come while it was read
+        if web and (s.sealed(after) or not own and s.personal(after)):
+            Brain.whole = None
+            raise s.Stop("another page came, and that one is private: it is not looked at here")
+        bare = web and any(s.personal(t, True) in ("bank", "shop") for t in (title, after))  # of a payment, a bank or a sign-in only the list goes to Claude
+        if bare and own:
+            Brain.whole = None
         im.save(b, "JPEG", quality=80)
         rows = [f"{c['type']} '{c['name'][:60] or c['id'][:30]}' {[round(n * k) for n in c['rect']]}" + (" focused" if c["focus"] else "")
-                for c in s.controls(h) if (c["name"] or c["id"]) and not c["password"]
+                for c in items if (c["name"] or c["id"]) and not c["password"] and not (web and s.card(c["name"]))
                 and c["type"] not in ("Pane", "Group", "Window", "TitleBar", "Custom")][:160]
-        return base64.b64encode(b.getvalue()).decode(), "\n".join(rows), k
+        return "" if bare else base64.b64encode(b.getvalue()).decode(), "\n".join(rows), k
 
     let: set = set()  # the programs the person allowed it to touch
     closed = ""  # the text of a recipe that somebody else wrote, while it runs: only the harmless steps are carried out
@@ -289,14 +305,55 @@ class Brain:
     def prepare(self) -> None:
         try:
             h, at = self.live.target(), time.time()
-            self.early = (h, at, self.see(h, "early.png"))
+            title = s.title(h)
+            self.early = None if s.exe(h) in s.BROWSERS and s.personal(title) else (h, at, self.see(h, "early.png"), title)  # such a page is read after the yes
         except (s.Stop, OSError, ValueError):
             self.early = None
+
+    BUYS = ("\n(Note of the program: the person asked you to buy. Do the whole job in the shop yourself, page by page: open the product, choose, basket, address, and press the button that pays with their saved card. "
+            "The computer asks them before each text and before the payment, so do not hand the job back. Before you choose by price, write every final price (price plus delivery, taxes and fees) in one say and take the lowest. Only card data, accepting terms, a sign-in or something you do not know, like the size, is theirs.)")
+
+    def buys(self) -> bool:
+        """The words of the person ask to buy or pay."""
+        from rules import wants_pay
+        return not self.closed and not self.trying and wants_pay(self.goal.split("\n(")[0])
+
+    agreed: set = set()  # personal pages with a yes, each with its address: mail until ClaudeDive closes, a bank or a sign-in for one job
+
+    def key(self, h: int) -> str:
+        """What the person has to say yes to before this window is looked at: "mail ADDRESS", "bank ADDRESS", "shop ADDRESS", or "" when nothing. Without an address the yes is for this title only."""
+        kind = s.personal(s.title(h), self.buys()) if s.exe(h) in s.BROWSERS else ""
+        if not kind:
+            return ""
+        where = s.site(h)
+        return f"{kind} {where}" if where else f"{'bank' if kind == 'shop' else kind}? {s.title(h)}"  # without its address nobody can say which shop it is
+
+    def consent(self, h: int) -> None:
+        """Before a page with mail, a bank, a payment or a sign-in is looked at, the person says yes."""
+        web = s.exe(h) in s.BROWSERS
+        if web and s.sealed(s.title(h)):
+            raise s.Stop(lang.say("Ιδιωτικό παράθυρο ή σελίδα με κωδικό: εκεί δεν κοιτάω", "A private window or a page with a code: I do not look there"))
+        key = self.key(h)
+        where, shop = "" if "?" in key.split(" ")[0] else key.partition(" ")[2], key.startswith("shop ")
+        if key and key not in self.agreed:
+            if not self.live.may(s.Ask("", s.title(h)[:90] + "\n" + (where + "\n" if where else "") + (lang.say("Θα σε ρωτήσω πριν γράψω κάτι και πριν πληρώσω. ", "I ask before I write anything and before I pay. ") if shop else lang.say("Σε κάθε βήμα θα σε ρωτάω. ", "I ask at every step. ")) + lang.say("Το Claude θα δει ό,τι φαίνεται εδώ. Κωδικούς και κάρτες τα βάζεις εσύ.", "Claude will see what shows here. Passwords and cards are yours to fill in.")), h, "personal"):
+                raise s.Stop(lang.say("Εντάξει, δεν κοίταξα τη σελίδα", "All right, I did not look at the page"))
+            self.agreed = self.agreed | {key}
 
     def send(self, text: str, h: int) -> float:
         __import__("once").use(self.model)
         early, self.early = self.early, None
-        pic, rows, k = early[2] if early and early[0] == h and time.time() - early[1] < 2.5 else self.see(h)
+        own = lambda t: s.exe(h) in s.BROWSERS and bool(s.personal(t))
+        for _ in range(4):  # the yes is for the page that was read: when another one came meanwhile, it is asked and read again
+            t = s.title(h)
+            was = t, s.site(h) if own(t) else ""
+            self.consent(h)
+            pic, rows, k = early[2] if early and early[0] == h and early[3] == t and not own(t) and time.time() - early[1] < 2.5 else self.see(h)
+            early, t = None, s.title(h)
+            if not own(t) and not own(was[0]) or (t, s.site(h)) == was and self.key(h) in self.agreed:
+                break
+        else:
+            raise s.Stop(lang.say("Η σελίδα αλλάζει συνέχεια, δεν την έστειλα", "The page keeps changing, I did not send it"))
         film, look = [], Brain.whole
         if look is not None and not local.ON and not self.trying:  # small models of your own do better with the whole window each time
             film = self.flow.between(look) if self.flow else []
@@ -346,7 +403,7 @@ class Brain:
     def ask(self, text: str, turn: int, extra: str = "") -> None:
         """extra: one more picture (JPEG, base64) for the first look, after that of the window."""
         import heal
-        self.extra, self.done, self.snags = extra, [], []
+        self.extra, self.done, self.snags, self.agreed = extra, [], [], {x for x in self.agreed if x.startswith("mail ")}
         job, reel = heal.which(self.live, text), self.live.reel
         reel.start()
         try:
@@ -481,7 +538,8 @@ class Brain:
 
         def grab():
             h = brain.at
-            if not h or s.u.IsIconic(h) or sight.shut(h):
+            hidden_ = lambda: sight.shut(h) or (key := brain.key(h)) != "" and (key.startswith("shop") or key not in brain.agreed)
+            if not h or s.u.IsIconic(h) or hidden_():
                 return None
             _, _, wide, high = box = s.rect(h)
             k = min(1.0, 512 / max(wide, high, 1))
@@ -490,6 +548,8 @@ class Brain:
                 eye[1] and eye[1].close()
                 eye[:] = size, play.Eye(size)
             a = eye[1].look(box)
+            if hidden_():  # it became private while the picture was taken
+                return None
             for x0, y0, x1, y1 in eye[1].above(h, box, size[0] / max(1, wide)):
                 a[max(0, y0):y1, max(0, x0):x1] = 90  # another program lies over it: that is not for Claude
             return Image.fromarray(a)
@@ -585,7 +645,7 @@ class Brain:
             if done and self.flow:
                 self.flow.calm(.6, .2)  # not in the middle of a movement
             self.acted, self.waiting = False, True
-            k = self.send(text if text != goal else f"{goal}{amended(goal)}\n(A new request. What was asked before is finished; it matters only when these words point back to it.)", h)
+            k = self.send(text if text != goal else f"{goal}{amended(goal)}{self.BUYS if self.buys() else ''}\n(A new request. What was asked before is finished; it matters only when these words point back to it.)", h)
             try:
                 while (line := self.next(turn)) is not None:
                     self.waiting = False
@@ -705,7 +765,7 @@ class Brain:
 
     # --- jobs done before, and the way back
     cut, job, trail, plainly, pressed, goal = False, [], [], True, frozenset(), ""
-    ONCE = re.compile(r"αποθηκ|υποβολ|προσθ|καταχωρ|εγγραφ|δημιουργ|αποστολ|\b(?:save|submit|add|create|send)\b")
+    ONCE = re.compile(r"αποθηκ|υποβολ|προσθ|καταχωρ|εγγραφ|δημιουργ|αποστολ|πληρω|αγορ|παραγγελ|\b(?:save|submit|add|create|send|pay|buy|purchase|order|checkout)\b")
 
     @staticmethod
     def heard(far: str, recent: bool) -> str:
@@ -890,8 +950,70 @@ class Brain:
         self.found = f"{json.dumps(step, ensure_ascii=False)[:160]} is not one of the forms in your rules, so NOTHING was done. Do it with another step."
         return True
 
+    def fill(self, h: int, pairs: list) -> bool:
+        """Several fields of a form with one question that shows all of them: the site, each field, its new text and what is deleted."""
+        def no(why: str) -> bool:
+            self.found = f'{{"fill"}} was not done: {why} NOTHING was written.'
+            return True
+        if not pairs or len(pairs) > 14 or not all(isinstance(p, list) and len(p) == 2 and isinstance(p[0], str) and isinstance(p[1], (str, int, float)) for p in pairs):
+            return no("it takes 1 to 14 pairs of a field and a text.")
+        pairs = [(name, str(text)) for name, text in pairs]
+        if any(len(x) > 400 or any(unicodedata.category(c) in ("Cc", "Cf") and c not in "\n\t" for c in x) or UNSEEN.search(x) for _, x in pairs):
+            return no("a text is longer than 400 letters or has signs that cannot be seen.")
+        if any(s.hush(s.even(x)) or s.card(s.even(x)) for _, x in pairs):
+            raise s.Stop("passwords, codes, card and account numbers are filled by the person: say so and stop")
+        fields = [direct.field(h, name) for name, _ in pairs]
+        for c in fields:
+            if c["password"]:
+                raise s.Stop("password boxes are filled by the person")
+            s.filled_by_them(h, c)
+        if any(c["type"] not in ("Edit", "ComboBox") for c in fields):
+            return no("it is only for fields and lists; use the other steps for ticks and buttons.")
+        who = lambda c: (c["type"], c["name"], c["id"])
+        if len({(*who(c), *c["rect"]) for c in fields}) < len(fields):
+            return no("two texts go to the same field.")
+        web = s.exe(h) in s.BROWSERS
+
+        def looks() -> tuple:
+            """The page, and which of its fields each text goes to. Places may move a little while a form is filled, their order does not."""
+            now = [who(c) for c in s.controls(h) if c["type"] in ("Edit", "ComboBox")]
+            return s.title(h), s.site(h) if web else "", [(who(c), now.index(who(c)) if now.count(who(c)) == 1 else -1) for c in fields]
+        was = looks()
+        if web and not was[1]:
+            return no("the address of the page cannot be read; write the fields one by one.")
+        if any(n < 0 for _, n in was[2]):
+            return no("two fields of the page have the same name; write them one by one.")
+        olds = []
+        for c in fields:
+            old = direct.each(h, direct.same(h, c), lambda e, x: direct.read(e, x["type"]))
+            olds.append(old.strip() if isinstance(old, str) else "")
+        flat = lambda t, n: " ".join(s.even(t, " ").split())[:n]
+        hidden = lambda t: lang.say("κάτι προσωπικό", "something personal") if s.hush(t) or s.card(t) else flat(t, 60) + ("…" if len(t) > 60 else "")
+        if s.on_page(h) or any(olds):
+            lines = [f"{flat(c['name'] or c['id'] or '?', 60)}: {' '.join(text.split())}" + (lang.say(f"  (σβήνεται: {hidden(old)})", f"  (deletes: {hidden(old)})") if old else "") for c, (_, text), old in zip(fields, pairs, olds)]
+            if sum(map(len, lines)) > 1200:
+                return no("it is too long for one question; do it in two parts.")
+            if not self.live.may(s.Ask("", "\n".join([*([was[1]] if web else []), *lines])), h, "page"):
+                raise s.Stop(lang.say("Εντάξει, δεν το έγραψα", "All right, not written"))
+        for c, (name, text) in zip(fields, pairs):  # each text has the yes
+            if looks() != was:
+                raise s.Stop(lang.say("Άλλαξε η σελίδα, σταμάτησα εκεί", "The page changed, I stopped there"))
+            self.live.drop.tell("type", flat(c["name"], 40))
+            label, way, _ = direct.set_(h, name, text, lambda st: self.live.step(h, {**st, "approved": st["type"]} if "type" in st else st))
+            self.keep_way(label, way)
+        return False
+
     def one(self, h: int, step: dict, k: float) -> bool:
         """Runs one step. True when Claude needs a new picture."""
+        with s.by_person(False):
+            s.OWN_WISH.pays = self.buys()
+            s.OWN_WISH.shops = {x[5:] for x in self.agreed if x.startswith("shop ")}
+            try:
+                return self.one_now(h, step, k)
+            finally:
+                s.OWN_WISH.pays, s.OWN_WISH.shops = False, ()
+
+    def one_now(self, h: int, step: dict, k: float) -> bool:
         if self.closed:  # a recipe that somebody else wrote is running
             recipes = __import__("recipes")
             no = recipes.refused(step, self.closed)
@@ -928,6 +1050,8 @@ class Brain:
                 step[a] = m[1]
             elif isinstance(step.get(a), list):
                 step[a] = [round(n / k) for n in step[a]]
+        if isinstance(step.get("fill"), list):
+            return self.fill(h, [[x[0], " ".join(x[1].split()), *x[2:]] if isinstance(x, list) and len(x) > 1 and isinstance(x[1], str) else x for x in step["fill"]])
         if "set" in step and "to" in step:
             to = "true" if step["to"] is True else "false" if step["to"] is False else str(step["to"])
             if direct.not_ours(h, self.goal, self.live.__dict__.setdefault("ours", {})) and direct.field(h, step["set"])["type"] == "Document":
@@ -948,14 +1072,14 @@ class Brain:
             return False
         if isinstance(step.get("menu"), list) and step["menu"]:
             path = [str(n)[:80] for n in step["menu"][:5]]
-            if self.unasked(path[-1]):
+            if any(self.unasked(p) for p in path):
                 return True
             key = (h, " > ".join(path))
             if key in self.pressed:
                 self.found = f"'{key[1]}' ran already and worked, even when nothing in the window shows it. If the request asked for no more, it is done."
                 return False
             self.live.drop.tell("click", path[-1][:40])
-            if not direct.menu(h, path):
+            if not direct.menu(h, path, self.unasked):
                 self.plainly, self.cut = False, True
                 self.found = f"The menu is open in the picture, but its names cannot be read. Click '{path[-1]}' at its place in the picture as [x, y], nothing else before it."
                 return True

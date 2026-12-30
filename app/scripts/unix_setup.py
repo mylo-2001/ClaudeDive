@@ -22,7 +22,7 @@ import lang  # noqa: E402
 import parts  # noqa: E402
 
 say, HOME = lang.say, Path.home()
-VERSION = "1.5.0"
+VERSION = "1.7.0"
 PLACE = HOME / ".local" / "share" / "claudedive"
 WORD = HOME / ".local" / "bin" / "claudedive"
 ENTRY = HOME / ".local" / "share" / "applications" / "claudedive.desktop"

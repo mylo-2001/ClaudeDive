@@ -16,6 +16,7 @@ Exit codes: 0 done, 2 refused or not found, 3 the person took over (touched mous
 from __future__ import annotations
 
 import argparse
+import contextlib
 import ctypes
 import json
 import math
@@ -34,7 +35,7 @@ if sys.platform != "win32":  # everything below talks to Windows itself
     import system
     sys.exit(system.sorry(system.other()))
 import lang
-from rules import HARD, HUSH, KEYLIKE, RISKY, VAGUE, even, hush, plain, read  # noqa: F401 - also used as screen.plain and so on
+from rules import FIELDS, HARD, HUSH, KEYLIKE, RISKY, VAGUE, card, costs, due, even, figures, hush, near_card, acts, decide, firm, strict, loud, picks, line, pays, personal, plain, read, sealed, seen, till, to_pay  # noqa: F401 - also used as screen.plain and so on
 
 u, k, g = ctypes.windll.user32, ctypes.windll.kernel32, ctypes.windll.gdi32
 u.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
@@ -77,7 +78,7 @@ HALT = threading.Event()  # set by voice.py when the person says stop
 
 def risky(h: int, c: dict, items: list[dict]) -> str:
     """Why this control may be hard to undo, or "". A plain Yes or OK counts when its small window talks about deleting."""
-    if c["type"] in ("ListItem", "TreeItem", "DataItem", "Edit") and (c["type"] == "Edit" or re.search(r"\d", c["name"])):
+    if c["type"] in ("ListItem", "TreeItem", "DataItem", "Edit") and (c["type"] == "Edit" or re.search(r"\d", c["name"]) and not (exe(h) in BROWSERS and pays(c["name"]))):
         return ""  # a row like "Order 5" is data, not a button that orders
     if film and c["type"] in ("Hyperlink", "Image") and plain(c["name"]) == plain(film) and exe(h) == "msedge" and "netflix" in plain(title(h)):
         return ""  # the picture of the film the person just chose: "Made to order" is its title
@@ -86,7 +87,10 @@ def risky(h: int, c: dict, items: list[dict]) -> str:
     if VAGUE.fullmatch(plain(even(c["name"]))) and len(items) < 60:
         for t in [title(h), *(i["name"] for i in items if i["type"] in ("Text", "Window", "Pane", "Group"))]:
             if RISKY.search(read(t)):
-                return f"'{c['name']}' under '{t[:80]}'"
+                t = line(t, 2000)
+                m = RISKY.search(plain(t))
+                a = max(0, m.start() - 150) if m and len(t) > 300 else 0
+                return f"'{c['name']}' under '{'…' if a else ''}{t[a:a + 300]}{'…' if len(t) > a + 300 else ''}'"  # the dangerous words are always among them
     return ""
 
 
@@ -101,9 +105,123 @@ OWN = True  # clicks go through ClaudeDive's own pointer when the control allows
 
 class Ask(Stop):
     """Can go on after a yes of the person. `what` names the thing they say yes to."""
-    def __init__(self, msg: str, what: str):
+    def __init__(self, msg: str, what: str, about: str = ""):
         super().__init__(msg)
-        self.what = what
+        self.what, self.about = what, about  # about: the field a text goes to
+
+
+OF_BROWSER = {frozenset(k.split("+")) for k in ("ctrl+w", "ctrl+t", "ctrl+tab", "ctrl+shift+tab", "alt+left", "alt+right", "f5", "f11", "esc")}  # they move the browser, not the page
+
+
+OWN_WISH = threading.local()  # set while something runs that the person asked for in so many words, like dictation
+
+
+@contextlib.contextmanager
+def by_person(on: bool = True):
+    """The rules for web pages are for what Claude decides. Without this they always hold."""
+    old = getattr(OWN_WISH, "on", False)
+    OWN_WISH.on = bool(on)
+    try:
+        yield
+    finally:
+        OWN_WISH.on = old
+
+
+def amounts(name: str, items: list[dict]) -> tuple[str, bool]:
+    return due(name, [i["name"] for i in items if i["type"] not in ("Edit", "ComboBox", "Button", "TabItem", "Window")],
+               [i["name"] for i in items if i["type"] in ("Button", "ComboBox") and i["name"] != name])
+
+
+def page_of(h: int, items: list[dict]) -> tuple[list[dict], bool]:
+    """All of a page, also what is scrolled away, and whether that was really all."""
+    import uia
+    for _ in range(3):  # a part that disappeared while it was read makes the list incomplete
+        try:
+            got = uia.controls(h, 9000, True)
+            return got or items, bool(got) and len(got) < 9000
+        except (OSError, ValueError):
+            time.sleep(.2)
+    return items, False
+
+
+def payment(h: int, name: str, items: list[dict]) -> str:
+    """What the person says yes to before the button that pays with a saved card is pressed. "": it is not such a button, or the page does not show how much."""
+    if exe(h) not in BROWSERS or not getattr(OWN_WISH, "pays", False) or not pays(name):
+        return ""
+    where = site(h)
+    much = amounts(name, items)[0]
+    return bought(name, where, much) if where and much else ""
+
+
+def bought(name: str, where: str, much: str) -> str:
+    """The question before a payment. Each line says what it is, because names and lines of a page are written by strangers."""
+    return lang.say(f"Κουμπί: «{line(name)}»\nΣελίδα: {where}\n", f"Button: “{line(name)}”\nSite: {where}\n") + "\n".join("· " + x for x in much.split("\n"))
+
+
+def on_page(h: int) -> bool:
+    return exe(h) in BROWSERS and not getattr(OWN_WISH, "on", False)
+
+
+def own_page(h: int) -> str:
+    """The page in front is mail, a bank, a payment or a sign-in, and the step comes from Claude."""
+    if not on_page(h):
+        return ""
+    if sealed(title(h)):
+        raise Stop("private windows and pages with codes or passwords are used by the person only: say so and stop")
+    kind = personal(title(h), getattr(OWN_WISH, "pays", False))
+    if kind != "shop":
+        return kind
+    return "" if site(h) in getattr(OWN_WISH, "shops", ()) else "bank"  # the yes was for one shop
+
+
+def site(h: int) -> str:
+    """The host in the address bar, "" when it cannot be read."""
+    import tabs
+    try:
+        return tabs.address(h)
+    except (Stop, OSError):
+        return ""
+
+
+def person_only(h: int) -> None:
+    """What works without the mouse shows no question, so it is not for such a page."""
+    if own_page(h):
+        raise Stop("on a mail, bank, payment or sign-in page use only click, type and keys: each one waits for a yes of the person")
+
+
+def filled_by_them(h: int, c: dict | None) -> None:
+    if on_page(h) and c and c["type"] in ("Edit", "ComboBox", "Document") and FIELDS.search(plain(f"{c['name']} {c['id']}")):
+        raise Stop("passwords, codes, card and account numbers are filled by the person: say so and stop")
+
+
+FREE = OF_BROWSER | {frozenset(k.split("+")) for k in ("tab", "shift+tab", "up", "down", "left", "right", "pageup", "pagedown", "home", "end", "ctrl+home", "ctrl+end", "ctrl+f", "ctrl+plus", "ctrl+minus", "ctrl+0")}
+PLAYER = {"f", "k", "j", "l", "m", "space"}  # keys of a video
+
+
+def by_letters(h: int, key: str, items: list[dict], approved) -> None:
+    """Keys that write or press on a web page: the same questions as for a text and a click. What is not known to be harmless asks."""
+    if not on_page(h):
+        return
+    parts, c = frozenset(key.replace(" ", "").split("+")), next((i for i in items if i["focus"]), None)
+    if c and c["type"] == "Slider" and parts & {"left", "right", "up", "down", "home", "end", "pageup", "pagedown"} and approved not in (True, key) \
+            and (loud(c["name"]) or firm(c["name"]) or till(title(h), [i["name"] for i in items if i["type"] not in ("Edit", "Window", "TabItem")])):
+        raise Ask("a slider on a web page: ask the person", key)  # some pages pay by sliding
+    if parts in FREE or parts == {"enter"} and not (c and c["type"] in CLICKABLE):  # enter() asks by itself
+        return
+    writes = c and c["type"] in ("Edit", "ComboBox")
+    if c and c["type"] in CLICKABLE and parts & {"space", "enter"}:
+        return guard(h, c, items, None, approved)
+    if parts == {"space"} and c and not writes and c["type"] != "Document":  # it presses whatever the page made a button of
+        return guard(h, c, items, None, approved)
+    if len(parts) == 1 and parts <= PLAYER and not writes and (c or parts != {"space"}):
+        return
+    filled_by_them(h, c)
+    what = key
+    if "v" in parts and parts & {"ctrl", "shift"} or parts == {"shift", "insert"}:  # they read what is pasted, not the names of two keys
+        import once
+        what = once.copied().strip() or key
+    if approved not in (True, what):
+        raise Ask("a text on a web page: ask the person", what)
 
 
 def guard(h: int, c: dict | None, items: list[dict], target, approved) -> None:
@@ -113,8 +231,51 @@ def guard(h: int, c: dict | None, items: list[dict], target, approved) -> None:
         x, y = target[:2]
         under += [i for i in items if i["type"] in CLICKABLE and i["rect"][0] <= x < i["rect"][0] + i["rect"][2]
                   and i["rect"][1] <= y < i["rect"][1] + i["rect"][3]]
+    web = exe(h) in BROWSERS
+    texts = [t["name"] for t in items if t["type"] not in ("Edit", "Window", "TabItem")] if web else []
+    all_, done = items, True
+    if web and getattr(OWN_WISH, "pays", False) and under:  # a total or a card may be scrolled out of sight
+        all_, done = page_of(h, items)
+        texts = [t["name"] for t in all_ if t["type"] not in ("Edit", "Window", "TabItem")]
+    money = any(figures(t) for t in texts)
+    top = next((d["rect"][1] for d in items if d["type"] == "Document" and d["rect"][3] > 30), 0)  # the page itself comes before the frames in it
     for i in under:
-        if why := risky(h, i, items):
+        if web and i["type"] == "TabItem" and i["rect"][1] + i["rect"][3] <= top + 2:
+            continue  # a tab of the browser, called like its page
+        why = risky(h, i, items)
+        buying, link = web and getattr(OWN_WISH, "pays", False), i["type"] != "Button"
+        link = i["type"] == "Hyperlink" or (None if i["type"] not in ("Button", "MenuItem", "SplitButton") else False)
+        cost = costs(i["name"], link, money or buying) if web and i["type"] not in ("Edit", "ComboBox", "Document", "Window", "ScrollBar") and not (i["type"] == "TabItem" and picks(i["name"])) else ""
+        if cost == "hard" and approved is not True:
+            raise Stop(lang.say(f"«{line(i['name'], 60)}» κοστίζει ή σε δεσμεύει. Αυτό το κουμπί πάτα το εσύ.", f"“{line(i['name'], 60)}” costs money or binds you. Press this button yourself."))
+        near = web and not buying and (i["type"] in ("Button", "Hyperlink", "SplitButton", "MenuItem") or i["type"] in ("CheckBox", "RadioButton", "TabItem") and not picks(i["name"])) and near_card(i["name"], link is not False, texts)
+        why = why or (cost or near) and f"'{i['name']}'"
+        there = buying and (not done or till(title(h), texts))  # a page that was not read to its end may be the one that pays
+        kind = {"CheckBox": "choice", "RadioButton": "choice", "TabItem": "choice", "Edit": "field", "ComboBox": "field", "Hyperlink": "link"}.get(i["type"]) or ("text" if link is None else "button")
+        way = decide(i["name"], kind, there, done, texts) if buying and i["type"] not in ("Document", "Window", "ScrollBar") and (kind != "text" or len(i["name"]) <= 200) else ""
+        paying = way == "pay"  # it may be the payment itself
+        if buying and (paying or why and pays(i["name"])) and not done:
+            raise Stop(lang.say("Η σελίδα είναι πολύ μεγάλη για να βρω σίγουρα το ποσό. Αυτό το κουμπί πάτα το εσύ.", "The page is too long for me to be sure of the amount. Press this button yourself."))
+        if why and (paying or not way) and (sum_ := payment(h, i["name"], all_)):
+            if approved == sum_:  # a new amount needs a new yes
+                return
+            raise Ask("a payment: ask the person", sum_)
+        if way:
+            much = why
+            if paying:
+                if not (where := site(h)):
+                    raise Stop(lang.say("Δεν μπορώ να διαβάσω τη διεύθυνση αυτής της σελίδας. Αυτό το κουμπί πάτα το εσύ.", "I cannot read the address of this page. Press this button yourself."))
+                got, clear = amounts(i["name"], all_)
+                if (not clear or not got) and firm(i["name"]) or not clear and strict(i["name"], there):
+                    raise Stop(lang.say("Τα ποσά αυτής της σελίδας δεν είναι καθαρά. Αυτό το κουμπί πάτα το εσύ.", "The amounts of this page are not clear. Press this button yourself."))
+                if not clear:  # it only seems to go on: the question says that the amount is not known
+                    got = lang.say("Τα ποσά αυτής της σελίδας δεν είναι καθαρά", "The amounts of this page are not clear")
+                much = bought(i["name"], where, got or lang.say("Η σελίδα δεν δείχνει ποσό", "The page shows no amount"))
+            much = much or f"'{i['name']}'"
+            if approved == much:
+                return
+            raise Ask("a payment: ask the person" if paying else "the way to the payment: ask the person", much)
+        if why:
             about = " ".join([why, *(t["name"] for t in items)] if re.search(r"confirm|επιβεβαιωσ", read(why)) else [why])
             if approved is True or approved == why and not HARD.search(read(about)):
                 return
@@ -131,13 +292,41 @@ game = 0.0  # until when the squares of a game that voice.py opened itself may b
 typed = ""  # the last text that was written, to see which address Enter would open
 
 
+BAR = re.compile(r"address and search bar|(?:search|search with .{1,30}) or enter (?:web )?address|address bar|γραμμη διευθυνσεων και αναζητησησ|αναζητηση .{0,30}πληκτρολογηση διευθυνσησ|αναζητηστε .{0,40}διευθυνση|adress- und suchleiste|(?:mit .{1,30} )?suchen? oder adresse eingeben|barre d.adresse et de recherche|rechercher .{0,30}saisir une adresse"
+                 r"|barra de direcciones y de busqueda|buscar .{0,30}introducir (?:la )?direccion|barra degli indirizzi e di ricerca|cerca .{0,30}inserisci un indirizzo|barra de endereco e de pesquisa|pesquis\w* .{0,30}(?:digite|introduz\w*) (?:um |o )?endereco")  # the bar of the browser itself; "Address" in a form is not it
+
+
+def writable(h: int, target, items: list[dict]) -> None:
+    """"type" with "into" clicks first. It may click only a place for text: anything else is a press, and that has its own questions."""
+    r, c = locate(target, items)
+    x, y = target[:2] if isinstance(target, list) else (r[0] + r[2] // 2, r[1] + r[3] // 2)  # the click goes to the middle: what lies there counts, not only what was named
+    under = ([c] if c else []) + [i for i in items if i["type"] in CLICKABLE and i["rect"][0] <= x < i["rect"][0] + i["rect"][2] and i["rect"][1] <= y < i["rect"][1] + i["rect"][3]]
+    web = exe(h) in BROWSERS
+    if web:  # a page can make a button of any text
+        room = 2 * max([r[2] * r[3], *(i["rect"][2] * i["rect"][3] for i in under if i["type"] != "Document")])  # a box around the whole form is no button
+        under += [i for i in items if i["type"] in ("Text", "Group", "Custom", "Image", "ListItem", "DataItem") and i["rect"][0] <= x < i["rect"][0] + i["rect"][2] and i["rect"][1] <= y < i["rect"][1] + i["rect"][3]
+                  and (len(i["name"]) <= 60 or i["rect"][2] * i["rect"][3] <= room) and (acts(i["name"]) or RISKY.search(read(i["name"])))]
+    for i in under:
+        if i["type"] in CLICKABLE - {"Edit", "ComboBox"} or web and (i["type"] not in ("Edit", "ComboBox", "Document") or i["type"] != "Document" and acts(i["name"])):
+            raise Stop(f"{i['type']} '{line(i['name'], 60)}' is no place for text; use \"click\" to press it")
+    if web and not under:
+        raise Stop("no field at this place")
+
+
 def enter(h: int, approved) -> None:
     """Enter sends in a browser or a chat. It is free only in a search field or the address bar."""
-    if exe(h) not in SENDS or approved:
+    if exe(h) not in SENDS:
         return
-    c = next((i for i in controls(h) if i["focus"]), None)
+    some = controls(h)
+    c = next((i for i in some if i["focus"]), None)
+    page = next((i["rect"][1] for i in some if i["type"] == "Document" and i["rect"][3] > 30), None)
+    bar = bool(c and c["type"] in ("Edit", "ComboBox") and BAR.fullmatch(" ".join(plain(c["name"]).split())) and (page is None or c["rect"][1] + c["rect"][3] <= page + 2))
+    if on_page(h) and getattr(OWN_WISH, "pays", False) and not bar and (got := page_of(h, some)) and (not got[1] or till(title(h), [i["name"] for i in got[0] if i["type"] not in ("Edit", "Window", "TabItem")])):
+        raise Stop("Enter may order here without showing the amount: click the button instead")
+    if approved:
+        return
     name = plain(f"{c['name']} {c['id']}") if c and c["type"] in ("Edit", "ComboBox") else ""
-    if re.search(r"address|διευθυνσ", name) and not re.search(r"mail|street|οδοσ", name):
+    if bar:
         if not re.search(r"[?=@#]", typed):  # an address with data in it could carry something out
             return
         raise Ask("this address carries data: ask the person", typed[:60])
@@ -277,7 +466,7 @@ def popups(h: int) -> list[int]:
 def controls(h: int) -> list[dict]:
     """Controls with their rectangle relative to the window picture."""
     import uia
-    for left in (2, 1, 0):
+    for left in range(7, -1, -1):
         try:
             items = uia.controls(h)
             break
@@ -693,7 +882,7 @@ def run(h: int, steps: list[dict], speed: float, dry: bool, plain: bool) -> None
             raise Stop(f"step {i} needs exactly one of: {', '.join(ACTIONS)}")
     if OWN and not dry and not plain and len(steps) == 1 and ("click" in steps[0] or "scroll" in steps[0]):
         import pointer
-        if (pointer.click if "click" in steps[0] else pointer.scroll)(h, steps[0]):
+        if not ("click" in steps[0] and own_page(h) and not steps[0].get("approved")) and (pointer.click if "click" in steps[0] else pointer.scroll)(h, steps[0]):
             return
     moves = any(a in s for s in steps for a in ACTIONS[:7])
     hands = Hands(h, speed, plain) if moves and not dry else None
@@ -716,6 +905,22 @@ def work(h: int, steps: list[dict], hands: Hands | None, dry: bool) -> None:
         act = next(a for a in ACTIONS if a in s)
         v = s[act]
         try:
+            mine = own_page(h) and not s.get("approved")
+            if mine and (act == "drag" or act == "keys" and frozenset(str(v).lower().replace(" ", "").split("+")) not in OF_BROWSER):
+                raise Ask("a step on a personal page: ask the person", str(v) if act == "keys" else "↔")
+            if act == "type" and isinstance(v, str) and on_page(h):
+                v = seen(v)  # what nobody can see is not in the question, so it is not written either
+                if re.search(r"[\r\n\t]", v):  # in a field of one line this is Enter, and Enter may send or order
+                    box = locate(s["into"], controls(h))[1] if "into" in s else next((c for c in controls(h) if c["focus"]), None)
+                    if getattr(OWN_WISH, "pays", False) or "\t" in v or not box or box["rect"][3] < 45:
+                        raise Stop("one line for one field: no new lines and no tabs here")
+                s = {**s, act: v}
+            if act == "type" and "into" in s:
+                writable(h, s["into"], controls(h))  # before the question, and also for an empty text: the click alone would press a button
+            if act == "type" and v and on_page(h) and s.get("approved") not in (True, v):  # strangers write what stands on a page: the person reads each text first
+                box = locate(s["into"], controls(h))[1] if "into" in s else next((c for c in controls(h) if c["focus"]), None)
+                filled_by_them(h, box)  # before the question, not after it
+                raise Ask("a text on a web page: ask the person", v, " ".join(even(box["name"], " ").split())[:60] if box else "")
             needs = act in ("click", "double", "right", "type", "drag") or isinstance(v, str) and act in ("box", "circle") \
                 or isinstance(s.get("at"), str)
             if needs and not fresh:
@@ -730,6 +935,8 @@ def work(h: int, steps: list[dict], hands: Hands | None, dry: bool) -> None:
                 if c and not c["enabled"]:
                     raise Stop(f"{what} is disabled")
                 guard(h, c, items, v, s.get("approved"))
+                if mine:
+                    raise Ask("a step on a personal page: ask the person", f"'{c['name']}'" if c and c["name"].strip() else "?")
                 tell(act, c["name"][:40] if c else "")
                 if hands:
                     hands.click(*mid(r), times=2 if act == "double" else 1, right=act == "right")
@@ -738,8 +945,10 @@ def work(h: int, steps: list[dict], hands: Hands | None, dry: bool) -> None:
             elif act == "type":
                 if "into" in s:
                     r, c = locate(s["into"], items)
+                    writable(h, s["into"], items)
                     if c and c["password"]:
                         raise Stop("password boxes are filled by the person")
+                    filled_by_them(h, c)
                     what = f"into {c['type']} '{c['name']}'" if c else ""
                     tell("type", c["name"][:40] if c else "")
                     if hands:
@@ -752,6 +961,7 @@ def work(h: int, steps: list[dict], hands: Hands | None, dry: bool) -> None:
                 elif any(c["focus"] and c["password"] for c in items):
                     raise Stop("password boxes are filled by the person")
                 else:
+                    filled_by_them(h, next((c for c in items if c["focus"]), None))
                     tell("type")
                 if hands:
                     hands.type(v)
@@ -760,6 +970,7 @@ def work(h: int, steps: list[dict], hands: Hands | None, dry: bool) -> None:
                 v = "+".join({"escape": "esc", "return": "enter", "del": "delete", "control": "ctrl"}.get(x.strip(), x.strip()) for x in v.lower().split("+"))  # one name for each key, so the checks below know it
                 if frozenset(v.lower().split("+")) in RISKY_KEYS and s.get("approved") not in (True, v):
                     raise Ask(f"{v} can send, close or delete: ask the person, then add \"approved\": true", v)
+                by_letters(h, v, controls(h) if on_page(h) else [], s.get("approved"))
                 if "enter" in v.lower():
                     enter(h, s.get("approved"))
                 tell("keys", v)
@@ -781,6 +992,18 @@ def work(h: int, steps: list[dict], hands: Hands | None, dry: bool) -> None:
                     hands.pause(0.2 / speed)
                 fresh = False
             elif act == "drag":
+                if on_page(h):  # pressing and letting go is a click, and some pages pay by sliding
+                    if abs(v[0] - v[2]) + abs(v[1] - v[3]) < 12:
+                        raise Stop("too short for a drag: use click")
+                    for spot in (v[:2], v[2:4]):
+                        try:
+                            guard(h, None, items, spot, None)
+                        except Ask as e:
+                            raise Stop(f"a drag over {e.what}: click it instead") from None
+                    if getattr(OWN_WISH, "pays", False) and ((got := page_of(h, items))[1] is False or till(title(h), [i["name"] for i in got[0] if i["type"] not in ("Edit", "Window", "TabItem")])):
+                        raise Stop("no drag on a page that pays: the person does it")
+                    if s.get("approved") not in (True, "↔"):
+                        raise Ask("a drag on a web page: ask the person", "↔")
                 tell("drag")
                 if hands:
                     hands.drag(v[0] + x0, v[1] + y0, v[2] + x0, v[3] + y0)

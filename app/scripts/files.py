@@ -23,6 +23,8 @@ PLACES = (("Desktop", r"επιφανεια(σ)? εργασιασ|desktop"), ("Pe
           ("My Pictures", r"(τισ )?(εικονεσ|φωτογραφιεσ)( μου)?|(my )?pictures"), ("My Music", r"(τη )?μουσικη( μου)?|(my )?music"), ("My Video", r"(τα )?βιντεο( μου)?|(my )?videos"))
 SKIP = {"node_modules", "appdata", "__pycache__", "windows", "program files", "program files (x86)", "programdata", "$recycle.bin", "system volume information", "recovery"}
 CODE = {".js", ".py", ".pyw", ".ps1", ".bat", ".cmd", ".vbs", ".ts", ".sh", ".jse", ".wsf"}  # shown in Notepad, never run
+PAPERS = {".txt", ".md", ".rtf", ".csv", ".tsv", ".log", ".pdf", ".doc", ".docx", ".odt", ".xls", ".xlsx", ".ods", ".ppt", ".pptx", ".odp", ".epub", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".heic", ".avif", ".svg", ".ico", ".psd", ".ai", ".blend", ".sketch", ".fig", ".dwg", ".dxf", ".stl", ".obj", ".glb", ".gltf", ".fbx",
+          ".mp3", ".wav", ".m4a", ".aac", ".ogg", ".opus", ".flac", ".wma", ".mid", ".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v", ".wmv", ".zip", ".rar", ".7z", ".gz", ".tar", ".json", ".xml", ".yaml", ".yml", ".ini", ".html", ".htm", ".css", ".srt", ".vtt", ".ics", ".vcf", ".eml", ".msg", ".pages", ".numbers", ".key", ".prproj", ".aep", ".drp", ".als", ".flp"}  # opened without a question; everything else could be a program
 RUNS = {".exe", ".com", ".scr", ".lnk", ".jar", ".hta", ".url", ".appref-ms"}
 SETS = re.compile(r"\.(msi|msix|msixbundle|appx|appinstaller|reg|inf|cpl)$|(setup|install)[^\\]*\.exe$", re.I)
 LAST: list[tuple[Path, Path]] = []  # moves of this session, for the way back
@@ -139,15 +141,23 @@ class Many(s.Stop):
         super().__init__(say(f"Βρήκα {len(hits)}. Πες μου ποιο, με τον φάκελό του:", f"I found {len(hits)}. Tell me which one, with its folder:") + "\n" + "\n".join(f"• {near(h)}" for h in hits[:6]))
 
 
+KEYS = {".ssh", ".gnupg", ".claude", ".claude.json", ".aws", ".azure", ".kube", ".docker", ".config", ".git-credentials", ".netrc", "_netrc", ".npmrc", ".pypirc", ".pgpass", ".env"}  # where programs keep keys and passwords
+
+
 def own(f: Path) -> Path:
     """Stops before a change in folders that Windows, the programs or ClaudeDive's own settings need."""
     f = Path(os.path.abspath(f))
     real = Path(os.path.realpath(f)) if f.exists() else Path(os.path.realpath(f.parent)) / f.name
     for p in (f, real):
         parts = [x.lower() for x in p.parts]
-        if str(p).startswith("\\\\") or len(parts) < 2 or parts[1] in SKIP or "appdata" in parts or any(x in parts for x in (".ssh", ".gnupg", ".claude", ".aws", ".azure", "$recycle.bin")):
+        if str(p).startswith("\\\\") or len(parts) < 2 or parts[1] in SKIP or "appdata" in parts or "$recycle.bin" in parts or any(x in KEYS for x in parts):
             raise s.Stop(say("Εκεί είναι αρχεία των Windows ή των προγραμμάτων. Δεν τα πειράζω", "Those files belong to Windows or the programs. I leave them alone"))
     return f
+
+
+def secret(at: str, names: list[str]) -> list[str]:
+    """What a copy of a folder leaves out: keys and passwords of programs, and links to somewhere else."""
+    return [n for n in names if n.lower() in KEYS or n.lower() == "appdata" or os.path.islink(p := os.path.join(at, n)) or os.path.isjunction(p)]
 
 
 def whole(f: Path) -> Path:
@@ -260,7 +270,7 @@ def act(verb: str, a: dict, sure) -> str:
             return say(f"Το «{f.name[:30]}» εγκαθιστά ή αλλάζει τα Windows. Σου το έδειξα, το ανοίγεις εσύ.", f"“{f.name[:30]}” installs something or changes Windows. Here it is; you open it.")
         if kind in CODE:
             subprocess.Popen(["notepad.exe", str(f)])
-        elif kind in RUNS and not sure("run", f.name, str(f.parent)):
+        elif f.is_file() and kind not in PAPERS and not sure("run", f.name, str(f.parent)):
             raise s.Stop(say("Εντάξει, δεν το άνοιξα", "All right, not opened"))
         else:
             os.startfile(str(f))
@@ -302,11 +312,13 @@ def act(verb: str, a: dict, sure) -> str:
         return say("Στον Κάδο: ", "In the Recycle Bin: ") + (things[0].name if len(things) == 1 else str(len(things)))
     done = []
     for f in things:
-        f = whole(f) if verb != "copy" else f
+        f = whole(f)
         if verb == "rename":
             new = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "", str(a.get("new") or "")).strip(" .")
             if not new:
                 raise s.Stop(say("Πες μου το νέο όνομα", "Tell me the new name"))
+            if f.is_file() and not f.suffix and Path(new).suffix.lower() and Path(new).suffix.lower() not in PAPERS:
+                raise s.Stop(say("Αυτό το όνομα θα το έκανε πρόγραμμα. Πες άλλο", "That name would make it a program. Say another one"))
             if f.is_file() and Path(new).suffix.lower() != f.suffix.lower():
                 new += f.suffix  # the kind of the file stays
             goal = free(own(f.with_name(new)))
@@ -317,7 +329,7 @@ def act(verb: str, a: dict, sure) -> str:
             if f == goal.parent or f in goal.parents:
                 raise s.Stop(say("Ένας φάκελος δεν μπαίνει μέσα στον εαυτό του", "A folder cannot go into itself"))
         if verb == "copy":
-            shutil.copytree(f, goal) if f.is_dir() else shutil.copy2(f, goal)
+            shutil.copytree(f, goal, ignore=secret) if f.is_dir() else shutil.copy2(f, goal)
         else:
             shutil.move(str(f), str(goal))
             LAST.append((goal, f))

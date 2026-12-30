@@ -1,5 +1,73 @@
 # Changes
 
+## 1.7.0
+
+**It works in any program, on every system**
+- **Linux and Mac:** it now works also in programs that do not show their buttons to the system, by the picture of the window: it clicks, double-clicks, drags, scrolls, writes and presses keys. Windows could do this already.
+- **One job in several programs.** It opens a program or changes to another window by itself. For a program you did not name it asks first.
+- **Say the program and it goes there**, or opens it, also when it was installed a minute ago. You choose from a list only when more than one window fits.
+- It notes what it learned about a program and uses that next time, when the memory is on.
+
+**You can change your mind while you speak**
+- "Open Spotify, no wait, open Word" opens Word. "Open Spotify, not Word" still opens Spotify. In all seven languages.
+- After your yes to something that sends or deletes there are three seconds. Any word but another yes takes it back, and while you are still speaking nothing is pressed.
+- **Hold a key and speak**, now also on Linux (`Ctrl+Alt+Space`) and Mac (`Ctrl+Option+D`). It hears only that, for a loud room or an office. Pressed for a moment, the key opens the field.
+
+**It shops and plans trips**
+- "Find me a black hoodie at the best price and buy it": it compares the final prices, fills the basket and the address, and stops at the amount. It pays only with your click, with a card the shop already has. Without a saved card it tells you what is left for you to do.
+- **`/trip`** looks for flights and places to stay on real pages and writes a plan with the total. `/trip 1` opens a choice in your browser.
+
+**Boring work with files**
+- "Rename all photos in Downloads to Summer in Paros 01" gives many files new names at once. You see "before → after" first, and "put it back" brings the old names again.
+
+**It keeps up with Claude**
+- **New models and new commands of Claude Code are found by themselves**, once a day, and it tells you once. `/news` shows them. Claude Code gives the list, so nothing has to be updated here first.
+- Any command of Claude Code can be written here too, like `/deep-research`. It opens there after your yes.
+
+**Also on Linux and Mac**
+- **`/server`** gives jobs to a server of your own, and the answers come back by themselves. **`/text`** works on marked words.
+- It looks once a day for a new ClaudeDive, as on Windows. `/update off` ends that.
+- When it did not hear you well, it shows what it understood and waits for your yes.
+- `/speed` also sets how fast the pointer moves.
+
+**Safety**
+- Where a program does not say what a button is, a second Claude that does not know your wish looks at that place first. What sends, deletes or is not clear waits for your yes.
+- Before the first picture of such a program goes to Claude, it asks you.
+- **Browsers have a switch on Linux and Mac too**, off until you turn it on. On web pages, where strangers write, you read every text before it is written. This is now so on Windows as well.
+- **Mail, bank, payment and sign-in pages** work too. It asks before Claude looks at such a page, and again before every step. Passwords, codes and card numbers are always yours to fill in, and numbers of cards are hidden before a picture goes to Claude.
+- **It can buy for you with a card the shop has saved**, when you ask for it. It shows the site and the amount, and only a click on "yes" pays. Every total of the page is in the question, and a changed amount needs a new yes. Beside a saved card each button that goes on asks like a payment. An order without a card, like cash on delivery, asks too, and what comes back every month is shown.
+- Where the page is too long to read whole, or an amount is not clear, it does not pay: that button is yours.
+- **Only documents open without a question.** Everything that could be a program asks first.
+- **Donations, bids, trials, sending money and new subscriptions** stay with you.
+- A yes for a bank, a sign-in or your mail counts for that one address.
+- A mail draft in Gmail is shown to you before it is written there.
+
+**Not tried yet:** Wayland, where working by the picture is not possible, the real Claude inside a whole job on Linux and Mac, and a person at a real microphone there.
+
+## 1.6.0
+
+**Linux and Mac get what was still only on Windows**
+- **LibreOffice:** a table, slides or a text go into the open program in one step, and `/undo` takes them back. Words are changed everywhere after your yes. Cells that hold something are never written over without a question.
+- **`/visualizer`:** a live scene on the whole screen that paints what you say and moves with the music. With the microphone always on, two claps are enough to be heard.
+- **Games:** it plays your single-player games. It stops when you touch a key, when another window comes to the front, or when a message covers the game. On a Mac quick jumps come too late for now.
+- **Music by name, next song, snips, films of the screen, marked words** (translate, rewrite, explain), the **memory in Obsidian**, and files dropped on the creature.
+- `/meeting` on a Mac writes down the others too, when Screen Recording is on for ClaudeDive.
+
+**On Windows**
+- `/visualizer` opens the scene. New work finds its place also when there is no Desktop folder, as with OneDrive.
+
+**Fixed**
+- Linux with picom: the card at 97% of your limit could show with a piece missing.
+- "Next" during `/tour` goes to the next step and not to the next song.
+
+**Safety**
+- The number of a card or of a bank account is never sent with marked words and never kept in the memory.
+- Words that were marked in another window, or in a program with a private window open, are not read. What was said before two claps is not an order.
+- "Forget everything" also empties the notes in Obsidian when that switch is off. They go to the bin of the vault.
+- Formulas that build an address (`INDIRECT`, `IMAGE`, `IMPORT…`) are refused, like those that name one.
+
+**Not tried yet:** Wayland, the real Claude on a Mac, a person speaking to a real microphone on Linux or Mac, and the music programs of a Mac.
+
 ## 1.5.0
 
 **Linux and Mac can do much more**

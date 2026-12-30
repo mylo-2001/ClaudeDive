@@ -55,6 +55,7 @@ import stage
 import fx
 import files
 import lang
+import mend
 import laptop
 import monitors
 import spot
@@ -178,41 +179,6 @@ class Warm:
             self.p = None
 
 
-class Claps:
-    """Finds claps: very sudden, bright and short. Speech and music are longer or softer at the start."""
-
-    def __init__(self):
-        self.hist = deque([50.0] * 30, 30)  # loudness of the last 0.3 s
-        self.wait, self.first, self.cand = 0, 0.0, None
-
-    def feed(self, f: np.ndarray, now: float) -> int:
-        """0 nothing, 1 one clap (certain only after 0.7 s), 2 two claps."""
-        x = f.astype(np.float32)
-        peak, rms = float(np.abs(x).max()), float(np.sqrt((x * x).mean()) + 1)
-        base = float(np.median(self.hist))
-        if self.cand:  # a clap must have died away 90 ms later
-            at, top = self.cand
-            if now - at >= 0.09:
-                self.cand = None
-                if rms < top * 0.22:
-                    if self.first and 0.13 < at - self.first < 0.7:
-                        self.first, self.wait = 0.0, 0
-                        self.hist.append(rms)
-                        return 2
-                    self.first, self.top = at, top
-        elif rms > 1500 and peak > 5000 and rms > base * 9:
-            bright = float(np.abs(np.diff(x)).mean() / (np.abs(x).mean() + 1))
-            if bright > 0.28:
-                self.cand = (now, rms)
-        elif self.first and now - self.first > 0.12 and rms > self.top * 0.07:
-            self.first = 0.0  # sound goes on after it: it was the first letter of a word, not a clap
-        self.hist.append(rms)
-        if self.first and now - self.first > 0.8:
-            self.first = 0.0
-            return 1
-        return 0
-
-
 class Ears(threading.Thread):
     """Reads the microphone. Puts on a queue: ('clap', n), ('level', x), ('early', (id, pcm)) after 0.2 s of silence so that
     understanding starts at once, and ('final', id) when the silence lasts."""
@@ -230,6 +196,7 @@ class Ears(threading.Thread):
                                   bufsize=0, creationflags=QUIET))
 
     def run(self) -> None:
+        from claps import Claps
         claps, floor = Claps(), deque([120.0] * 300, 300)
         before, talk, quiet, loud, n = deque(maxlen=35), [], 0, 0, 0
         sentence = part = 0  # part: where the last piece ended that was read while the person still speaks
@@ -713,6 +680,7 @@ def short(text: str) -> str:
 
 def order(text: str) -> tuple[str, str]:
     """('click', 'Αποθήκευση') for a simple command, ('ask', text) for everything that needs thinking."""
+    text = mend.mend(text, lambda t: known(t)[0] not in ("ask", "then", "song"))
     kind, rest = known(text)
     if kind in ("ask", "open", "song", "click", "show", "circle") and (less := short(text)) != text:
         other = known(less)
@@ -825,6 +793,8 @@ def known(text: str) -> tuple[str, str]:
         return "command", f"server\n{job}"
     if job := __import__("hidden").parse(raw):
         return "command", f"hidden\n{job}"
+    if job := __import__("trip").parse(raw):
+        return "command", f"trip\n{job}"
     if job := __import__("crew").parse(raw):
         return "command", f"team\n{job}"
     if laptop.parse(t):
@@ -1131,7 +1101,7 @@ REAL = s.Companion
 
 # Full commands that are safe to do at the first short pause, before the sentence is surely over.
 OWN = {"home", "local", "openrouter", "server"}  # commands that may carry an address or a key: never kept, never told to a model
-BESIDE = {"usage", "hidden", "help"}  # commands that do not wait for the running job
+BESIDE = {"usage", "hidden", "trip", "help"}  # commands that do not wait for the running job
 INSTANT = {"watch", "sound", "down", "up", "louder", "quieter", "mute", "play", "pause", "resume", "next", "previous", "again", "back", "copy", "undo", "clear", "close",
            "faster", "slower"}
 # Other sentences go to Claude only when they sound like a request, so talk in the room stays in the room.
@@ -1357,14 +1327,15 @@ class Live:
         Deleting, programs and commands need the click: a word from a video in the room must not be enough."""
         if not self.face or not self.face.at:
             return False
+        shown = f"{e.about}: {e.what}" if e.about else e.what
         turn, (x, y) = self.turn, self.face.at
         self.drop.send(say=say("Περιμένω το ναι σου", "Waiting for your yes"), mood="yours")
-        here = lambda: self.window(mode="ask", what=e.what, kind=kind, app=where or (s.title(h) if h else "Windows"), at=[x + self.face.w // 2, y - round(340 * self.face.k) if self.drop.out() and y > 400 * self.face.k else y + self.face.h + round(58 * self.face.k)])
+        here = lambda: self.window(mode="ask", what=shown, kind=kind, app=where or (s.title(h) if h else "Windows"), at=[x + self.face.w // 2, y - round(340 * self.face.k) if self.drop.out() and y > 400 * self.face.k else y + self.face.h + round(58 * self.face.k)])
         p = None if self.drop.link and self.drop.link.shows() else here()
-        end, self.spoken, self.question = time.time() + (100 if kind == "link" else 600 if kind == "skill" else 35 + len(e.what) / 12), "", not kind
+        end, self.spoken, self.question = time.time() + (100 if kind == "link" else 600 if kind == "skill" else 35 + len(e.what) / 12), "", kind in ("", "page")
         link = self.drop.link  # the same question may be answered there with a click; here it stays open too
         if link:
-            link.ask(e.what, kind, where or (s.title(h) if h else "Windows"))
+            link.ask(shown, kind, where or (s.title(h) if h else "Windows"))
         try:
             while (p is None or p.poll() is None) and turn == self.turn and time.time() < end and not self.spoken and not (link and link.got):
                 if p is None and not link.shows():
@@ -1412,7 +1383,7 @@ class Live:
             self.edge(h, step)
             for left in (2, 1, 0):  # the yes is for what they saw: when the text or the receiver changed meanwhile, it is asked again
                 before = self.written(h)
-                if not self.may(e, h):
+                if not self.may(e, h, "page" if "a text on a web page" in str(e) else "pay" if "a payment:" in str(e) else ""):
                     raise s.Stop(say("Εντάξει, δεν το πάτησα", "All right, not pressed"))
                 if self.written(h) == before:
                     break
@@ -1420,7 +1391,34 @@ class Live:
                 if not left:
                     raise s.Stop(say("Αλλάζει συνέχεια, δεν το πάτησα", "It keeps changing, not pressed"))
                 self.show(say("Άλλαξε κάτι, σε ξαναρωτάω", "Something changed, I ask again"), "yours")
+            self.regret(e.what)
+            if self.written(h) != before:
+                raise s.Stop(say("Άλλαξε κάτι στο μεταξύ, δεν το πάτησα", "Something changed meanwhile, not pressed"))
             s.run(h, [{**step, "approved": e.what}], self.speed, False, False)
+
+    GRACE = 3.0
+
+    def regret(self, what: str) -> None:
+        """"Send it... no, wait!" After a yes to something that is hard to undo there is a moment to take it back, longer while they speak."""
+        if not s.RISKY.search(s.plain(what)):
+            return
+        turn, self.spoken, self.question, self.taking = self.turn, "", True, True
+        end = time.time() + self.GRACE
+        last = end + 5
+        try:
+            self.drop.send(say=say("Σε 3΄΄. Πες «όχι» αν άλλαξες γνώμη", "In 3 s. Say “no” to take it back"), mood="yours")
+            while (now := time.time()) < end:
+                if turn != self.turn or self.spoken == "no":
+                    raise s.Stop(say("Εντάξει, δεν το πάτησα", "All right, not pressed"))
+                if self.reading or self.ears and self.ears.talking:  # what they say now may be the no: it is read first
+                    end = max(end, now + 1.8)
+                if now > last:
+                    raise s.Stop(say("Μιλούσες, οπότε δεν το πάτησα. Πες το ξανά", "You were speaking, so I did not press it. Say it again"))
+                time.sleep(.05)
+            if turn != self.turn or self.spoken == "no":
+                raise s.Stop(say("Εντάξει, δεν το πάτησα", "All right, not pressed"))
+        finally:
+            self.question = self.taking = False
 
     def edge(self, h: int, step: dict) -> None:
         """A frame around the button that the question is about, so the person sees where it would press."""
@@ -1525,6 +1523,8 @@ class Live:
         if how == "slash" and not (self.allowed("skills") and any(x.name.lower() == which.lower() for x in skills.find())) and (words := __import__("chain").plain_order(which, job)):
             kind, rest = meaning(words)  # "/spotify play jazz": a program, not a skill
             return self.brain.ask(words, turn) if kind == "ask" and self.brain else self.act(kind, rest)
+        if how == "slash" and not (self.allowed("skills") and any(x.name.lower() == which.lower() for x in skills.find())) and (name := __import__("news").find(self, which)):
+            return __import__("news").run(self, name, job)
         if not self.allowed("skills"):
             self.permit()
             raise s.Stop(say("Άνοιξε το «Τα skills μου» στις άδειες και πες το ξανά", "Turn on “My skills” in the permissions and say it again"))
@@ -2481,12 +2481,21 @@ class Live:
 
     def reply(self, pcm: bytes) -> None:
         """What the person says while a question of ClaudeDive is open. Only a short, clear yes or no counts, read by the exact model."""
-        text = s.plain(self.turbo.ask(pcm)).strip(" .,!;·").replace("'", " ").replace("’", " ")
+        try:
+            text = s.plain(self.turbo.ask(pcm)).strip(" .,!;·").replace("'", " ").replace("’", " ")
+        except BaseException:
+            if self.taking:
+                self.spoken = "no"
+            raise
+        finally:
+            self.reading -= 1
         trace(f"answer to the question: {text}")
         if YES.match(text):
-            self.spoken = "yes"
-        elif NO.match(text):
+            self.spoken = self.spoken if self.taking and self.spoken == "no" else "yes"
+        elif NO.match(text) or self.taking and re.search(r"\w", text):  # in the moment after a yes, any other word takes it back
             self.spoken = "no"
+
+    reading, taking = 0, False
 
     loud, level = {}, 0.0  # how loud each sentence was, and the one that is understood now
 
@@ -2565,6 +2574,7 @@ class Live:
         self.loud.pop(i - 20, None)
         pcm = self.clear(pcm)
         if self.question:
+            self.reading += 1  # from now on, not only when it is its turn
             self.t2.submit(self.reply, pcm)
             return
         self.newest = i
@@ -2846,6 +2856,10 @@ class Live:
     before = None  # the last command that makes sense twice
 
     def act(self, kind: str, rest: str) -> None:
+        with s.by_person(self.direct):
+            return self.act_now(kind, rest)
+
+    def act_now(self, kind: str, rest: str) -> None:
         many = 12 if re.search(r"τερμα|πολυ|τελοσ|αρχη|bottom|top", s.plain(rest)) else 2 if "λιγ" in s.plain(rest) else 5
         step = None
         if kind == "revert":
@@ -3804,7 +3818,7 @@ class Live:
                     self.save()
                     threading.Thread(target=__import__("update").look, args=(self,), daemon=True).start()
                     if self.brain:
-                        threading.Thread(target=__import__("engines").check, args=(self,), daemon=True).start()
+                        threading.Thread(target=lambda: (__import__("engines").check(self), __import__("news").look(self)), daemon=True).start()
                 if self.anew and self.on and not self.busy and time.time() - self.ready_at > 0:  # another language: closed for a moment, open again with it
                     self.switch(False)
                 if newest() > self.born and (time.time() - newest() > 60 or not self.born) and self.idle():

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import time
 import unicodedata
+import urllib.parse
 from collections import namedtuple
 from pathlib import Path
 
@@ -15,6 +16,16 @@ import numpy as np
 
 MAC = sys.platform == "darwin"
 Point = namedtuple("Point", "x y")
+
+
+def files_of(text: str) -> list[str]:
+    """The files in a list of addresses, as a program hands them over. Only of this computer."""
+    out = []
+    for x in text.replace("\r", "\n").split("\n"):
+        u = urllib.parse.urlsplit(x.strip())
+        if u.scheme == "file" and u.netloc in ("", "localhost") and "%00" not in u.path:
+            out.append(urllib.parse.unquote(u.path))
+    return out[:12]
 
 
 def _font() -> str:
@@ -68,6 +79,25 @@ if MAC:
     def calm() -> bool:
         return bool(AppKit.NSWorkspace.sharedWorkspace().accessibilityDisplayShouldReduceMotion())
 
+    class Basket(AppKit.NSView):
+        """Takes files that are dropped on it."""
+        def draggingEntered_(self, info):  # noqa: N802 - the names of the Mac
+            return AppKit.NSDragOperationCopy
+
+        def draggingUpdated_(self, info):  # noqa: N802
+            return AppKit.NSDragOperationCopy
+
+        def prepareForDragOperation_(self, info):  # noqa: N802
+            return True
+
+        def performDragOperation_(self, info):  # noqa: N802
+            urls = info.draggingPasteboard().readObjectsForClasses_options_([AppKit.NSURL], {AppKit.NSPasteboardURLReadingFileURLsOnlyKey: True}) or []
+            on = Layer.all.get(self.window().windowNumber())
+            if on and urls:
+                on.events.append(("files", [str(x.path()) for x in urls][:12], 0))
+            return bool(urls)
+
+
     class Layer:
         clicks, all, panel = False, {}, AppKit.NSPanel
 
@@ -117,6 +147,13 @@ if MAC:
                         on.events.append(("menu" if kind == "down" and e.modifierFlags() & AppKit.NSEventModifierFlagControl else kind, x, y))
                     continue
                 app().sendEvent_(e)
+
+        def takes(self) -> None:
+            """Files may be dropped on it: ("files", [paths], 0) in .events."""
+            v = Basket.alloc().initWithFrame_(self.win.contentView().frame())
+            v.setWantsLayer_(True)
+            v.registerForDraggedTypes_([AppKit.NSPasteboardTypeFileURL])
+            self.win.setContentView_(v)
 
         def reach(self, touch: tuple) -> None:
             """Another part takes the mouse now."""
@@ -305,7 +342,7 @@ elif os.name != "nt":  # Windows draws its own; there this file only has to load
             if not self.shown:
                 self.win.map()
                 self.shown = True
-            if self.fresh:  # the program that mixes the windows may still have its old place, and then a part of it would stay away
+            if self.fresh or new.any() and self.w * self.h < 900_000:  # picom may lose the rest of a window when only some rows of it are new; a large one stays with its rows, for speed
                 self.win.clear_area(0, 0, self.w, self.h)
             elif new.any():
                 self.win.clear_area(0, a, self.w, b - a)
@@ -331,8 +368,43 @@ elif os.name != "nt":  # Windows draws its own; there this file only has to load
                         on.events.append((kind, e.event_x, e.event_y))
                 elif e.type == X.KeyPress and (on := cls.all.get(e.window.id)) and hasattr(on, "key"):
                     on.key(e)
+                elif e.type == X.ClientMessage and (on := cls.all.get(e.window.id)) and getattr(on, "basket", False):
+                    on.handed(e)
+                elif e.type == X.SelectionNotify and (on := cls.all.get(e.requestor.id)) and getattr(on, "basket", False):
+                    on.got(e)
                 elif e.type == X.SelectionNotify and (on := cls.all.get(e.requestor.id)) and hasattr(on, "pasted"):
                     on.pasted(e)
+
+        def takes(self) -> None:
+            """Files may be dropped on it: ("files", [paths], 0) in .events. This is how the file managers of X11 hand them over (XDND)."""
+            self.win.change_property(wire().intern_atom("XdndAware"), Xatom.ATOM, 32, [5])
+            self.basket = True
+
+        def handed(self, e) -> None:
+            d = wire()
+            a, name, x = d.intern_atom, d.get_atom_name(e.client_type), e.data[1]
+            if name == "XdndPosition":  # yes, here
+                self.reply(x[0], "XdndStatus", (self.win.id, 1, 0, 0, a("XdndActionCopy")))
+            elif name == "XdndDrop":
+                self.giver = x[0]
+                self.win.convert_selection(a("XdndSelection"), a("text/uri-list"), a("CLAUDEDIVE_FILES"), x[2])
+                d.flush()
+
+        def got(self, e) -> None:
+            d, some = wire(), []
+            if e.property:
+                p = self.win.get_full_property(e.property, X.AnyPropertyType)
+                self.win.delete_property(e.property)
+                some = files_of(bytes(p.value).decode("utf-8", "replace")) if p and p.format == 8 else []
+            self.reply(self.giver, "XdndFinished", (self.win.id, int(bool(some)), d.intern_atom("XdndActionCopy") if some else 0, 0, 0))
+            self.events.append(("files", some, 0))
+
+        def reply(self, to: int, name: str, data: tuple) -> None:
+            from Xlib import error, protocol
+            d = wire()
+            other = d.create_resource_object("window", to)
+            other.send_event(protocol.event.ClientMessage(window=other, client_type=d.intern_atom(name), data=(32, data)), onerror=error.CatchError())
+            d.flush()
 
         def reach(self, touch: tuple) -> None:
             """Another part takes the mouse now."""

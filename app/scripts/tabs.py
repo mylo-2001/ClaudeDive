@@ -27,7 +27,7 @@ def each(h: int, kind: int, use) -> object:
             return None
         uia.call(o, 6, c_void_p(h), byref(root))
         uia.call(o, 20, byref(req))
-        for p in (NAME, uia.RECT):
+        for p in (NAME, uia.RECT, uia.OFFSCREEN):
             uia.call(req, 3, p)
         v = uia.VARIANT()
         v.vt, v.i = 3, kind
@@ -89,18 +89,27 @@ def focus_page(h: int) -> None:
     each(h, 50030, lambda e, name, r: uia.call(e, 3) or True)
 
 
+def top_of(h: int) -> int:
+    """Where the page begins, in pixels of the screen. The bar of the browser is above it; a field of a page can have its name but not its place."""
+    return each(h, 50030, lambda e, name, r: r[1] if r[2] > 80 and r[3] > 30 else None) or 0  # the page comes before the frames in it
+
+
 def url_of(h: int) -> str:
     """What the address bar says."""
-    def use(e, name, _):
-        if not re.search(r"address|διευθυνσ", s.plain(name)):
+    top, up, got = top_of(h), s.rect(h)[1], []
+
+    def use(e, name, r):
+        if not top or r[3] < 2 or r[1] < up - 10 or r[1] + r[3] > top + 2 or e and uia.value(e, uia.OFFSCREEN) or not re.search(r"address|διευθυνσ|adress|direcci|indirizz|endereco|\burl\b", s.plain(name)):
             return None
         v = uia.VARIANT()
         uia.call(e, 10, VALUE, byref(v))
         try:
-            return ctypes.wstring_at(v.p) if v.vt == 8 and v.p else None
+            if v.vt == 8 and v.p:
+                got.append(ctypes.wstring_at(v.p))
         finally:
             uia.oleaut.VariantClear(byref(v))
-    url = each(h, EDIT, use) or ""
+    each(h, EDIT, use)
+    url = got[0] if len(set(got)) == 1 else ""  # two that could be the bar: nobody can say which one is
     return url if "//" in url else "https://" + url
 
 
@@ -192,7 +201,8 @@ def go(url: str, browser: str = "", among: list[int] | None = None) -> bool:
         try:
             s.Hands.front(SimpleNamespace(h=h, pid=s.pid_of(h)))
             if not home:
-                s.run(h, [{"keys": "ctrl+l"}, {"type": url}, {"keys": "enter", "approved": True}], 6, False, False)
+                with s.by_person():  # an address of our own, in the bar of the browser
+                    s.run(h, [{"keys": "ctrl+l"}, {"type": url}, {"keys": "enter", "approved": True}], 6, False, False)
         except s.Stop:
             return False
         return True

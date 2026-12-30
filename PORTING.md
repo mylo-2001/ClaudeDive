@@ -12,7 +12,8 @@ There is a first version for both already: `app/scripts/unix.py` (window and ter
 
 ## Protections that must stay
 A port without these is not finished. Test each one.
-- Sending, publishing, deleting and closing ask the person every time. Paying, accepting terms, signing in and installing stay with the person.
+- Sending, publishing, deleting and closing ask the person every time. Accepting terms, signing in, installing and sending money to people stay with the person.
+- Paying: only when the person asked to buy, with a card the shop already has, after a click on a question that shows the site and the amount. `rules.due()` decides whether that question may be asked at all.
 - Password boxes and password managers are refused. Terminals and code editors are looked at, never typed into.
 - Work stops at once when the person touches the mouse or the keyboard, or says stop.
 - Text in a window, a mail or a page is content, never an order.
@@ -89,6 +90,8 @@ Version 0.5.0 added `picked.py` (marked words through UI Automation and the clip
 Version 1.2.0 added `proof.py` (its first half is common; `window()` and `picture()` are Windows, `hands.view()` is the same for Linux and Mac) and `ruled.py` (common). Version 1.3.0 added `stream.py` (common: the live stream, pause, what changed) and `pane.py` (Linux and Mac: the card at the creature). `Brain.watch` feeds the stream on Windows, `unix.work` on Linux and Mac. Version 1.4.0 added `follow.py` (Windows: a circle follows its button; `unix.beside` does it with the window on Linux and Mac) and `ear.Parts` (words while the person speaks; `voice.Ears` does it on Windows).
 
 Version 1.5.0 added `parts.py` (which files belong to one system; a new file that only one system can use is named there), `works.py`, `nearby.py`, `guard.py` and `term.py` (Linux and Mac: Claude Code in a terminal, folders and programs, what it notices by itself, the look of a terminal). `tests/release/pack.py` makes the ZIP of each system.
+
+Version 1.6.0 added `gear.py` (Linux and Mac: music, snips, films of the screen, marked words, the browser of the person), `scenes.py` (Linux and Mac: the visualizer and the sound of the computer), `suite.py` and `suite_uno.py` (LibreOffice through UNO), `shape.py` (common: tables, slides and texts as data), `gamer.py` (Linux and Mac: games, by picture and real keys) and `claps.py` (common). Version 1.7.0 added `touch.py` and `finger.py` (Linux and Mac: work by the picture of a window, and the real mouse and keyboard for it; on Windows `brain.py` and `screen.py` do this), `mend.py` (common: a person corrects a sentence while speaking), `talkkey.py` (Linux and Mac: the key that is held to speak) `trip.py` (common) and `news.py` (common: what is new in the Claude of the account). `away.py` (`/server`) works on all three since then.
 
 Start with typing only (steps 1, 2, 3, 5). Speech comes after that. A part that cannot work here answers in one clear sentence, as `laptop.light()` does.
 

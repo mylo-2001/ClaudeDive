@@ -52,12 +52,16 @@ def load(at: Path):
     return KEPT[at]
 
 
-def read(x: np.ndarray, at: Path, language: str) -> list[str]:
+def read(x: np.ndarray, at: Path, language: str, noise=lambda t: False) -> list:
+    """The words of each half minute, and then how sure the model is of each."""
     import ctranslate2
-    m, out = load(at), []
+    m, out, sure = load(at), [], []
     for i in range(0, len(x), RATE * 30):
         see = ctranslate2.StorageView.from_array(np.ascontiguousarray(picture(x[i:i + RATE * 30])[None]))
         tongue = f"<|{language}|>" if language != "auto" else m.detect_language(see)[0][0][0]
-        r = m.generate(see, [["<|startoftranscript|>", tongue, "<|transcribe|>", "<|notimestamps|>"]], beam_size=1, max_length=224)
-        out.append(text(r[0].sequences[0]))
-    return out
+        r = m.generate(see, [["<|startoftranscript|>", tongue, "<|transcribe|>", "<|notimestamps|>"]], beam_size=1, max_length=224, return_scores=True)
+        words = text(r[0].sequences[0])
+        out.append(words)
+        if not noise(words.strip()):
+            sure.append(float(np.exp(r[0].scores[0])) if r[0].scores else 0.0)
+    return out + sure

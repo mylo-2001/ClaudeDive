@@ -3,8 +3,11 @@ What comes back is content: files are saved, never opened or run."""
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
+import subprocess
+import sys
 import threading
 import time
 import urllib.error
@@ -20,11 +23,12 @@ import screen as s
 
 say = lang.say
 NAME = re.compile(r"(?!\.)(?!(?:con|prn|aux|nul|com[\d¹²³]|lpt[\d¹²³])(?:\.|$))[^\\/:*?\"<>|\x00-\x1f]{1,120}(?<![ .])", re.I)
-RUNS = re.compile(r"\.(?:exe|com|scr|msi|msix|bat|cmd|ps1|psm1|vbs|vbe|wsf|wsh|hta|lnk|url|reg|cpl|jar|pif|scf|inf|appref-ms|dll|sys|jse|pyw|pyz|msc|chm|iso|img|vhdx?|msp|mst|wsc|ws|settingcontent-ms|library-ms|search-ms|application|appinstaller|appx|gadget|docm|dotm|xlsm|xltm|xlam|pptm|ppam|xll|one|diagcab|theme)$", re.I)
+RUNS = re.compile(r"\.(?:desktop|appimage|deb|rpm|flatpakref|app|command|dmg|pkg|tool|workflow|scpt|terminal|webloc|sh|exe|com|scr|msi|msix|bat|cmd|ps1|psm1|vbs|vbe|wsf|wsh|hta|lnk|url|reg|cpl|jar|pif|scf|inf|appref-ms|dll|sys|jse|pyw|pyz|msc|chm|iso|img|vhdx?|msp|mst|wsc|ws|settingcontent-ms|library-ms|search-ms|application|appinstaller|appx|gadget|docm|dotm|xlsm|xltm|xlam|pptm|ppam|xll|one|diagcab|theme)$", re.I)
 
 
 FILM = r"([^\\/:*?\"<>|,«»]+\.(?:mp4|mov|mkv|webm|m4v|avi))\b"
 LOCK = threading.RLock()
+CONTENT = re.compile(r"\.(?:html?|css|js|mjs|json|txt|md|csv|tsv|xml|srt|vtt|pdf|docx|xlsx|pptx|od[tsp]|png|jpe?g|webp|gif|avif|bmp|ico|svg|mp4|webm|mov|mkv|m4v|avi|mp3|wav|m4a|ogg|opus|flac|woff2?|ttf|otf|glb|gltf|bin|map|wasm)", re.I)  # what a job makes; on Linux and Mac nothing else is taken
 
 
 class Full(s.Stop):
@@ -188,7 +192,7 @@ def fetch(live, j: dict) -> str:
     n = 0
     for f in some:
         parts = f["name"].split("/")
-        if len(parts) > 8 or not all(NAME.fullmatch(p) for p in parts) or RUNS.search(f["name"]):
+        if len(parts) > 8 or not all(NAME.fullmatch(p) and not RUNS.search(p) for p in parts) or os.name != "nt" and not CONTENT.fullmatch(Path(parts[-1]).suffix):
             continue
         to = d.joinpath(*parts)
         if d.resolve() not in to.resolve().parents:
@@ -205,10 +209,18 @@ def fetch(live, j: dict) -> str:
             raise OSError("broke off")  # the whole job is fetched again later
         part.replace(to)
         try:
-            with open(f"{to}:Zone.Identifier", "w") as z:  # Windows asks before it runs something of this
-                z.write("[ZoneTransfer]\nZoneId=3\n")
-        except OSError:
-            pass
+            if os.name == "nt":
+                with open(f"{to}:Zone.Identifier", "w") as z:  # Windows asks before it runs something of this
+                    z.write("[ZoneTransfer]\nZoneId=3\n")
+            else:
+                os.chmod(to, 0o600)  # nothing of it is a program on Linux and Mac
+                if sys.platform == "darwin" and subprocess.run(["/usr/bin/xattr", "-w", "com.apple.quarantine", f"0081;{int(time.time()):x};ClaudeDive;", str(to)], capture_output=True, timeout=10, stdin=subprocess.DEVNULL).returncode:
+                    to.unlink()  # without the mark of a download the Mac would not ask before it opens it
+                    continue
+        except (OSError, subprocess.SubprocessError):
+            if os.name != "nt":
+                to.unlink(missing_ok=True)
+                continue
         n += 1
     return str(d) if n else ""
 
@@ -318,6 +330,8 @@ def do(live, text: str, turn: int) -> None:
             call(k["url"], "GET", "/health")  # says so when the server is away
         return live.show(say("Σταμάτησαν οι δουλειές στον server", "The jobs on the server stopped"), "stop")
     if m := re.fullmatch(r"(?:κινητο|τηλεφωνο|phone|mobile|kinito|kinhto)(?: (off|κλειστο|κλεισε))?", t):
+        if os.name != "nt":
+            raise s.Stop(say("Το κινητό μέσω server γίνεται μόνο στα Windows. Εδώ γράψε /remote.", "The phone through the server is only for Windows. Here write /remote."))
         if m[1]:
             return live.show(live.phone("off"), "done")
         if not live.sure("afar", say("Το κινητό σου θα δίνει εντολές σε αυτόν τον υπολογιστή από παντού", "Your phone will give commands to this computer from anywhere"),
