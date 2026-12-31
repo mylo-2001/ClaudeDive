@@ -32,12 +32,18 @@ else:
     import backends.linux.x11
 assert b.protected("electron", ("Bitwarden",)) and b.protected("com.apple.keychainaccess") and not b.protected("xclock", ("XClock",))
 print("PARTS OK", chrome.where())' 2>&1)" 'PARTS OK'
+# First what presses with the real mouse: a new Mac asks about the local network when another part looks for devices, and that question stays in front of everything.
+bus=""; [ "$(uname)" = Linux ] && command -v dbus-run-session > /dev/null && bus="dbus-run-session --"
+want 'the real mouse and keyboard in a strange program' "$("$py" "$here/tests/unix/finger.py" "$app" "$out" 2>&1 | tee "$out/finger.txt")" 'wrong: 0'
+want 'whole jobs from program to program, by the picture' "$($bus "$py" "$here/tests/unix/anyapp.py" "$app" "$out" 2>&1 | tee "$out/anyapp.txt")" 'wrong: 0'
+want 'the key that is held to speak' "$("$py" "$here/tests/unix/talkkey.py" "$app" 2>&1 | tee "$out/talkkey.txt")" 'wrong: 0'
+want 'it plays a game' "$("$py" "$here/tests/unix/gamer.py" "$app" "$out" 2>&1 | tee "$out/gamer.txt")" 'wrong: 0'
 want 'the window shows what it should' "$("$py" "$here/tests/unix/window.py" "$out" 2>&1 | tee "$out/seen.txt")" '[0-9] RIGHT'
 want 'each step is read back' "$("$py" "$here/tests/common/proof.py" "$app" 2>&1 | tee "$out/proof.txt")" 'wrong: 0'
 want 'the live stream' "$("$py" "$here/tests/common/stream.py" "$app" 2>&1 | tee "$out/stream.txt")" 'wrong: 0'
 want 'words while speaking and live watching' "$("$py" "$here/tests/unix/parts.py" "$app" 2>&1 | tee "$out/parts.txt")" 'wrong: 0'
 want 'the window in front' "$("$py" "$here/tests/unix/front.py" "$app" 2>&1 | tee "$out/front.txt")" 'wrong: 0'
-want 'the rules' "$("$py" "$here/tests/unix/rules.py" "$app" 2>&1 | tee "$out/rules.txt")" 'wrong: 0'
+want 'the checks before a release' "$("$py" "$here/tests/release/all.py" "$app" 2>&1 | tee "$out/release.txt")" 'wrong: 0'
 want 'the commands of Windows' "$("$py" "$here/tests/unix/deck.py" "$app" 2>&1 | tee "$out/deck.txt")" 'wrong: 0'
 want 'a server of their own, and news of Claude' "$("$py" "$here/tests/unix/far.py" "$app" 2>&1 | tee "$out/far.txt")" 'wrong: 0'
 want 'the creature on the desktop' "$("$py" "$here/tests/unix/creature.py" "$out" "$app" 2>&1 | tee "$out/creature.txt")" 'wrong: 0'
@@ -47,11 +53,6 @@ want 'Claude Code in a terminal, connections, table, remote' "$("$py" "$here/tes
 want 'music, pictures of the screen, marked words, memory, dropped files' "$("$py" "$here/tests/unix/gear.py" "$app" "$out" 2>&1 | tee "$out/gear.txt")" 'wrong: 0'
 if [ -n "$CD_OFFICE" ]; then want 'tables, slides and texts in LibreOffice' "$("$py" "$here/tests/unix/suite.py" "$app" "$out" 2>&1 | tee "$out/suite.txt")" 'wrong: 0'; else echo '--    no LibreOffice here'; fi
 want 'the live scene and the claps' "$("$py" "$here/tests/unix/scenes.py" "$app" "$out" 2>&1 | tee "$out/scenes.txt")" 'wrong: 0'
-bus=""; [ "$(uname)" = Linux ] && command -v dbus-run-session > /dev/null && bus="dbus-run-session --"
-want 'the real mouse and keyboard in a strange program' "$("$py" "$here/tests/unix/finger.py" "$app" "$out" 2>&1 | tee "$out/finger.txt")" 'wrong: 0'
-want 'whole jobs from program to program, by the picture' "$($bus "$py" "$here/tests/unix/anyapp.py" "$app" "$out" 2>&1 | tee "$out/anyapp.txt")" 'wrong: 0'
-want 'the key that is held to speak' "$("$py" "$here/tests/unix/talkkey.py" "$app" 2>&1 | tee "$out/talkkey.txt")" 'wrong: 0'
-want 'it plays a game' "$("$py" "$here/tests/unix/gamer.py" "$app" "$out" 2>&1 | tee "$out/gamer.txt")" 'wrong: 0'
 want 'modes, memory, away, greetings, themes' "$("$py" "$here/tests/unix/guard.py" "$app" 2>&1 | tee "$out/guard.txt")" 'wrong: 0'
 want 'listening all the time' "$("$py" "$here/tests/unix/always.py" "$app" 2>&1 | tee "$out/always.txt")" 'wrong: 0'
 if [ -n "${CD_VOICE:-}" ]; then  # 190 MB, on an Intel Mac 480, so only where it is asked for

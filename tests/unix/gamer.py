@@ -124,10 +124,15 @@ if h:
     ok("it holds and lets go", x["keys"].count("d") and x["ups"].count("d"), x["ups"][:9])
     ok("it clicks where it was told", any(abs(a - 320) < 12 and abs(b - 100) < 34 for a, b in x["clicks"]), x["clicks"][:5])
     ok("it ends because we said so, not because it took its own keys for ours", why == "", why)
-    time.sleep(1.5 if "CD_STEP" in os.environ else .3)  # a slow computer still hands over the last keys
-    n = len(now()["keys"])
-    time.sleep(1.2)
-    ok("afterwards nothing is pressed", len(now()["keys"]) == n)
+    time.sleep(1.5)  # a busy computer still hands over the last keys
+    y = now()
+    if not gamer.MAC:
+        from Xlib import display
+        print("--    keys that are down:", [i * 8 + b for i, v in enumerate(display.Display().query_keymap()) for b in range(8) if v >> b & 1])
+    time.sleep(1.5)
+    z = now()
+    ok("afterwards nothing is pressed", len(z["keys"]) == len(y["keys"]) and len(z["clicks"]) == len(y["clicks"]), (len(x["keys"]), len(y["keys"]), len(z["keys"])))
+    ok("and every key was let go", len(z["ups"]) >= len(z["keys"]) or not gamer.MAC and z["ups"][-1:] == z["keys"][-1:], (len(z["keys"]), len(z["ups"]), z["keys"][-3:], z["ups"][-3:]))
 
     if not gamer.MAC:  # the same keys, as if they came from the keyboard of the person
         why, _ = played(h, 12, lambda hold: hold.ours.clear())

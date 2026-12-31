@@ -47,14 +47,17 @@ def brief(live) -> str:
 
 def note(live, kind: str, text: str, how: str = "") -> None:
     """After a request that was carried out."""
+    whole = __import__("retry").own(text)  # all lines: "delete these" may be followed by "but keep those"
     job = live.brain.job if kind == "ask" and live.brain else live.way or []
     text = text.split("\n")[0].strip()[:80]
-    if (kind in TALK and not job) or kind == "dev" and how.split("|")[0] not in ("free", "tests", "commit", "open") or not live.allowed("memory") or not text or s.hush(text) or SECRET.search(s.plain(text)):
+    if (kind in TALK and not job) or kind == "dev" and how.split("|")[0] not in ("free", "tests", "commit", "open") or not live.allowed("memory") or not text or __import__("retry").view(whole) or s.hush(whole) or SECRET.search(s.plain(whole)):
         return
     day = time.strftime("%Y-%m-%d")
+    said = getattr(getattr(live.brain, "proof", None), "report", None) if kind == "ask" and live.brain else None
+    seen = said.words(1) if said else ""
     rows = [x for x in live.keep.get("did", []) if x["day"] == day][-59:]
     n = rows[-1]["n"] + 1 if rows else 1
-    live.keep["did"] = [*rows, {"n": n, "day": day, "at": time.strftime("%H:%M"), "text": text, "size": __import__("once").size(kind)}]
+    live.keep["did"] = [*rows, {"n": n, "day": day, "at": time.strftime("%H:%M"), "text": text, "size": __import__("once").size(kind), **({"whole": whole} if len(text) < len(whole) <= 600 else {"long": True} if len(whole) > 600 else {}), **({"seen": seen} if seen and not s.hush(seen) and not SECRET.search(s.plain(seen)) else {})}]
     if any(way for _, way in job):
         live.past[n] = job
         for old in list(live.past)[:-20]:
@@ -93,7 +96,10 @@ def history(live, text: str) -> None:
     if not live.allowed("memory"):
         live.permit()
         raise s.Stop(say("Για το ιστορικό άνοιξε τη «Μνήμη» στις άδειες. Μένει σε αυτό το PC", "For the history turn on “Memory” in the permissions. It stays on this PC"))
-    m = re.search(r"\d{1,2}", text)
+    import retry
+    if (k := retry.again(text) if text else None) is not None or (k := retry.number(text)) is not None:
+        return redo(live, k)
+    m = re.search(r"\d+", text)
     if not m:
         return live.answer(table(live), hold=24)
     n = int(m[0])
@@ -102,11 +108,29 @@ def history(live, text: str) -> None:
         raise s.Stop(say(f"Σήμερα δεν έχω κάνει κάτι με τον αριθμό {n}", f"I did nothing with the number {n} today"))
     job = live.past.get(n)
     if not job:
-        return live.answer(f"{x['at']} {x['text']}\n" + (say("Έχει γυρίσει πίσω.", "It was put back.") if x.get("back") else say("Αυτό δεν γυρίζει από εμένα. Αν μπορείς, κάνε Ctrl+Z στο πρόγραμμα.", "I can not put this back. If you can, press Ctrl+Z in the program.")), hold=14)
+        return live.answer(f"{x['at']} {x.get('whole') or x['text']}\n" + (x["seen"] + "\n" if x.get("seen") else "") + say(f"Για να γίνει πάλι: «κάν' το {n} ξανά».", f"To do it again: “do {n} again”.") + "\n" + (say("Έχει γυρίσει πίσω.", "It was put back.") if x.get("back") else say("Αυτό δεν γυρίζει από εμένα. Αν μπορείς, κάνε Ctrl+Z στο πρόγραμμα.", "I can not put this back. If you can, press Ctrl+Z in the program.")), hold=14)
     what = "\n".join("- " + str(label) + ("" if way else say(" (δεν γυρίζει μόνο του)", " (does not go back by itself)")) for label, way in job)
     if not live.sure("undo", f"{x['at']} {x['text']}\n{what}", "ClaudeDive"):
         raise s.Stop(say("Εντάξει, έμεινε όπως είναι", "All right, it stays as it is"))
     undo(live, n)
+
+
+def redo(live, n: int) -> None:
+    """A job of today once more, as if the person said it now: whatever sends, deletes or pays asks again by itself."""
+    if not live.allowed("memory"):
+        raise s.Stop(say("Για το ιστορικό άνοιξε τη «Μνήμη» στις άδειες. Μένει σε αυτό το PC", "For the history turn on “Memory” in the permissions. It stays on this PC"))
+    some = [x for x in live.keep.get("did", []) if x["day"] == time.strftime("%Y-%m-%d")]
+    x = next((x for x in some if x["n"] == n), None) if n else some[-1] if some else None
+    if not x:
+        raise s.Stop(say(f"Σήμερα δεν έχω κάνει κάτι με τον αριθμό {n}", f"I did nothing with the number {n} today") if n else say("Σήμερα δεν έχω κάνει κάτι ακόμα", "I did nothing yet today"))
+    text = x.get("whole") or x["text"]
+    if x.get("long") or len(x["text"]) >= 80 and not x.get("whole"):
+        raise s.Stop(say("Αυτό ήταν πολύ μεγάλο για να το θυμάμαι ολόκληρο. Πες το ξανά", "That was too long to be kept whole. Say it again"))
+    if not live.sure("redo", text, say("Έγινε στις ", "Done at ") + x["at"]):
+        raise s.Stop(say("Εντάξει, δεν το ξανάκανα", "All right, I did not do it again"))
+    import sys
+    kind, rest = sys.modules[type(live).__module__].order(text)
+    live.hand.submit(live.do, live.turn, kind, rest, text, time.time(), True)
 
 
 def undo(live, n: int) -> None:

@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # numpy keeps about 30 MB for every core it may use, in each of our windows; nothing here needs more than one
 HERE, MAC = Path(__file__).resolve().parent, sys.platform == "darwin"
 KEEP = Path.home() / ("Library/Application Support/ClaudeDive" if MAC else ".local/share/claudedive-data")  # not below ~/.claude: there Claude Code writes only after a yes
 SPEECH = KEEP / "speech" / "small.bin"
@@ -33,6 +34,7 @@ import deck  # noqa: E402
 import ear  # noqa: E402
 import hands  # noqa: E402
 import lang  # noqa: E402
+import retry  # noqa: E402
 try:
     import server  # noqa: E402
 except ModuleNotFoundError:
@@ -46,7 +48,7 @@ import stream  # noqa: E402
 from rules import PRIVATE, SHUT, Stop, hush, personal, plain, wants_pay  # noqa: E402
 
 say = lang.say
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 SHOWN = {".html", ".htm", ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".txt", ".md", ".csv", ".json", ".mp4", ".mov", ".webm", ".mkv", ".mp3", ".wav", ".docx", ".xlsx", ".pptx", ".odt", ".ods"}  # what one press may open
 SORT = """You get one wish of a person to an assistant on their computer. Answer ONLY one line of JSON, nothing else:
 {"kind": "ask", "text": "the wish, complete, in the words of the person"}
@@ -322,7 +324,7 @@ SURE = [lambda text: False]  # asks the person; the window puts its own here
 
 
 REEL = [None]
-HOLD, ADDS = [False], []  # the job in a program waits for the person; what they said to it meanwhile
+HOLD, ADDS = set(), {}  # by the id of the job: the job in a program waits for the person; what they said to it meanwhile
 
 
 def within(j: dict, h: int, wish: str, note: str) -> str:
@@ -335,7 +337,7 @@ def within(j: dict, h: int, wish: str, note: str) -> str:
     paid = []  # a payment is offered to one line of buttons, once in a job
     here = [""]  # what kind of personal page is in front now
     begun = [False]  # the first list of the window was tried; before that nothing is asked, and nothing leaves this computer
-    buying = bool(free and wants_pay(j["text"]))
+    buying = bool(free and wants_pay(j.get("goal") or j["text"]))
 
     def kindof(t: str, app: str, names) -> str:
         """"shop" while nothing of a checkout was read yet: nobody is asked, and nothing goes to Claude. Then "shop ADDRESS", or "shop? TITLE" when it has none, so that the question can say where they are. The same for "bank" and "mail"."""
@@ -395,6 +397,11 @@ def within(j: dict, h: int, wish: str, note: str) -> str:
 
     def did(step: dict, r: dict, got: str) -> None:
         ok = got.endswith(("pressed", "written"))
+        if ok:
+            name = hands.mask(r.get("name") or "?")[:60]  # each looked at whole, then cut
+            DID.setdefault(j["id"], []).append(retry.clean(json.dumps({"write": name, "text": hands.mask(str(step.get("text")))[:60]} if "write" in step else {"press": name}, ensure_ascii=False)))
+            if "write" not in step:
+                PRESSED.setdefault(j["id"], set()).add(hands.same(r.get("name") or ""))
         reel and reel.step({"type": ""} if "write" in step else {"click": r.get("name") or "?"}, "" if ok else say("Δεν έγινε", "It was not done"))
     reel = REEL[0] if setting("look") else None
     try:
@@ -432,8 +439,6 @@ def within(j: dict, h: int, wish: str, note: str) -> str:
             deck.TRIED[:] = [(j["text"], h, time.time())]
             return said + (say(" Γράψε /δοκιμή ναι για να γίνει.", " Write /try yes to do it.") if marks else "")
         import ruled
-        HOLD[0] = False
-        ADDS.clear()
 
         def tops() -> dict:
             pid = d.pid_of(h)
@@ -455,25 +460,32 @@ def within(j: dict, h: int, wish: str, note: str) -> str:
         flow.start()
 
         def rest() -> bool:
-            if not HOLD[0]:
+            if j["id"] not in HOLD:
                 return False
             tell(say("Περιμένω. Πες «συνέχισε» όταν θέλεις", "I wait. Say “go on” when you want"))
             end = time.time() + 1800
-            while HOLD[0]:
+            while j["id"] in HOLD:
                 if not server.going(j) or time.time() > end:
-                    HOLD[0] = False
+                    HOLD.discard(j["id"])
                     raise server.Stop(say("Σταμάτησα.", "I stopped."))
                 time.sleep(.1)
             tell(say("Συνεχίζω από εδώ", "Going on from here"))
             return True
         rules = "" if j.get("strict") is True else ruled.here(deck.Live.keep, d.exe(h), d.title(h))
-        add = lambda: ADDS.pop(0) if ADDS else ""
+
+        def add() -> str:
+            if not ADDS.get(j["id"]):
+                return ""
+            SAID.setdefault(j["id"], []).append(t := ADDS[j["id"]].pop(0))  # when the job stops, these words are part of it
+            return t
         if reach:
             if buying:
                 note = "Note of the program: the person asked you to buy. Do the whole job in the shop yourself, page by page, up to the button that pays with their saved card; they are asked before each text and before the payment.\n" + note
             try:
-                return hands.work(wish, reach, surf.Talk(p), tell, lambda: server.going(j), SURE[0], fine, server.today(), j.get("strict") is True, point, did, rules,
-                                  flow, shot, add, rest, office, note, (lambda: listed(h)) if free else None)
+                out = hands.work(wish, reach, surf.Talk(p), tell, lambda: server.going(j), SURE[0], fine, server.today(), j.get("strict") is True, point, did, rules,
+                                  flow, shot, add, rest, office, note, (lambda: listed(h)) if free else None, twice=TWICE.get(j["id"], frozenset()))
+                j["seen"] = reach.report.words(1)
+                return out + ("\n" + reach.report.words() if reach.report.blind and not reach.page and reach.report.words() else "")
             except hands.NoButtons as e:
                 wish, note = e.wish or wish, e.past
                 p.kill()
@@ -641,9 +653,49 @@ def elsewhere(j: dict, h: int, e) -> tuple[int, str]:
     return to["id"], "now you are in the other window"
 
 
+CUT: list = []  # [(goal, steps, set(), when, window)] of the job that stopped in the middle
+PRESSED: dict[str, set[str]] = {}  # the names they pressed, and what the person added meanwhile
+SAID: dict[str, list[str]] = {}
+TWICE: dict[str, set[str]] = {}  # of a job that goes on: what was pressed before it stopped
+TAKEN: list = []  # [(text, window, cut, when)]: "continue" was said about this job, also when another one stops before it begins
+DID: dict[str, list[str]] = {}  # the steps of the running jobs, only in memory: a job is written to the disk
+
+
 def work(j: dict) -> str:
-    """The whole job. It begins in the window the person chose and may lead to others."""
-    h, wish, note = j["window"], j["text"], ""
+    """The whole job. When it stops in the middle, "continue" goes on from there."""
+    cut, before = CUT[0] if CUT else None, []
+    if mine := next((x for x in reversed(TAKEN) if x[:2] == (j["text"], j["window"])), None):
+        TAKEN.remove(mine)
+        cut = mine[2]
+    if not j.get("strict") and not j.get("dry"):
+        if retry.fits(cut, j["text"]):
+            j["goal"], before = retry.more(cut[0], retry.goes(j["text"])), cut[1]
+            TWICE[j["id"]] = set(cut[2])
+        if not CUT or CUT[0] is cut or not j.get("goal"):
+            CUT.clear()
+    try:
+        out = whole(j, retry.rest(j["goal"]), retry.before(before)) if j.get("goal") else whole(j, j["text"])
+        if late := " · ".join(ADDS.get(j["id"], [])):
+            out += "\n" + say(f"Δεν πρόλαβα αυτό που είπες στο τέλος: «{late[:200]}»", f"I did not get to what you said at the end: “{late[:200]}”")
+        return out
+    except server.Stop as e:
+        steps = [*before, *DID.get(j["id"], [])]
+        if not steps or j.get("strict") or j.get("dry"):
+            raise
+        goal = j.get("goal") or j["text"]
+        for t in [*SAID.get(j["id"], []), *ADDS.get(j["id"], [])]:  # also what was said in the moment it stopped
+            goal = retry.more(goal, t)
+        CUT[:] = [(goal, steps, PRESSED.get(j["id"], set()) | TWICE.get(j["id"], set()), time.time(), j["window"])]
+        raise server.Stop(f"{e}\n{retry.stopped(len(steps))}") from None
+    finally:
+        HOLD.discard(j["id"])
+        for x in (DID, PRESSED, SAID, TWICE, ADDS):
+            x.pop(j["id"], None)
+
+
+def whole(j: dict, wish: str, note: str = "") -> str:
+    """It begins in the window the person chose and may lead to others."""
+    h = j["window"]
     for _ in range(14):
         try:
             return within(j, h, wish, note)
@@ -721,6 +773,20 @@ def commands_parse(text: str):
     return commands.parse(text)
 
 
+def give_back(mine: tuple) -> None:
+    """The job did not begin: it waits again for the next "continue"."""
+    if mine in TAKEN and not any(j["kind"] == "do" and j["text"] == mine[0] and j.get("window") == mine[1] and j["state"] in ("waits", "works") for j in list(server.JOBS.values())):
+        TAKEN.remove(mine)
+        cut = mine[2]
+        CUT[:] = CUT or [(retry.more(cut[0], retry.goes(mine[0]) or ""), *cut[1:])]  # "but do not send it" stays with the job
+
+
+def got_on(text: str) -> str:
+    """"/resume but do not send it", when no job runs, is "continue" for the one that stopped."""
+    got = commands_parse(text) if CUT and text.startswith("/") and time.time() - CUT[0][3] < retry.KEPT else None
+    return "continue" + (", " + got[1].strip() if got[1].strip() else "") if got and got[0] == "resume" else text
+
+
 def sort(text: str) -> dict:
     """Which kind of job this is. A command says it itself."""
     text = re.sub(r"^/(?:αδειες|άδειες|ρυθμισεις|ρυθμίσεις)\b", "/permissions", re.sub(r"^/(?:καμερα|κάμερα)\b", "/camera", text, flags=re.I), flags=re.I)
@@ -746,8 +812,16 @@ def sort(text: str) -> dict:
             text, h, _ = deck.TRIED.pop()
             return {"kind": "do", "text": text, "window": h}
         return {"kind": "do", "text": got[1], "dry": True}
+    text = got_on(text)  # "/resume", when a job waits to go on
     if got := deck.parse(text):  # before the look for keys: an address of the home may be one, and it is never kept
         return {"kind": "tool", "text": deck.shown(got[0], text), "whole": text}
+    if not hush(text) and retry.goes(text) is not None:
+        for x in [x for x in reversed(TAKEN) if time.time() - x[3] > 10]:  # "continue" was said and its job was stopped before it began: it waits again
+            give_back(x)
+    if CUT and not hush(text) and retry.fits(CUT[0], text):
+        cut = CUT.pop()  # it belongs to this sentence now: a second "continue" does not start it twice
+        TAKEN[:] = [*TAKEN[-4:], (text, cut[4], cut, time.time())]
+        return {"kind": "do", "text": text, "window": cut[4]}
     if hush(text):
         raise Stop(say("Αυτό μοιάζει να έχει κωδικό μέσα. Δεν το στέλνω.", "This looks like it has a password in it. I do not send it."))
     j = {"id": "sort", "state": "works", "now": ""}
@@ -800,6 +874,8 @@ def begin(kind: str, text: str, files: list[Path] = (), window: int = 0, whole: 
             j["strict"] = True
         if dry:
             j["dry"] = True
+        if whole and whole != text:
+            j["masked"] = True  # its words are not all here, so it cannot be done again
         if whole:
             deck.WHOLE[j["id"]] = whole
         j["state"] = "waits"
@@ -1384,6 +1460,7 @@ class App:
         files, self.files = self.files, []
         self.tell({"k": "files", "all": []})
         self.tell({"k": "sorting", "on": True, "text": text})
+        was = TAKEN[:]
         try:
             x = {"kind": "file", "text": text} if files else {"kind": kind, "text": text} if kind else sort(text)
             self.do(x, files)
@@ -1391,6 +1468,9 @@ class App:
                 self.loud = False
                 self.waves.pet(mood="")
         except Stop:
+            for x in TAKEN[:]:
+                if x not in was:  # what this sentence took
+                    give_back(x)
             self.files = files
             self.tell({"k": "files", "all": [f.name for f in files]})
             self.tell({"k": "back", "text": text})
@@ -1404,20 +1484,22 @@ class App:
         word = text.strip().lstrip("/")
         now = stream.held(word)
         if not run:
-            if text.startswith("/") and now is not None:
+            if text.startswith("/") and now is not None and got_on(text) == text:
                 raise Stop(say("Δεν τρέχει κάποια δουλειά σε πρόγραμμα τώρα.", "No job is running in a program now."))
             return False
         if re.fullmatch(r"(?:σταματα|σταματησε|στοπ|ακυρο|stop|cancel|halt|arrete|para|basta|ferma|stopp)", plain(word).strip(" .!")):
             server.stop(run["id"])
         elif now is not None:
-            HOLD[0] = now
+            (HOLD.add if now else HOLD.discard)(run["id"])
             self.waves.pet(say=say("Περιμένω", "I wait") if now else say("Συνεχίζω", "Going on"), mood="yours" if now else "work")
-        elif text.startswith("/"):
+        elif text.startswith("/") and not (run["id"] in HOLD and retry.goes(word)):
             return False  # another command, it runs beside
         elif hush(text):
             raise Stop(say("Αυτό μοιάζει να έχει κωδικό μέσα. Δεν το στέλνω.", "This looks like it has a password in it. I do not send it."))
         else:
-            ADDS.append(text[:600])
+            ADDS.setdefault(run["id"], []).append(text.lstrip("/")[:600])
+            if retry.goes(word):  # "go on, but leave the last"
+                HOLD.discard(run["id"])
             self.waves.pet(say=say("Το είδα, το αλλάζω", "Got it, changing it"), mood="work")
         return True
 
@@ -1742,9 +1824,11 @@ def window() -> int:
         threading.Thread(target=server.worker, daemon=True).start()
     threading.Thread(target=server.clock, daemon=True).start()
     deck.HOST.replay = lambda: sys.modules["shown"].again(app.waves, setting("look"), REEL[0])
+    deck.HOST.center = lambda: deck.center(server, app.waves, VERSION, rights, lambda text: deck.HOST.order(text))
     deck.HOST.effects, deck.HOST.speech = lambda: app.waves.on, SPEECH
     deck.HOST.front, deck.HOST.private = lambda: ahead(True), lambda h: (lambda d: closed(d.title(h), d.exe(h), d.names(h)) or not usable(d.exe(h), d.names(h), False))(reader())
     deck.HOST.want = lambda text: app.beside(app.want, text, "")
+    deck.HOST.order = lambda text: app.beside(lambda: app.do(sort(text), []))  # a button of ours: files that wait at the creature are not part of it
     deck.HOST.task = lambda kind, what, strict: app.beside(app.do, {"kind": kind, "text": what, "strict": strict}, [])
     deck.HOST.again, deck.HOST.picture, deck.HOST.pet = app.renew, front_picture, app.shy
     import guard

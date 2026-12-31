@@ -407,6 +407,22 @@ ok("but only money counts after it", not [x for x in ("249,-", "Size 42") for y 
 ok("another amount is not taken for the total", rules.due("Pay", ["Total", "2 items", "Delivery 5 €"], []) == ("", False) and "Total incl. 24% VAT 45,00" in rules.due("Pay", ["Item 60,00 €", "Total", "incl. 24% VAT", "45,00 €"], [])[0])
 ok("a field is known by its name", not [x for x in ("Name", "Confirm email", "Διεύθυνση", "Search", "Order notes (optional)", "Order number", "Purchase order number", "Κωδικός παραγγελίας", "Αριθμός παραγγελίας", "Notes about your order", "Send to", "Σημειώσεις παραγγελίας", "Quantity", "Phone number", "Company", "Message") if rules.acts(x)] and not [x for x in ("Place order", "Continue", "Donate", "Pay now", "Continue to shipping address", "Donate by phone", "Order now", "Order number 5 now", "Send order") if not rules.acts(x)])
 
+for answer in (False, True):  # a job that goes on: Save was pressed before it stopped
+    seen_ = []
+    old_sure, sure = sure, lambda t: seen_.append(t) or answer
+    out, w, c = job('{"do": [{"press": 6}]}', '{"done": "ok"}', twice=frozenset({"save", "go"}))
+    ok(f"going on: Save is asked again, {'and pressed after a yes' if answer else 'and left alone after a no'}", len(seen_) == 1 and "Save" in seen_[0] and w.did == (["Save"] if answer else []))
+    seen_.clear()
+    out, w, c = job('{"do": [{"press": 3}]}', '{"done": "ok"}', twice=frozenset({"save", "go"}))
+    ok("going on: a button nobody knows is asked too", len(seen_) == 1 and w.did == (["Go"] if answer else []))
+    seen_.clear()
+    out, w, c = job('{"do": [{"press": 3}]}', '{"done": "ok"}', twice=frozenset({"save"}))
+    ok("a button that was not pressed before is not asked", not seen_ and w.did == ["Go"])
+    sure = old_sure
+again = lambda n: hands.MADE.search(hands.same(n)) or not hands.WAY.fullmatch(hands.same(n))
+ok("buttons that make something are asked again, in every spelling", all(again(n) for n in ("Εγγραφή", "Καταχώριση", "Register", "Registrar", "Anlegen", "Hochladen", "Criar", "Duplicate", "Paste", "Apply", "+", "ＳＡＶＥ", "Sa\u200bve", "Insert")))
+ok("the way through a program is not", not [n for n in ("Next", "Next page", "Επόμενη σελίδα", "Continue", "Schließen", "Back", "Πίσω", "Επόμενο", "Weiter", "Fermer", "Buscar", "Menu", "7") if again(n)])
+ok("the same name in other letters is the same button", hands.same("Sa\u200bve") == hands.same("ＳＡＶＥ") == "save")
 print("wrong:", bad, flush=True)
 import os  # noqa: E402
 

@@ -4,6 +4,7 @@
     shows.py gauge    rows of limits.row(); "stop" or "go" comes back
     shows.py hole     {"say", "at", "pic", "mood"} per line: the porthole of a job in the hidden browser
     shows.py player   one line with the pictures and steps of /replay
+    shows.py center   the facts of /control per line; the command that was pressed comes back
 Places come as the system counts them: pixels on X11, points on the Mac. Here everything is in pixels."""
 from __future__ import annotations
 
@@ -15,34 +16,9 @@ import threading
 import time
 
 import waves
+from center import END, rows, shape
 
 MAC = sys.platform == "darwin"
-END = object()
-
-
-def rows() -> queue.Queue:
-    q: queue.Queue = queue.Queue()
-
-    def read() -> None:
-        for line in sys.stdin:
-            try:
-                x = json.loads(line)
-            except ValueError:
-                continue
-            if isinstance(x, dict):
-                q.put(x)
-        q.put(END)
-    threading.Thread(target=read, daemon=True).start()
-    return q
-
-
-def shape(w: int, h: int, box: tuple, round_: float, blur: float, dark: float):
-    """(the window as a mask, the same with its shadow)"""
-    from PIL import Image, ImageChops, ImageDraw, ImageFilter
-    big = Image.new("L", (w * 2, h * 2))
-    ImageDraw.Draw(big).rounded_rectangle([v * 2 for v in box], round_ * 2, fill=255)
-    m = big.resize((w, h), Image.Resampling.BOX)
-    return Image.merge("RGB", (m,) * 3), ImageChops.lighter(m, m.filter(ImageFilter.GaussianBlur(blur)).point(lambda v: round(v * dark)))
 
 
 def arrow() -> None:
@@ -282,7 +258,51 @@ def player() -> None:
         time.sleep(max(.003, (.033 if busy and not p.still else .08) - (time.time() - now)))
 
 
+def center() -> None:
+    import fx
+    import veil
+    from center import E, TOP, W, Center, paint, pressed
+    from PIL import Image
+    q, p = rows(), fx.cursor()
+    x1, y1, x2, y2 = veil.work_area(p.x, p.y)
+    k = min(veil.scale(), (x2 - x1) / (W + 2 * E), (y2 - y1) / (560 + 2 * E))
+    c, layer, masks, X, Y = Center(k, fx.calm()), None, None, None, 0
+    born, left, held, grab = time.time(), 0.0, False, (0, 0)
+    while True:
+        now, p = time.time(), fx.cursor()
+        while not q.empty():
+            if (x := q.get()) is END:
+                left = left or now
+            else:
+                c.hear(x)
+        size = round((W + 2 * E) * k), round((c.H + 2 * E) * k)
+        if layer is None or (layer.w, layer.h) != size:
+            old, layer = layer, fx.Layer(*size, (E * k, E * k, W * k, c.H * k))
+            X, Y = (round((x1 + x2 - layer.w) / 2) if X is None else X), max(y1, round((y1 + y2 - layer.h) / 2))
+            masks = shape(layer.w, layer.h, tuple(v * k for v in (E, E, E + W, E + c.H)), 20 * k, 9 * k, .5)
+            old and old.close()
+        c.over = c.hit((p.x - X) / k - E, (p.y - Y) / k - E)
+        while layer.events:
+            kind, x, y = layer.events.pop(0)
+            if kind == "up":
+                held = False
+            elif kind == "down" and now - born > .4 and not left:
+                if hit := c.hit(x / k - E, y / k - E):
+                    left = pressed(c, hit) and now or left
+                elif y / k - E < TOP:
+                    held, grab = True, (x, y)
+        if held:
+            X, Y = p.x - grab[0], p.y - grab[1]
+        come = 1.0 if c.still else fx.ease((now - born) / .45)
+        out = 0.0 if not left else 1.0 if c.still else min(1.0, (now - left) / .2)
+        if out >= 1:
+            return layer.close()
+        paint(layer, c, masks, now, born, X, Y + round((1 - come + out * .5) * 34 * k), come * (1 - out), Image)
+        lively = left or held or c.over or now - born < 1.5 or c.busy(now)
+        time.sleep(max(.003, (.033 if lively and not c.still else .09) - (time.time() - now)))
+
+
 if __name__ == "__main__":
     sys.stdin.reconfigure(encoding="utf-8")
     waves.stand_in()
-    {"arrow": arrow, "marks": marks, "gauge": gauge, "hole": hole, "player": player}[sys.argv[1]]()
+    {"arrow": arrow, "marks": marks, "gauge": gauge, "hole": hole, "player": player, "center": center}[sys.argv[1]]()

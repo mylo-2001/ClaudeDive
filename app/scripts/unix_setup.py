@@ -22,7 +22,7 @@ import lang  # noqa: E402
 import parts  # noqa: E402
 
 say, HOME = lang.say, Path.home()
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 PLACE = HOME / ".local" / "share" / "claudedive"
 WORD = HOME / ".local" / "bin" / "claudedive"
 ENTRY = HOME / ".local" / "share" / "applications" / "claudedive.desktop"
@@ -103,7 +103,7 @@ LOADS = """import importlib, sys
 sys.path.insert(0, sys.argv[1])
 import unix, deck
 unix.private(); unix.ready()
-for m in ("mate", "waves", "shows", "shown", "field", "pane", "talks", "works", "guard", "nearby", "hands", "ear", "porthole", "limits", "player", "petmenu", "menu", "card", "swarm", "crew", "tidy", "recall", "modes", "arrivals", "links", "team"):
+for m in ("mate", "waves", "shows", "shown", "field", "pane", "talks", "works", "guard", "nearby", "hands", "ear", "porthole", "limits", "player", "center", "report", "retry", "petmenu", "menu", "card", "swarm", "crew", "tidy", "recall", "modes", "arrivals", "links", "team"):
     try: importlib.import_module(m)
     except ModuleNotFoundError as e: print("MISSING", m, e.name)
     except Exception: pass

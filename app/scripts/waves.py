@@ -71,9 +71,9 @@ class Waves:
         except (OSError, ValueError):
             pass
 
-    def show(self, what: str, heard=None):
+    def show(self, what: str, heard=None, pipe: bool = False):
         """One of shows.py; heard(line) gets what it answers."""
-        p = subprocess.Popen([sys.executable, "shows.py", what], cwd=HERE, stdin=subprocess.PIPE, stdout=subprocess.PIPE if heard or what == "gauge" else subprocess.DEVNULL, stderr=subprocess.DEVNULL, encoding="utf-8", start_new_session=True)
+        p = subprocess.Popen([sys.executable, "shows.py", what], cwd=HERE, stdin=subprocess.PIPE, stdout=subprocess.PIPE if heard or pipe or what == "gauge" else subprocess.DEVNULL, stderr=subprocess.DEVNULL, encoding="utf-8", start_new_session=True)
         if heard:
             threading.Thread(target=lambda: [heard(x.strip()) for x in p.stdout], daemon=True).start()
         return p

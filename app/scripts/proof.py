@@ -6,6 +6,7 @@ import json
 import re
 import time
 
+from lang import say
 from rules import plain
 
 # keys that show nothing when they work
@@ -44,6 +45,7 @@ class Proof:
         self.toggled: dict[str, int] = {}
         self.first: set | None = None  # the windows that were there at the beginning
         self.open = ""  # what the last step left without effect
+        self.report = __import__("retry").Report()  # for the person, at the end
         self.held = 0
 
     @staticmethod
@@ -87,16 +89,20 @@ class Proof:
             if got:
                 self.wrote[field] = (name, text)
                 self.open = ""
+                self.report.saw()
                 return ""
         if act not in CHECKED or act == "keys" and QUIET.fullmatch(str(step["keys"]).lower().replace(" ", "")):
             if act in ("click", "press", "menu", "keys"):
                 self.wrote.clear()
             return ""
+        if act == "type" and field is None and same:
+            self.report.missed(name or say("ένα κείμενο", "a text"))
         if same and act in ("click", "double", "right") and kind in ("Edit", "Document", "ComboBox", "TabItem", "RadioButton", "ListItem", "TreeItem", "DataItem"):
             return ""  # it was chosen already
         if not same:
             self.tried.pop(key(step), None)
             self.open = ""
+            self.report.saw()
             if act != "type":
                 self.wrote.clear()  # sending or searching empties fields
             if kind == "CheckBox" and act == "click":
@@ -104,6 +110,7 @@ class Proof:
             return ""
         if once:
             self.open = f"'{name}' was pressed and nothing visible followed"
+            self.report.missed(name)
             return f"'{name}' was pressed once and nothing in the window changed. It is NOT pressed again. Tell the person honestly that you cannot see whether it worked."
         self.count(step, now)
         self.open = f"{key(step)[:100]} changed nothing"

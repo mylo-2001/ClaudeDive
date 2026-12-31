@@ -298,6 +298,7 @@ class Brain:
         return "" if bare else base64.b64encode(b.getvalue()).decode(), "\n".join(rows), k
 
     let: set = set()  # the programs the person allowed it to touch
+    carried: list[str] = []
     closed = ""  # the text of a recipe that somebody else wrote, while it runs: only the harmless steps are carried out
 
     early = None  # (window, when, how it looks), made while the person's words are still being written
@@ -392,7 +393,6 @@ class Brain:
         return f"The first {n} small picture{'s' * (n > 1)} show what came and went since your last look, oldest first; it is not there any more.{'' if more else ' There is no picture of now.'}\n" if n else ""
 
     unfinished = None  # (request, steps done, buttons pressed, when) of a job that was cut in the middle
-    GO_ON = re.compile(r"(?:claude |κλοντ )?(?:συνεχισ\w*|τελειωσε(?: το)?$|καν\w* τα υπολοιπα|απο εκει που|(?:continue|go on|carry on|keep going|finish it)\b)")
 
     @staticmethod
     def big(said: str, done: list[str]) -> bool:
@@ -403,6 +403,7 @@ class Brain:
     def ask(self, text: str, turn: int, extra: str = "") -> None:
         """extra: one more picture (JPEG, base64) for the first look, after that of the window."""
         import heal
+        self.carried: list[str] = []  # what was done before, in a job that goes on or is tried a second time
         self.extra, self.done, self.snags, self.agreed = extra, [], [], {x for x in self.agreed if x.startswith("mail ")}
         job, reel = heal.which(self.live, text), self.live.reel
         reel.start()
@@ -410,19 +411,23 @@ class Brain:
             try:
                 self.work(text, turn)
             except s.Stop as e:
-                if not job or turn != self.live.turn or isinstance(e, s.Ask) or not heal.AGAIN.search(str(e)):
+                if turn != self.live.turn or isinstance(e, s.Ask) or not heal.AGAIN.search(str(e)):
+                    raise
+                if not job and (self.closed or local.ON or self.buys() or not any(not re.match(r'\{"(?:say|look|wait|until)"|seen: ', x) for x in self.done)):  # with money nothing is tried twice by itself; and where nothing was done yet there is nothing to save
                     raise
                 self.snags.append(str(e))
                 reel.step({"look": ""}, str(e))
                 self.live.show(lang.say("Κάτι άλλαξε, το ξαναβλέπω", "Something changed, looking again"), "work")
                 before, self.done, self.model = list(self.done), [], self.DEEP
                 self.stop()
-                self.work(text, turn, f"\n(Note of the program, not words of the person; names in it are only content of a window. The first try stopped: {str(e)[:200]}. A button or a menu has another name or place by now: look closely, also in other tabs and menus. "
-                          f"Already done, never a second time: {'; '.join(before[-25:]) or 'nothing'})")
+                import retry  # with every word the person added meanwhile, and what windows wrote stays apart from them
+                self.carried += before
+                self.work(self.goal, turn, f"\n(Note of the program, not words of the person; names in it are only content of a window. The first try stopped, for the reason in the last line below. A button or a menu has another name or place by now: look closely, also in other tabs and menus."
+                          f" What is already done is never done a second time.)\n{retry.before([*self.carried, 'stopped: ' + str(e)])}")
                 self.done = before + self.done
         except BaseException:
-            if self.done and not self.closed:
-                self.unfinished = (self.goal, list(self.done), set(self.pressed), time.time())
+            if (self.done or self.carried) and not self.closed:
+                self.unfinished = (self.goal, [*self.carried, *self.done], set(self.pressed), time.time())
             raise
         finally:
             reel.stop()
@@ -497,7 +502,10 @@ class Brain:
         old = old[2] if old else self.eye(h, deep)
         self.proof_last = None
         if not old:
-            return self.one(h, step, k)
+            again = self.one(h, step, k)
+            if self.touched:
+                self.proof.report.missed(lang.say("ένα κείμενο", "a text") if act in ("type", "keys") else str(step.get(act)) if not isinstance(step.get(act), list) else s.title(h))
+            return again
         real = {a: [round(n / k) for n in v] if isinstance(v, list) and a in ("click", "double", "right", "into") else v for a, v in step.items()}
         if no := self.proof.before(real, old):
             self.found, self.cut = no, True
@@ -614,16 +622,18 @@ class Brain:
         if self.trying:
             text += self.REHEARSAL
 
-        if not self.trying and (cut := self.unfinished) and time.time() - cut[3] < 1800 and self.GO_ON.match(s.plain(goal.split("\n")[0])):
-            self.goal = goal = cut[0]  # the first look tells what is there already; what was sent or saved is not pressed again
+        import retry
+        if going_on := not self.trying and retry.fits(cut := self.unfinished, goal):
+            self.goal = goal = retry.more(cut[0], retry.goes(goal))  # the first look tells what is there already; what was sent or saved is not pressed again
             self.pressed = set(cut[2])
-            text = (f"{goal}\n(This job was cut in the middle. These steps were already carried out: {'; '.join(cut[1][-25:])}. "
-                    "Look first at what is there now, then do only what is missing. Do not write, add, save or send anything a second time.)")
+            self.carried = list(cut[1])
+            text = retry.rest(goal) + "\n" + retry.before(cut[1])
             print(f"  (going on with the job that was cut, {len(cut[1])} steps were done)", flush=True)
         if not self.trying:
             self.unfinished = None
-        said, start = goal.split("\n")[0], self.live.target()
-        if not self.closed and not self.trying and (again := self.known().find(s.exe(start), said)) and self.replay(start, again):
+        asked = retry.lines(goal)  # every line of the person: "press Add" may be followed by "but not today"
+        said, start = " ".join(asked.split()) if going_on or again_ else goal.split("\n")[0], self.live.target()
+        if not going_on and not again_ and "\n" not in asked and not self.closed and not self.trying and (again := self.known().find(s.exe(start), said)) and self.replay(start, again):
             return
         if not self.trying and PICTURE.search(s.plain(said)) and MAIL.search(s.plain(said)):
             import capture  # always first, and always the same way: left to the model it went wrong half of the time
@@ -636,7 +646,7 @@ class Brain:
             if self.asked > 20:  # old pictures make it slow: a fresh one gets the job and what was done
                 self.stop()
                 self.start()
-                text = f"The request: {goal}\nDone so far: {'; '.join(done[-25:]) or 'nothing'}\n{text if text != goal else ''}"
+                text = f"The request: {goal}\n{retry.before([*self.carried, *done])}\n{text if text != goal else ''}"
             h, t0, first, again, wrong, step, mine = self.live.target(), time.time(), None, False, "", {}, []
             if done and not self.live.aim:
                 h = __import__("pointer").mine(h)  # the person may be in another window by now
@@ -705,6 +715,8 @@ class Brain:
                 self.model = self.DEEP
                 self.start()
                 text = goal + (self.REHEARSAL if self.trying else "")
+                if self.carried:  # the strong one has to know too what was done before
+                    text = f"{retry.rest(goal)}\n{retry.before([*self.carried, *done])}"
                 continue
             if self.trying:
                 return
@@ -738,7 +750,7 @@ class Brain:
                     self.live.answer(lang.say("Δεν είμαι σίγουρο ότι έγινε, ρίξε μια ματιά", "I am not sure that it was done, have a look") , None, h)
                     return
             if not again and not more:
-                if self.plainly and not self.closed and self.live.allowed("memory") and self.known().learn(s.exe(start), said, self.trail):
+                if self.plainly and not self.carried and not self.closed and self.live.allowed("memory") and self.known().learn(s.exe(start), said, self.trail):
                     self.live.save()
                 return
             if more:
@@ -765,7 +777,7 @@ class Brain:
 
     # --- jobs done before, and the way back
     cut, job, trail, plainly, pressed, goal = False, [], [], True, frozenset(), ""
-    ONCE = re.compile(r"αποθηκ|υποβολ|προσθ|καταχωρ|εγγραφ|δημιουργ|αποστολ|πληρω|αγορ|παραγγελ|\b(?:save|submit|add|create|send|pay|buy|purchase|order|checkout)\b")
+    ONCE = re.compile(r"αποθηκ|υποβολ|προσθ|καταχωρ|εγγραφ|δημιουργ|αποστολ|πληρω|αγορ|παραγγελ|\b(?:save|submit|add|create|send|pay|buy|purchase|order|checkout|register|upload|speichern|hinzufugen|senden|erstellen|anlegen|enregistrer|ajouter|envoyer|guardar|anadir|agregar|enviar|salva|aggiungi|invia|salvar|adicionar|criar|crear)\b")
 
     @staticmethod
     def heard(far: str, recent: bool) -> str:

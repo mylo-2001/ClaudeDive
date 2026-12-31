@@ -14,7 +14,7 @@ import lang
 import proof
 import stream
 import surf
-from rules import FIELDS, HARD, KEYLIKE, pays, RISKY, VAGUE, Stop, card, costs, even, due, figures, hush, leads, near_card, decide, carded, firm, SHOP, strict, picks, to_pay, line, plain, read, seen, till, ways
+from rules import FIELDS, HARD, KEYLIKE, pays, RISKY, VAGUE, Stop, card, costs, even, due, figures, hush, leads, mask, near_card, decide, carded, firm, SHOP, strict, picks, to_pay, line, plain, read, seen, till, ways
 
 say, MAC = lang.say, sys.platform == "darwin"
 MOST, LONG = 220, 300  # rows of a window, letters of one value
@@ -79,12 +79,6 @@ def labels(rows: list[dict]) -> list[dict]:
         elif r["kind"] == "field":
             r["label"] = f"{r.get('label', '')} {near}".strip()
     return rows
-
-
-def mask(t: str, kind: str = "text") -> str:
-    """The words for Claude. Buttons may be called "Change password"; everything else beside such a word is hidden."""
-    t = " ".join(even(t).split())
-    return "(hidden)" if card(t) or KEYLIKE.search(t) or hush(t) and (kind not in ("button", "menu") or re.search(r"\d|[:=]", t)) else t
 
 
 def secret(rows: list[dict]) -> bool:
@@ -715,11 +709,21 @@ def fresh(more, adds: list[str]) -> bool:
     return bool(t)
 
 
-def work(wish: str, reach, talk, tell, going, sure, fine, today: str = "", every: bool = False, point=lambda at: None, did=lambda step, row, got: None, rules: str = "", flow=None, shot=lambda: None, more=lambda: "", rest=lambda: False, suite=None, past: str = "", windows=None) -> str:
+def same(name: str) -> str:
+    """One name for a button, however its letters are written."""
+    return " ".join(plain(even(name)).split())
+
+
+WAY = re.compile(r"(?:(?:next|previous|επομεν[οηα]|προηγουμεν[οηα]) (?:page|month|week|day|σελιδα|μηνασ|εβδομαδα|μερα)|load more|show more|close tab|inbox|continue|expand|collapse|bold|italic|συνεχεια|εντονα|πλαγια|schließen|next|back|previous|close|cancel|ok|menu|home|search|find|refresh|reload|file|edit|view|insert|tools?|help|options|settings|more|open|show|hide|details|all|επομεν[οηα]|πισω|προηγουμεν[οηα]|κλεισιμο|ακυρωση|μενου|αρχικη|κεντρικη|αναζητηση|ανανεωση|αρχειο|επεξεργασια|προβολη|εισαγωγη|εργαλεια|βοηθεια|επιλογεσ|ρυθμισεισ|περισσοτερα|ανοιγμα|εμφανιση|weiter|zuruck|schliessen|abbrechen|suche|datei|bearbeiten|ansicht|mehr|suivant|precedent|fermer|annuler|rechercher|fichier|siguiente|atras|cerrar|cancelar|buscar|archivo|avanti|indietro|chiudi|annulla|cerca|seguinte|voltar|fechar|procurar|ficheiro|[a-zα-ω0-9])\W*")  # these only lead somewhere
+MADE = re.compile(r"save|add|create|new|submit|send|post|book|order|buy|basket|cart|upload|import|insert|αποθηκευ|προσθ|δημιουργ|νεο|νεα|υποβολ|στειλ|αποστολ|δημοσι|κρατησ|αγορ|καλαθ|ανεβασ|εισαγ|speicher|hinzu|erstell|ajout|enregistr|cre|guard|anad|agreg|salv|aggiung|adicion")
+
+
+def work(wish: str, reach, talk, tell, going, sure, fine, today: str = "", every: bool = False, point=lambda at: None, did=lambda step, row, got: None, rules: str = "", flow=None, shot=lambda: None, more=lambda: "", rest=lambda: False, suite=None, past: str = "", windows=None, twice=frozenset()) -> str:
     """Looks, lets Claude choose, does it, looks again. fine() raises when the window became one that is private. every: a yes for each step, when somebody else wrote the wish."""
     """windows(): the open windows, numbered; None: this job stays in this one."""
     past, empty, seen, mind = (f"{rules.strip()}\n" if rules else "") + past, 0, proof.Proof(), stream.Memory()
-    hid = had = False
+    hid, had, twice = False, False, set(twice)
+    reach.report = report = seen.report  # one for the whole job, also after a pause
     buys = bool(getattr(reach, "pays", False))
     # flow: the live stream of the window; shot(): how it looks now, or None; more(): what the person said meanwhile; rest(): waits while they want to do something themselves, True when it did
 
@@ -784,6 +788,7 @@ def work(wish: str, reach, talk, tell, going, sure, fine, today: str = "", every
             if rest():
                 mind.begin()
                 seen = proof.Proof()
+                seen.report = report
                 got.append(stream.BACK)
                 break
             if fresh(more, adds):
@@ -812,11 +817,20 @@ def work(wish: str, reach, talk, tell, going, sure, fine, today: str = "", every
             if old and (no := seen.before(what, old)):
                 got.append(f"{n}: {no}")
                 break
+            if r and "press" in s and (key := same(r["name"])) and key in twice and (MADE.search(key) or r["kind"] not in ("tab", "link") and not WAY.fullmatch(key)):  # it was pressed before the job stopped
+                if not sure(say(f"Το πάτησα ήδη πριν σταματήσω. Να ξαναπατήσω «{mask(r['name'])[:60]}»;", f"I pressed this already, before I stopped. Press “{mask(r['name'])[:60]}” again?")):
+                    got.append("refused: it was pressed before the job stopped, and the person does not want it a second time")
+                    break
+                twice.discard(key)  # one yes is enough for this job
+                still()
+            blind = not old and r  # a page: only the next look can tell
             got.append(step(s, rows, reach, sure, still, every or getattr(reach, "personal", False) or getattr(reach, "page", False) and "write" in s, point, form or ()))  # strangers write what stands on a page: every text for it is read by the person first
             did(s, rows[n - 1] if type(n) is int and 1 <= n <= len(rows) else {}, got[-1])
             if not got[-1].endswith(("pressed", "written")):
                 break
             time.sleep(.25)
+            if blind:
+                report.missed(r["name"] or r.get("label") or "?")
             if old:  # pages change by themselves, surf.py looks at them
                 once = r["kind"] == "button" and bool(ONCE.search(plain(r["name"])))
                 now = proof.wait(lambda: view(reach.rows()), old, .7 if "press" in s else .3)

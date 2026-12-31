@@ -363,6 +363,11 @@ def rect(h: int) -> tuple[int, int, int, int]:
     return r.left, r.top, r.right - r.left, r.bottom - r.top
 
 
+def control(h: int) -> bool:
+    """The Control Center. A press there is an order of the person, so no job may work in it."""
+    return title(h) in ("Control Center", lang.say("Κέντρο ελέγχου", "Control Center")) and ours(h)
+
+
 def windows() -> list[int]:
     out: list[int] = []
 
@@ -370,7 +375,7 @@ def windows() -> list[int]:
     def each(h, _):
         cloaked = w.DWORD()
         ctypes.windll.dwmapi.DwmGetWindowAttribute(ctypes.c_void_p(h), 14, ctypes.byref(cloaked), 4)
-        if u.IsWindowVisible(h) and title(h) and not cloaked.value and title(h) not in ("screen-copilot", lang.say("ClaudeDive σκηνή", "ClaudeDive Visualizer")):
+        if u.IsWindowVisible(h) and title(h) and not cloaked.value and title(h) not in ("screen-copilot", lang.say("ClaudeDive σκηνή", "ClaudeDive Visualizer")) and not control(h):
             out.append(h)
         return True
     u.EnumWindows(each, None)

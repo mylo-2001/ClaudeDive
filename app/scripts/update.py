@@ -45,15 +45,16 @@ def newest() -> tuple[str, str]:
 
 
 def look(live) -> None:
-    """Quietly, once a day; each version is mentioned once."""
+    """Quietly, once a day; a version is mentioned again every three days, until it is here."""
     if live.keep.get("no_updates"):
         return
     try:
         tag, _ = newest()
     except s.Stop:
         return
-    if tag and live.keep.get("update_told") != tag:
-        live.keep["update_told"] = tag
+    when = live.keep.get("update_told_at")
+    if tag and (live.keep.get("update_told") != tag or time.time() - (when if isinstance(when, (int, float)) else 0) > 3 * 86400):
+        live.keep["update_told"], live.keep["update_told_at"] = tag, time.time()
         live.save()
         live.answer(say(f"Βγήκε νέα έκδοση του ClaudeDive, η {tag.lstrip('v')}. Έχεις την {VERSION}.\nΓράψε /ενημέρωση για να δεις τι έχει.", f"There is a new version of ClaudeDive, {tag.lstrip('v')}. You have {VERSION}.\nWrite /update to see what is in it."), hold=20)
 

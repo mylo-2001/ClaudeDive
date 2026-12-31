@@ -7,6 +7,7 @@ What each system can do stands in the [README](../README.md#windows-mac-and-linu
 ## Known limits
 
 - Tested on **one** Windows 11 laptop. Windows 10, ARM processors and desktop PCs are supported in the code but untested.
+- New in 1.8.0: memory and processor use were measured on that one laptop. The Control Center was pressed by test programs on Windows and Linux; on a Mac it was opened and closed, not pressed.
 - It sometimes takes talk with other people for an order. Hold `Ctrl+Alt+D` while you speak and it hears only that.
 - `/hidden` works only on pages without sign-in. It does not work in Windows programs, and some websites turn it away.
 - `/server` does not press buttons in the Windows programs of this computer, and the way for the phone through it is only for Windows. It does not cut pauses or write subtitles there. Its two containers were built and tested on Linux in Docker on one computer, without signing in to Claude in them. Its jobs with Claude were tested outside Docker. A rented server, Tailscale, a domain name and a real phone on this way are not tested yet.

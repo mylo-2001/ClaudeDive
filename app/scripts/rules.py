@@ -187,6 +187,12 @@ PLACE = r"(?:address|shipping|delivery|details|cart|basket|adresse|lieferadresse
 STEP = re.compile(rf"(?:(?:continue|proceed|go|next|back|return|weiter|zuruck|continuer|suivant|retour|continuar|siguiente|volver|continua|avanti|indietro|seguinte|voltar|συνεχεια|συνεχιστε|επομενο|πισω|επιστροφη)[ :]*)(?:(?:to|zur?|zum|a|au|vers|per|para|στην?|στα|στο|προσ) )?(?:(?:the|your|my|la|le|el|il|lo|o|tu|su|den|die|das) |l.)?{PLACE}(?: (?:address|details|options|method|αποστολησ|παραδοσησ))?")  # only words of the way: nothing here finishes an order
 
 
+def mask(t: str, kind: str = "text") -> str:
+    """The words for Claude. Buttons may be called "Change password"; everything else beside such a word is hidden."""
+    t = " ".join(even(t).split())
+    return "(hidden)" if card(t) or KEYLIKE.search(t) or hush(t) and (kind not in ("button", "menu") or re.search(r"\d|[:=]", t)) else t
+
+
 def near_card(name: str, link: bool, texts: list[str]) -> bool:
     """A button with words of its own ("Unlock", "Start now") on a page that shows a price and a card already saved: one press could be enough."""
     some = glue(texts)

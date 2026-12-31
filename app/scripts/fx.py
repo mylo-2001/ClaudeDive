@@ -135,6 +135,17 @@ class Layer:
         out[..., 3] = np.clip(alpha * 255, 0, 255)
         self.raw(out.tobytes(), x, y, opacity)
 
+    @staticmethod
+    def small(im, wide: int, high: int) -> bytes:
+        """A picture drawn at twice the size (or any whole number), for raw(). Only the part that holds something is worked on: around the creature nearly all is empty."""
+        n = im.width // wide
+        out, box = np.zeros((high, wide, 4), np.uint8), im.getbbox()
+        if box:
+            a, b, c, d = box[0] // n, box[1] // n, -(-box[2] // n), -(-box[3] // n)
+            part = im.crop((a * n, b * n, c * n, d * n)).convert("RGBa").reduce(n)
+            out[b:d, a:c] = np.frombuffer(part.tobytes("raw", "BGRa"), np.uint8).reshape(d - b, c - a, 4)
+        return out.tobytes()
+
     def raw(self, out: bytes, x: int, y: int, opacity: float = 1.0) -> None:
         """A finished picture: blue, green, red, alpha, one byte each."""
         if not self.bits:

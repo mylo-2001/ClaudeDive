@@ -4,7 +4,7 @@
 
 **Say or type what you want. Your own Claude does it on your computer.**
 
-<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v1.7.0"><img src="https://img.shields.io/badge/version-1.7.0-8250df" alt="Version 1.7.0"></a>
+<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v1.8.0"><img src="https://img.shields.io/badge/version-1.8.0-8250df" alt="Version 1.8.0"></a>
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-1f6feb" alt="Windows 10 | 11">
 <img src="https://img.shields.io/badge/Linux%20%7C%20Mac-new-1f6feb" alt="Linux and Mac: new">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043" alt="MIT"></a>
@@ -50,6 +50,10 @@ ClaudeDive is a free, open source assistant for Windows, Linux and Mac. It works
 <a href="media/new/battle.mp4"><img src="media/new/battle.webp" width="640" alt="The battle game: a fighter gets a new body, colour, hat and weapon, meets a friend, fights with water and wins"></a>
 
 <b><code>/battle</code></b>: make your own fighter and challenge a friend in the same Wi-Fi.
+
+<img src="media/new/control.webp" width="640" alt="The Control Center: model, how much it thinks, limits of the plan, the jobs of today with a button to do them again, and permissions">
+
+<b><code>/control</code></b>: everything you may want to change, in one window.
 
 <table>
 <tr><td width="50%"><img src="media/new/team.webp" alt="Three small creatures share one job; a tamer with a whip appears"></td><td width="50%"><img src="media/new/hidden.webp" alt="A small porthole shows a second browser searching for hotels and writing a PDF"></td></tr>
@@ -131,6 +135,7 @@ The heart is the same everywhere. What differs is how it looks, and how deep it 
 | Your skills, `/mcp`, `/plugin`, connected services | ✅ | ✅ | ✅ |
 | `/remote`: jobs from your phone | ✅ | ✅ | ✅ |
 | `/meeting`: notes of a call | You and the others | You and the others | You and the others, with Screen Recording on |
+| `/control`: model, limits, jobs of today and permissions in one window | ✅ | ✅ | ✅ |
 | `/model`, `/effort`, `/usage`, `/local`, `/openrouter` | ✅ | ✅ | ✅ |
 | `/news`: new models and Claude Code commands, found by themselves | ✅ | ✅ | ✅ |
 | `/server`: jobs on a server of your own | ✅ and from your phone | ✅ | ✅ |
@@ -170,9 +175,10 @@ Say what you want in your own words, or type `/` and choose. These are the ones 
 | `/routine` | Does something by itself at a time you say, and can write the result as PDF, Excel, Word or text |
 | `/remote` | Turns on Claude Code's Remote Control, so you can ask this computer from your phone. `/remote off` ends it |
 | `/seen` | Finds what you saw in the last two hours: `/seen the article about batteries`. Needs its own switch |
+| `/control` | The Control Center: model, limits, jobs of today and permissions in one window |
 | `/usage` | How much of your plan is used, and when it renews. At 97% a small gauge stays on the screen until you choose to stop or go on. `/usage continue` goes on after a stop |
 | `/update` | Looks for a new version, shows what is in it and installs it after your yes |
-| `/doctor` | Examines ClaudeDive. Add the problem: `/doctor it does not hear me` |
+| `/doctor` | Examines ClaudeDive. Add the problem: `/doctor it does not hear me`. `/doctor report` writes a page without anything personal, for an issue on GitHub |
 
 Press `Ctrl+Alt+D` to open the field, or hold it and speak. Mark words and press `Ctrl+Alt+W` to change them. On Linux the first is `Ctrl+Alt+Space`, on a Mac `Ctrl+Option+D`; the second is for Windows.
 

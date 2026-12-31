@@ -18,7 +18,7 @@ Type `/` in the field and choose, or say it. The names work in seven languages, 
 | `/tidy` | Sorts a folder by kind, month, year or your own rule. You see "before → after" and say yes first |
 | `/try` | Shows where it would press and what it would write, and touches nothing: `/try save this as a PDF`. Then `/try yes` does it |
 | `/pause`, `/resume` | Stops a job in a program for a moment, so that you do something yourself, and goes on from there. Or say "wait" and "go on" |
-| `/history` | What it did today, if it was free, light or heavy for your plan, and puts back what can be put back |
+| `/history` | What it did today, if it was free, light or heavy for your plan, and puts back what can be put back. `/history 3 again` does a job once more, after asking you. When a job stopped in the middle, say "continue" |
 | `/replay` | The last 30 seconds of what it did, step by step. Kept in memory for 10 minutes; a file is made only when you press Save |
 | `/ask` | A quick question for a small creature. Write several and up to three look for the answers at the same time |
 | `/spotify play jazz /usage /ask …` | Several commands in one line, up to six, one after the other |
@@ -67,6 +67,7 @@ Type `/` in the field and choose, or say it. The names work in seven languages, 
 | `/model`, `/effort` | The models your own plan has, and how much ClaudeDive thinks before it answers |
 | `/news` | New models in your plan and new commands of Claude Code. It looks once a day and tells you once. Any command of Claude Code works here too, for example `/deep-research electric boats`: it opens in Claude Code after your yes |
 | `/local`, `/openrouter` | Your own model instead of your Claude plan: Ollama or LM Studio here or on your server, or any model of OpenRouter with your key |
+| `/control` | The Control Center: model, limits, jobs of today and permissions in one window |
 | `/usage` | How much of your plan is used, and when it renews. At 97% a small gauge stays on the screen until you choose to stop or go on. `/usage continue` goes on after a stop |
 
 ### TV and home
@@ -90,7 +91,7 @@ Type `/` in the field and choose, or say it. The names work in seven languages, 
 | `/language`, `/skills`, `/help` | What they say |
 | `/tour` | Five small things to try in your own programs |
 | `/update` | Looks for a new version, shows what is in it and installs it after your yes |
-| `/doctor` | Examines ClaudeDive. Add the problem: `/doctor it does not hear me` |
+| `/doctor` | Examines ClaudeDive. Add the problem: `/doctor it does not hear me`. `/doctor report` writes a page without anything personal, for an issue on GitHub |
 
 ## Keys and dropping
 

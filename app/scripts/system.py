@@ -24,7 +24,7 @@ $o=@('Word','Excel','PowerPoint' | Where-Object { Test-Path "Registry::HKEY_CLAS
 found: dict = {}
 lock = threading.Lock()
 
-VERSION = "1.7.0"  # the same as the release on GitHub
+VERSION = "1.8.0"  # the same as the release on GitHub
 PACKAGES = "numpy==2.4.3 pillow==12.3.0 opencv-python-headless==5.0.0.93 pywin32==312"  # the same as in install.ps1
 
 

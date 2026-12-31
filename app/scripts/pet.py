@@ -69,6 +69,7 @@ class Pet:
         self.sit, self.grab, self.ask_until, self.moved = None, None, 0.0, False  # sit: its place on the screen, or None while it walks
         self.hold = 0.0  # until then it stays, though it was sent away: the dive needs a moment to begin
         self.came = 0.0  # when it appeared: it comes up softly
+        self.lively = True  # it moves, or the mouse is over it: the loop looks more often
         self.quit, self.colors = False, []  # quit: the person sent it away
 
     def build(self, k: float) -> None:
@@ -305,15 +306,15 @@ class Pet:
             u.SetCursor(self.hand)
         asks = not walking and not on and not self.grab and (now < self.ask_until if self.sit else self.x == self.stop)
         self.asking, face = asks, self.face(on, asks, over, now)
+        self.lively = walking or over or bool(self.grab) or face not in ("", "sleep")
         talks = now < self.said_until
         seen = 1.0 if self.still else min(1.0, (now - self.came) / 0.25)
         key = (round(seen, 1), face, asks, talks and self.said, round(self.x), self.y, now % 4.3 < 0.13, tuple(self.colors), self.grab is None,
-               round(now * 20) if walking or face or len(self.colors) > 1 or self.colors == ["all"] else 0)
+               round(now * (8 if face == "sleep" and not walking else 20)) if walking or face or len(self.colors) > 1 or self.colors == ["all"] else 0)
         if key == self.key and self.layer.shown:
             return False
         self.key = key
-        px = np.asarray(self.image(walking, asks, face, now).resize((self.w, self.h), Image.Resampling.BOX), np.float32) / 255
-        self.layer.put(px[..., :3] * px[..., 3:], px[..., 3], round(self.x), self.y, seen)
+        self.layer.raw(self.layer.small(self.image(walking, asks, face, now), self.w, self.h), round(self.x), self.y, seen)
         return False
 
 

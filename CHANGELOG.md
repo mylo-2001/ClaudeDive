@@ -1,5 +1,31 @@
 # Changes
 
+## 1.8.0
+
+**One window for everything: `/control`**
+- **Control Center:** the model, how much it thinks, the limits of your plan, the jobs of today, your permissions and new versions, in one window on Windows, Linux and Mac. Say "open the control center" or type `/control`. Every button there does the same as its command.
+
+**You see what was really checked**
+- After a job on your screen it says what it looked at again and found right, and what it could not check, instead of only "done".
+- **When a job stops in the middle, say "continue".** It looks at what is there now and does only what is missing, for half an hour after the stop. It knows what was done before, and asks you before it presses a button like Save, Send or Pay a second time.
+- **Do it again:** `/history 3 again`, or the button beside a job in the Control Center. It asks first. `/help` and the like no longer fill the list.
+
+**Lighter**
+- It reserves about **240 MB of memory instead of 1.2 GB** while it listens. What it really uses at a time stays near 285 MB.
+- While it waits it needs **2 % of one processor core instead of 8 %**, and 6 % instead of 16 % while it listens. Measured on one Windows laptop, the same test for 1.7.0 and 1.8.0.
+
+**When something does not work**
+- **`/doctor report`** writes a page with the version, the kind of system and which checks passed. No names, files, sentences or keys, and it is sent nowhere. Read it and add it to an issue on GitHub.
+- A new version is mentioned again every three days until you have it. Before, it was mentioned once and easy to miss.
+
+**For safety**
+- Every place in the program that asks for a yes is checked before each release, on all three systems: what happens after a no, a closed window, Esc, silence, and a yes that came too late.
+- What a job had done before it stopped stays in the memory only, without keys and card numbers, and reaches Claude apart from your words, so a name in a window cannot become your wish.
+- **What you add stays.** "Continue, but do not send it" keeps both the job and the change, also when you said it in the moment it stopped or it needs a second try.
+- A rehearsal is never carried out by "do it again", and the first half of a key or a card number is never shown in a report.
+- `/history` keeps your sentences of today on your computer, up to 600 characters each, so that "again" asks with all your words. They are removed with the first job of the next day.
+- On Linux no key stays down after a game.
+
 ## 1.7.0
 
 **It works in any program, on every system**

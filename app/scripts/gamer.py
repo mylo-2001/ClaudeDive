@@ -106,6 +106,7 @@ class Linux(Hold):
     def begin(self) -> None:
         from Xlib import display
         from Xlib.ext import xinput
+        self.last: list[int] = []  # what was still down when the game ended
         self.d, self.news = display.Display(), display.Display()  # two lines: the news must not wait for an answer
         if not self.d.has_extension("XTEST") or not self.news.has_extension("XInputExtension"):
             raise Stop(say("Αυτή η επιφάνεια εργασίας δεν με αφήνει να παίξω με ασφάλεια.", "This desktop does not let me play safely."))
@@ -141,6 +142,11 @@ class Linux(Hold):
         if code := self.d.keysym_to_keycode(self.NAMES.get(name) or ord(name)):
             self.send(X.KeyRelease if up else X.KeyPress, code)
 
+    def let(self, now: float = 9e18) -> None:
+        if now == 9e18:
+            self.last = [c for k in self.down if k[0] == "k" and (c := self.d.keysym_to_keycode(self.NAMES.get(k[2:]) or ord(k[2:])))]
+        super().let(now)
+
     def mouse(self, flags: int, dx: int = 0, dy: int = 0) -> None:
         from Xlib import X
         if flags == 1:
@@ -167,7 +173,20 @@ class Linux(Hold):
         return p.root_x, p.root_y
 
     def end(self) -> None:
-        self.d.close(), self.news.close()
+        from Xlib import X
+        try:
+            for _ in range(5):  # the desktop itself says which keys are down: none of ours may stay so
+                self.d.sync()
+                keys = self.d.query_keymap()
+                left = [c for c in self.last if keys[c >> 3] >> (c & 7) & 1]
+                if not left:
+                    break
+                print("  (still down after the game, let go again:", left, ")", flush=True)
+                for c in left:
+                    self.send(X.KeyRelease, c)
+                time.sleep(.05)
+        finally:
+            self.d.close(), self.news.close()
 
 
 class Mac(Hold):

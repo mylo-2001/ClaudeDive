@@ -22,6 +22,7 @@ import subprocess
 import sys
 import threading
 import time
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # numpy keeps about 30 MB for every core it may use, in each of our windows; nothing here needs more than one
 if sys.platform != "win32":  # everything below talks to Windows itself
     import system
     sys.exit(system.sorry(system.other()))
@@ -2340,11 +2341,16 @@ class Live:
 
     hold = False  # the job that runs waits, because the person wants to do something themselves
 
-    def pausing(self, text: str) -> bool:
+    def pausing(self, text: str, typed: bool = True) -> bool:
         """"Wait a moment, I want to change something" and "go on", while ClaudeDive works in a window."""
         if not (self.busy and self.brain and getattr(self.brain, "flow", None)):
             return False
         now = __import__("stream").held(text.strip().lstrip("/"))
+        if now is None and self.hold and __import__("retry").goes(text.strip().lstrip("/")):  # "go on, but leave the last": it goes on, and the words are added to it
+            self.adds.put((text.strip().lstrip("/")[:2000], typed))  # first the words, then the job moves again
+            self.hold = False
+            self.drop.send(say=say("Συνεχίζω", "Going on"), mood="work")
+            return True
         if now is None or now is False and not self.hold:
             return False
         self.hold = now
@@ -2712,7 +2718,7 @@ class Live:
         if not called(text) and (not self.loudly(i, .55) or not REQUEST.search(s.plain(text)) and not CHANGE.search(s.plain(text)) and not re.match(r"(?:και|επισησ|and|also)\b", s.plain(text))):
             self.stray(text)
             return trace("talk in the room while a job runs: left alone")
-        if self.pausing(text):
+        if self.pausing(text, False):
             return None
         t, job = s.plain(text), s.plain(self.brain.goal.split("\n")[0]) if self.brain and getattr(self.brain, "goal", "") else ""
         if len(t.split()) < 2 and not CHANGE.search(t) or difflib.SequenceMatcher(None, t, job).ratio() > .62:
@@ -2720,9 +2726,11 @@ class Live:
         self.adds.put((text, False))
         self.drop.send(say=say("Σε άκουσα, το αλλάζω", "Heard you, changing it") if CHANGE.search(t) else say("Σε άκουσα, συνεχίζω", "Heard you, going on"), mood="work")
 
+    LIMITS = re.compile(r"\b(?:αλλα|χωρισ|μονο|εκτοσ|but|not|don.?t|never|without|only|except|nicht|ohne|aber|pas|sans|mais|sin|pero|non|senza|nao|sem)\b")  # words that belong to the job before them
+
     @staticmethod
     def changes(text: str) -> bool:
-        return bool(CHANGE.search(s.plain(text)))
+        return bool(CHANGE.search(s.plain(text)) or Live.LIMITS.search(s.plain(text)))  # "but do not send it" stops the answer that is on its way
 
     def more(self) -> str:
         """What the person said meanwhile, for the job that runs."""
@@ -2842,7 +2850,7 @@ class Live:
             if not CODING.search(self.saying) and (other := self.around()):
                 return other[0]
             return h  # to look at; what is written goes through coder.py
-        if not h or s.title(h) == "screen-copilot" or s.exe(h) in s.SECRET | s.NO_HANDS:
+        if not h or s.title(h) == "screen-copilot" or s.control(h) or s.exe(h) in s.SECRET | s.NO_HANDS:
             others = [w for w in s.windows() if s.exe(w) not in s.SECRET | s.NO_HANDS | {"explorer"} and not s.u.IsIconic(w)]
             if not others and (small := self.hidden()):  # everything is minimised: the one they speak about, else the last one
                 others = sorted(small, key=lambda x: not (s.plain(s.exe(x)) in self.saying or any(len(w_) > 3 and w_ in self.saying for w_ in re.findall(r"\w+", s.plain(s.title(x))))))[:1]
@@ -3320,6 +3328,8 @@ class Live:
     def doctor(self, complaint: str) -> None:
         import doctor
         self.show(say("Εξετάζω τον εαυτό μου", "Examining myself"), "work")
+        if __import__("report").asked(complaint):
+            return self.answer(doctor.paper(say), hold=25)
         found = doctor.examine(say)
         told = doctor.tell(found, say)
         if not complaint and not any(x[0] == "bad" for x in found):
@@ -3551,6 +3561,9 @@ class Live:
                     return out(f"ASK: {text}")
             if self.call(text):
                 return
+            if kind == "command" and rest.split("\n")[0] == "resume" and self.brain and (cut := self.brain.unfinished) and time.time() - cut[3] < 1800:  # a job like any other: it can be stopped, changed and gone on with again
+                more = rest.partition("\n")[2].strip()
+                kind, text = "ask", lang.say("συνέχισε", "go on") + (", " + more if more else "")
             if kind != "command" and self.keep.get("home") and (scene := __import__("home").find(self, text)):
                 kind, rest = "command", f"home\n{scene}"
             if given and __import__("given").handle(self, text.split("\n")[0], turn):
@@ -3575,11 +3588,16 @@ class Live:
                         continue
                     if e.code != 3 or not left or not h or kind != "ask" and "nothing was done" not in str(e) or not self.pause_over(turn, h):
                         raise
+                    if kind == "ask" and self.brain and (cut := self.brain.unfinished) and time.time() - cut[3] < 60:  # with all their words and what is done already
+                        wish = lang.say("συνέχισε", "go on")
+                        continue
                     wish = ("The person took the mouse for a moment and let go. Look at the new picture, keep what is already there and finish "
                             f"the request: {text}")
             if kind not in ("stop", "close", "recall", "remember", "forget", "rights") and not (kind == "command" and rest.split("\n")[0] in OWN):
                 self.lately(text)
                 __import__("today").note(self, kind, text, rest)
+                if kind == "ask" and self.brain and (seen := getattr(self.brain.proof, "report", None)) and seen.blind and (told := seen.words()):
+                    self.drop.send(say=told.split(" ✓")[0][:160], mood="done") if self.brain.proof.held else self.answer(told, hold=9)
                 if self.tour and rest.split("\n")[0] != "tour":
                     __import__("tour").after(self)
                 tally(kind, time.time() - spoke)
@@ -3595,7 +3613,10 @@ class Live:
             if str(e):
                 told = human(str(e)) if human(str(e)) != str(e) else str(e).split(": ", 1)[-1]
                 self.show(told.split("\n")[0], "yours" if e.code == 3 else "stop")
-                if "\n" in told or len(told) > 34 and (kind in ("files", "windows") or re.search("[α-ω]", told)):
+                if kind == "ask" and e.code != 3 and self.brain and (cut := self.brain.unfinished) and time.time() - cut[3] < 5 and turn == self.turn:
+                    done = sum(not re.match(r'\{"(?:say|look|wait|until)"|seen: ', x) for x in cut[1])
+                    self.answer(told + "\n" + __import__("retry").stopped(done)) if done else None
+                elif "\n" in told or len(told) > 34 and (kind in ("files", "windows") or re.search("[α-ω]", told)):
                     self.answer(told)
                 out(f"NOT DONE: {text} ({e})")
         except Exception as e:  # one bad sentence must not end the conversation
@@ -3610,9 +3631,11 @@ class Live:
         finally:
             faulthandler.cancel_dump_traceback_later()
             self.busy = False
-            if turn != self.turn:
-                self.more()  # stopped: what was added to that job goes with it
-            elif late := self.more():  # said in the very last moment
+            cut = self.brain.unfinished if kind == "ask" and self.brain else None
+            late = self.more()
+            if late and cut and time.time() - cut[3] < 5 and (turn != self.turn or self.changes(late) or not REQUEST.search(s.plain(late))):  # what was said while it stopped belongs to it, for "continue"
+                self.brain.unfinished = (__import__("retry").more(cut[0], late), *cut[1:])
+            elif late and turn == self.turn:  # said in the very last moment
                 FAR.set(FAR.get() or self.mixed)
                 self.hand.submit(self.do, turn, "ask", late, late, time.time(), "(heard by a microphone" not in late)
             self.to_box(busy=False)
@@ -3665,8 +3688,9 @@ class Live:
         catch, down, rest, quiet, seen = False, 0.0, (0, 0, 0.0), None, 0
         while time.time() < self.until or self.button:
             kind, x = "", None
+            pause = 0.015 if face and (self.on or face.pet.lively) else 0.03
             try:
-                kind, x = self.ears.q.get(timeout=0.015 if face else 0.05) if self.ears else (time.sleep(0.015), None)
+                kind, x = self.ears.q.get(timeout=pause if face else 0.05) if self.ears else (time.sleep(pause), None)
             except queue.Empty:
                 if self.button and self.ears and not self.ears.is_alive():
                     self.ears = None

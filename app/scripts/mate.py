@@ -182,7 +182,7 @@ class Mate:
         x = self.x if come >= 1 else self.from_ + (self.x - self.from_) * come
         going = come < .97 or self.goal is not None
         seen = 1.0 if self.still else min(1.0, (now - self.born) / .25)
-        key = face, round(x), round(self.y), round(seen, 1), now % 4.3 < .13, round(now * 24) if (face or going) and not self.still else 0
+        key = face, round(x), round(self.y), round(seen, 1), now % 4.3 < .13, round(now * (8 if face == "sleep" and not going else 24)) if (face or going) and not self.still else 0
         if key == self.key:
             return self.layer.pump()
         self.key = key

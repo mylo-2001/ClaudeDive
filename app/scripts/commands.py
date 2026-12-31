@@ -25,6 +25,7 @@ say = lang.say
 # name: what people type or say for it (plain letters, also Greek written with Latin ones), the word in the list, what it does, what is still missing
 CHOICES = ("model", "effort", "language", "continue", "history", "recipes", "look", "mcp", "plugin", "mode", "speed", "local", "openrouter", "tv", "home", "computer", "pet")  # commands with a list of their own in the field
 ALL = {
+    "control": ("control center centre controls dashboard κεντρο ελεγχου ελεγχοσ-ολων kentro elegxou controle zentrale steuerung centro controllo", "κέντρο", say("Μοντέλο, όρια, δουλειές και άδειες σε ένα παράθυρο", "Model, limits, jobs and permissions in one window"), ""),
     "permissions": ("permissions permission premission premissions permision permisions perms rights settings αδειεσ αδεια δικαιωματα ρυθμισεισ adeies adies adeia rythmiseis autorisations berechtigungen permisos permessi permissoes", "άδειες", say("Διακόπτες για οθόνη, μικρόφωνο, αρχεία και τα άλλα", "Switches for screen, microphone, files and the rest"), ""),
     "live": ("live watch ζωντανα ζωντανη zontana zwntana zvntana direct direkt envivo diretta aovivo", "ζωντανά", say("Κοιτάω την οθόνη όσο δουλεύεις και σε καθοδηγώ", "I watch the screen while you work and guide you"), ""),
     "tour": ("tour ξεναγηση xenagisi ksenagisi ksenaghsh visite rundgang recorrido giro", "ξενάγηση", say("Πέντε πράγματα να δοκιμάσεις στα προγράμματά σου", "Five things to try in your own programs"), ""),
@@ -161,6 +162,10 @@ def parse(raw: str) -> tuple[str, str] | None:
         return "try", cut(m, "a")
     if re.fullmatch(r"(?:claude,? )?(?:δειξε|show)(?: (?:μου|το|me|the|your))* (?:ιστορικο(?: σου)?|history)", t):
         return "history", ""
+    if re.fullmatch(r"(?:claude,? )?(?:(?:ανοιξε|δειξε|φερε|ανοιχε|anoi(?:kse|xe|3e)|dei(?:kse|xe|3e)|open|show|bring up)(?: (?:μου|το|mou|to|me|the|your))* )?(?:κεντρο(?: ελεγχου)?|kentro(?: elegxou)?|control cent(?:er|re))(?: (?:σου|του claudedive|of claudedive))?", t):
+        return "control", ""
+    if (n := __import__("retry").again(raw)) is not None:
+        return "history", f"{n} again" if n else "0 again"
     if re.fullmatch(r"(?:claude,? )?(?:κρατα|ξεκινα|παρε|take|start|keep)(?: (?:μου|τισ|τη|με|the|some|me))* (?:(?:σημειωσεισ|notes)(?: (?:απο|για|στη|στην|τη|of|from|for|in|the|this|αυτη))+ (?:συσκεψη|κληση|meeting|call|reunion)|(?:συσκεψη|meeting))", t):
         return "meeting", ""
     if re.fullmatch(r"(?:claude,? )?(?:τελειωσε|τελοσ|κλεισε|σταματα|end|stop|finish)(?: (?:η|τη|την|the))? (?:συσκεψη|meeting|κληση)", t):
@@ -644,6 +649,8 @@ def do(live, name: str, text: str, turn: int) -> None:
     if name == "update":
         import update
         return update.do(live, text, turn)
+    if name == "control":
+        return __import__("center").do(live)
     if name in ("model", "effort", "usage"):
         import engines
         return engines.do(live, name, text.strip())
@@ -723,7 +730,7 @@ def do(live, name: str, text: str, turn: int) -> None:
         import time
         cut = name == "resume" and getattr(live.brain, "unfinished", None)
         if cut and time.time() - cut[3] < 1800:
-            return live.brain.ask(say("συνέχισε", "go on"), turn)
+            return live.brain.ask(say("συνέχισε", "go on") + (", " + text.strip() if text.strip() else ""), turn)  # "/resume but do not send it"
         raise Stop(ALL[name][3])
     if name == "try":
         import time

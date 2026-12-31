@@ -21,11 +21,11 @@ from rules import Stop, hush, plain
 
 say = lang.say
 MAC = sys.platform == "darwin"
-KNOWN = ("tv", "home", "model", "effort", "usage", "local", "openrouter", "team", "skills", "create", "download", "remove", "restore", "history", "doctor", "help", "ask", "meeting", "recipes", "replay", "rule", "preferences", "try", "pause", "resume", "tidy", "computer", "tour", "language", "update", "plan", "goal", "continue", "fix", "install", "mcp", "plugin", "remote", "hidden", "trip", "table", "mode", "missed", "seen", "speed", "hello", "look", "news", "server", "text")
+KNOWN = ("control", "tv", "home", "model", "effort", "usage", "local", "openrouter", "team", "skills", "create", "download", "remove", "restore", "history", "doctor", "help", "ask", "meeting", "recipes", "replay", "rule", "preferences", "try", "pause", "resume", "tidy", "computer", "tour", "language", "update", "plan", "goal", "continue", "fix", "install", "mcp", "plugin", "remote", "hidden", "trip", "table", "mode", "missed", "seen", "speed", "hello", "look", "news", "server", "text")
 TRIED: list = []  # the last rehearsal: the job, its window, when
 OWN = {"home", "local", "openrouter", "mcp", "server"}  # their words may carry an address or a key: never kept with the job
 KEEP = Path()
-HOST = SimpleNamespace(front=lambda: None, private=lambda h: True, want=lambda text: None, guard=None, closed=lambda: False, pet=lambda on: None, picture=lambda most: b"", replay=None, again=lambda: None, sure=lambda text: False, fill=lambda title, about, secret=False: None, rights=lambda: None, right=lambda name: False, effects=lambda: False, task=lambda name, what, strict: None, speech=Path())
+HOST = SimpleNamespace(front=lambda: None, private=lambda h: True, want=lambda text: None, guard=None, closed=lambda: False, pet=lambda on: None, picture=lambda most: b"", replay=None, center=None, again=lambda: None, sure=lambda text: False, fill=lambda title, about, secret=False: None, rights=lambda: None, right=lambda name: False, effects=lambda: False, task=lambda name, what, strict: None, speech=Path())
 WHOLE: dict[str, str] = {}  # the words of a job as they were written, only in memory
 CHILDREN: list[subprocess.Popen] = []
 
@@ -550,6 +550,12 @@ def run(server, j: dict) -> str:
             table(live, rest)
         elif what == "update":
             update(live, rest)
+        elif what == "doctor" and __import__("report").asked(rest):
+            import report
+            import unix_setup
+            rows = unix_setup.look()
+            names = ("Python", "Claude Code", "signed in", "browser", "FFmpeg", "X11 session")
+            live.answer(report.told(report.write(report.page(unix_setup.VERSION, lang.CODE, [("ok" if r[2] else "person", n) for r, n in zip(rows, names)], None), Path.home() / "ClaudeDive")))
         elif what == "doctor":
             r = subprocess.run([sys.executable, str(Path(__file__).with_name("unix_setup.py")), "check"], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
             live.answer(r.stdout.strip() or say("Δεν μπόρεσα να κοιτάξω", "I could not look"))
@@ -566,8 +572,13 @@ def run(server, j: dict) -> str:
                 raise Stop(say("Αυτό δείχνει εικόνες, οπότε γίνεται μόνο με το ζωάκι ή το παράθυρο ανοιχτό.", "This shows pictures, so it works only with the creature or the window open."))
             HOST.replay()
             live.answer(say("Να τι έκανα", "This is what I did"))
+        elif what == "control":
+            if not HOST.center:
+                raise Stop(say("Αυτό θέλει τα εφέ στην οθόνη. Άνοιξέ τα στις /άδειες.", "This needs the effects on the screen. Turn them on in /permissions."))
+            HOST.center()
+            live.answer(say("Το κέντρο ελέγχου", "The Control Center"))
         elif what == "history":
-            live.answer(history(server, j))
+            live.answer(history(server, j, live, rest))
         elif what == "help":
             live.answer("\n".join(f"/{commands.ALL[n][1] if lang.GREEK else n}: {commands.ALL[n][2]}" for n in KNOWN if n in commands.ALL))
         else:
@@ -742,12 +753,73 @@ def recipe(live, order: str) -> None:
     live.answer(say(f"Ξεκινάω: {n}", f"I begin: {n}"))
 
 
-def history(server, me: dict) -> str:
+ENDED = ("done", "failed", "stopped")
+
+
+def numbered(server, day: str) -> list[tuple[int, dict]]:
+    """Every job of the day has its number from its beginning on, so a job that ends later moves no other."""
+    import retry
+    with server.LOCK:
+        jobs = [j for j in sorted(server.JOBS.values(), key=lambda x: x["born"]) if time.strftime("%Y-%m-%d", time.localtime(j["born"])) == day and not retry.view(j["text"])]
+        n = max((j.get("no", 0) for j in jobs), default=0)
+        for j in jobs:
+            if "no" not in j:  # it keeps the number that was shown once, also when the oldest are deleted
+                n += 1
+                j["no"] = n
+                if j["state"] in ENDED:  # the others are written again when they end
+                    try:
+                        server.keep(j)
+                    except Exception:  # noqa: BLE001 - a full disk must not hide the list
+                        pass
+        return [(j["no"], j) for j in jobs]
+
+
+def center(server, waves, version: str, rights, want) -> None:
+    """/control: its buttons are commands, and they come in as if the person had written them."""
+    import center as c
+    import retry
+    old = getattr(waves, "center", None)
+    if not waves.on:
+        raise Stop(say("Αυτό θέλει τα εφέ στην οθόνη. Άνοιξέ τα στις /άδειες.", "This needs the effects on the screen. Turn them on in /permissions."))
+    if old and old.poll() is None:
+        raise Stop(say("Είναι ήδη ανοιχτό", "It is open already"))
+
+    def run():
+        waves.center = waves.show("center", pipe=True)
+        return waves.center
+
+    def give(ask: bool) -> dict:
+        day, has = time.strftime("%Y-%m-%d"), rights()
+        some = [(n, j) for n, j in numbered(server, day) if j["state"] in ENDED]
+        return c.facts(Live.keep, Live.keep.get("model") or "haiku", (sum(r["on"] for r in has), len(has)), [[n, time.strftime("%H:%M", time.localtime(j["born"])), j["text"].splitlines()[0][:120], j["state"]]
+                       for n, j in reversed(some)], version, ask)
+    c.open_(run, give, want)
+
+
+def history(server, me: dict, live=None, how: str = "") -> str:
+    """The jobs of today with their numbers; "3 again" does one more time what the person wrote then."""
+    import retry
     day = time.strftime("%Y-%m-%d")
     words = {"done": say("έγινε", "done"), "failed": say("δεν έγινε", "did not work"), "stopped": say("σταμάτησε", "stopped")}
-    with server.LOCK:
-        some = [j for j in sorted(server.JOBS.values(), key=lambda x: x["born"]) if j["state"] in words and time.strftime("%Y-%m-%d", time.localtime(j["born"])) == day and j is not me]
-    return "\n".join(f"{time.strftime('%H:%M', time.localtime(j['born']))}  {j['text'].splitlines()[0][:80]} · {words[j['state']]}" for j in some) or say("Σήμερα δεν έκανα κάτι ακόμα", "I did nothing yet today")
+    some = [(n, j) for n, j in numbered(server, day) if j["state"] in words and j is not me]
+    if some and live and (m := re.search(r"\d+", how)) or some and live and retry.again(how) == 0:
+        n = retry.number(how)
+        n = retry.again(how) if n is None else n
+        at = int(m[0]) if n is None else n
+        j = next((j for k, j in some if k == at), None) if at else next((j for _, j in reversed(some) if not j["text"].startswith("/")), some[-1][1])
+        if j is None:
+            raise Stop(say(f"Σήμερα δεν έχω κάνει κάτι με τον αριθμό {at}", f"I did nothing with the number {at} today"))
+        if n is None:
+            return f"{time.strftime('%H:%M', time.localtime(j['born']))} {j['text'][:600]} · {words[j['state']]}\n" + (j["seen"] + "\n" if j.get("seen") else "") + say(f"Για να γίνει πάλι: «κάν' το {at} ξανά».", f"To do it again: “do {at} again”.")
+        if j.get("dry"):
+            raise Stop(say("Αυτό ήταν μόνο δοκιμή, δεν έγινε. Για να γίνει, πες το κανονικά", "That was only a rehearsal, it was not done. To have it done, say it as a job"))
+        if j.get("strict") or j.get("masked") or j["kind"] not in ("ask", "web", "site", "do", "tool"):
+            raise Stop(say("Αυτό δεν μπορώ να το ξανακάνω μόνο από τα λόγια του. Πες το από την αρχή", "I cannot do this again from its words alone. Say it from the beginning"))
+        if not live.sure("redo", say("Να το ξανακάνω;\n", "Do this again?\n") + (j.get("goal") or j["text"])):
+            raise Stop(say("Εντάξει, δεν το ξανάκανα", "All right, I did not do it again"))
+        HOST.task(j["kind"], j.get("goal") or j["text"], False)
+        return say("Ξεκινάω", "I begin")
+    return "\n".join(f"{n}. {time.strftime('%H:%M', time.localtime(j['born']))}  {j['text'].splitlines()[0][:80]} · {say('δοκιμή', 'rehearsed') if j.get('dry') else words[j['state']]}" for n, j in some) or say("Σήμερα δεν έκανα κάτι ακόμα", "I did nothing yet today")
 
 
 def skill(live, how: str, which: str, job: str) -> None:
