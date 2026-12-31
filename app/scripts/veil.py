@@ -263,7 +263,7 @@ elif os.name != "nt":  # Windows draws its own; there this file only has to load
         """See-through needs a compositor; without one the windows would be black boxes."""
         try:
             d = wire()
-            return d.get_selection_owner(d.intern_atom(f"_NET_WM_CM_S{d.get_default_screen()}")) != X.NONE and _depth() is not None
+            return (bool(os.environ.get("WAYLAND_DISPLAY")) or d.get_selection_owner(d.intern_atom(f"_NET_WM_CM_S{d.get_default_screen()}")) != X.NONE) and _depth() is not None
         except Exception:  # noqa: BLE001 - Xlib has many errors for one fact: there is no screen here
             return False
 

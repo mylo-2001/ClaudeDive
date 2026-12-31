@@ -1,5 +1,23 @@
 # Changes
 
+## 1.9.0
+
+**Linux with Wayland**
+- ClaudeDive now works in a Wayland session too, the one many Linux systems start with today. It finds your windows, presses buttons, fills in fields and uses menus, with the same questions before it sends, deletes or pays.
+- **For a picture your Linux asks you.** With "what do you see here?" or `/table` the window of your own desktop opens, and you choose which window or part of the screen it may see. ClaudeDive sees only that.
+- When Wayland does not say which window is in front, a small list asks you: "In which window?"
+- What Wayland does not allow it says plainly: `/live`, games, the key for speaking and programs that do not show their buttons need an X11 session.
+
+**Several jobs at the same time, on Linux and Mac**
+- When you correct something, the correction goes to the job you mean: name the program or a word of what you asked. The answer says which job took it. Without a name it goes to the newest one.
+- **"Stop" and "wait" are for all of them, and so is every limit**, such as "do not send it". That holds in all seven languages, and also for a job that still waits for its turn.
+
+**Mac**
+- Games: it now watches the window as a running picture, 17 to 29 pictures a second on the Macs of GitHub instead of 6 on one of them, and jumps in time in our small test game. We had written that jumps come too late on a Mac. Our test had looked at the wrong place of the picture.
+- A slow Intel Mac gets more time to turn what you say into text. Before, it gave up after 90 seconds.
+- On some Intel Macs `/visualizer` and the notes of a call now hear the sound of the Mac. Before, one library did not load there.
+- The buttons of the Control Center were pressed on two Macs with real mouse presses, and work.
+
 ## 1.8.0
 
 **One window for everything: `/control`**

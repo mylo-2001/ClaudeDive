@@ -67,7 +67,7 @@ def linux():
     except OSError:
         name = ""
     return [("Linux", name or platform.release(), True, ""),
-            ("Session", f"{kind}, {os.environ.get('XDG_CURRENT_DESKTOP', '?')}", kind == "x11", "X11. Under Wayland a program may not see or press other windows freely: choose an X11 session at the sign-in screen, or accept fewer features"),
+            ("Session", f"{kind}, {os.environ.get('XDG_CURRENT_DESKTOP', '?')}", kind in ("x11", "wayland"), "X11 or Wayland. Under Wayland ClaudeDive presses buttons and fills fields, and for a picture your Linux asks you which window it may see. Games, /live and work by the picture need an X11 session"),
             ("AT-SPI", "", bool(out(sys.executable, "-c", "import pyatspi")), "python3-pyatspi from the distribution: controls of a window"),
             ("Tk", "", bool(out(sys.executable, "-c", "import tkinter; print(1)")), "python3-tk from the distribution"),
             *[(t, "", bool(shutil.which(t)), why) for t, why in tools]]

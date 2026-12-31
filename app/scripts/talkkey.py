@@ -16,6 +16,8 @@ def tell(word: str) -> None:
 
 
 def linux() -> None:
+    if os.environ.get("WAYLAND_DISPLAY"):  # there a key can be held only for the program in front
+        return tell("taken")
     from Xlib import XK, X, display, error
     d = display.Display()
     root, code, bad = d.screen().root, d.keysym_to_keycode(XK.XK_space), []

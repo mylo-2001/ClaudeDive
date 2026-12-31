@@ -1,6 +1,6 @@
 {
   "name": "claudedive",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "ClaudeDive: installs it with the same installer as the ZIP, which shows what it would download and asks first.",
   "private": true,
   "license": "MIT",

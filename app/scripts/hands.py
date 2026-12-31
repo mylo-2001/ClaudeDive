@@ -4,6 +4,7 @@ Only the window that was chosen, only after the switch in /permissions, and what
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import time
@@ -12,6 +13,7 @@ from urllib.parse import urlsplit
 
 import lang
 import proof
+from backends.base import protected
 import stream
 import surf
 from rules import FIELDS, HARD, KEYLIKE, pays, RISKY, VAGUE, Stop, card, costs, even, due, figures, hush, leads, mask, near_card, decide, carded, firm, SHOP, strict, picks, to_pay, line, plain, read, seen, till, ways
@@ -106,6 +108,22 @@ def where(url: str) -> str:
 NOT_HERE = say("Σε αυτό το πρόγραμμα δεν πατάω και δεν γράφω.", "In this program I do not press or write.")
 
 
+WINDOWS = {"frame", "window", "dialog", "alert", "file chooser", "color chooser", "font chooser"}
+
+
+def above(pid: int) -> list[int]:
+    """This process and the ones that started it, the nearest first."""
+    out = []
+    try:
+        while pid > 1 and len(out) < 12:
+            out.append(pid)
+            with open(f"/proc/{pid}/stat", encoding="utf-8", errors="replace") as f:
+                pid = int(f.read().rsplit(")", 1)[1].split()[1])
+    except (OSError, ValueError, IndexError):
+        pass
+    return out
+
+
 # ---------- the two systems. rows(): [{"kind", "name", "value", "el", "secret", "top", "dialog"}]: only the chosen window, its questions and the menus
 class Linux:
     page, pays, personal, where, read = False, False, False, "", False  # it shows a page of the web; the person asked to pay
@@ -115,8 +133,9 @@ class Linux:
     TEXTS = {"label", "static", "heading", "alert", "status bar", "caption", "dialog"}
     BLOCKS = {"paragraph", "section", "static", "label", "heading", "article", "block quote", "description term", "description value", "caption"}  # of a web page: their words are in the text, not in the name
 
-    def __init__(self, pid: int, title: str, at: tuple, shut):
-        self.shut = shut
+    def __init__(self, pid: int, title: str, at: tuple, shut, exact: tuple = ()):
+        """exact: the program and the window as the reader of Wayland knows them."""
+        self.shut, self.others = shut, {}
         from jeepney.io.blocking import open_dbus_connection
         try:
             home = open_dbus_connection("SESSION")
@@ -132,13 +151,14 @@ class Linux:
         finally:
             home.close()
         self.bus = open_dbus_connection(address)
-        self.app = next((x for x in self.kids(("org.a11y.atspi.Registry", "/org/a11y/atspi/accessible/root")) if self.pid(x[0]) == pid), None)
+        self.app = next((x for x in self.kids(("org.a11y.atspi.Registry", "/org/a11y/atspi/accessible/root")) if (x == exact[0] if exact else self.pid(x[0]) == pid)), None)
+        self.of = self.pid(self.app[0]) if self.app else -1
         if not self.app:
             self.bus.close()
             raise NoButtons
         tops = self.tops()
-        hits = [x for x, name, _, _ in tops if name == title]
-        if len(hits) != 1:
+        hits = [x for x, name, _, _ in tops if (x == exact[1] if exact else name == title)]
+        if len(hits) != 1 and not exact:
             hits = [x for x in hits or [t[0] for t in tops] if self.place(x) == tuple(at)]
         if len(hits) != 1:
             raise Stop(say("Δεν μπορώ να ξεχωρίσω ποιο από τα παράθυρα του προγράμματος διάλεξες.", "I cannot tell which of the windows of this program you chose."))
@@ -147,12 +167,41 @@ class Linux:
     def tops(self) -> list[tuple]:
         out = []
         for x in self.kids(self.app):
+            if x[0] != self.app[0]:  # a window of another program
+                continue
             try:
                 role, name = self.who(x)
                 out.append((x, name, role, self.state(x)))
             except LookupError:
                 pass
         return out
+
+    def secret(self, x: tuple, pid: int) -> bool:
+        """Something started from here that keeps passwords, or that only carries the messages of another box."""
+        from backends.linux.wayland import _flat
+        try:
+            exe, box = os.path.basename(os.readlink(f"/proc/{pid}/exe")).lower(), _flat(pid)
+            if exe.startswith(("xdg-dbus-proxy", "bwrap", "flatpak", "snap")) and (not box or box != _flat(self.of)):
+                return True
+            names = [str(self.get((x[0], "/org/a11y/atspi/accessible/root"), "Accessible", "Name")), box if box != _flat(self.of) else ""]  # the box of the program that started it says nothing about it
+            web = any(WEB.search(t) for t in (exe, *names)) and not WEB.search(self.get(self.app, "Accessible", "Name"))  # a browser has a switch of its own
+            return web or protected(exe, names) or any(CLOSED.search(t) for t in (exe, *names))
+        except (OSError, LookupError, TimeoutError):
+            return True
+
+    def part(self, x: tuple) -> bool:
+        """Is this inside of the window from the same program? The page in a program may be a helper that it started itself; anything else is another program that it shows as its own."""
+        if x[0] == self.app[0]:
+            return True
+        if x[0] not in self.others:
+            pid = self.pid(x[0])
+            self.others[x[0]] = pid > 1 and self.of > 1 and pid != self.of and self.of in above(pid) and not self.secret(x, pid)
+        try:
+            if self.others[x[0]] and self.who(x)[0] in WINDOWS:  # a page inside of a program is never a window of its own
+                self.others[x[0]] = False
+        except (LookupError, TimeoutError):
+            return False
+        return self.others[x[0]]
 
     @staticmethod
     def frame(r: dict) -> bool:
@@ -242,6 +291,9 @@ class Linux:
             if not todo or time.time() > end:
                 break
             x, path, deep, top, ask, site = todo.pop()
+            if not self.part(x):
+                cut = True
+                continue
             try:
                 role, name = self.who(x)
                 bits = self.state(x)

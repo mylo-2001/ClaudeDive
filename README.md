@@ -4,7 +4,7 @@
 
 **Say or type what you want. Your own Claude does it on your computer.**
 
-<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v1.8.0"><img src="https://img.shields.io/badge/version-1.8.0-8250df" alt="Version 1.8.0"></a>
+<a href="https://github.com/mylo-2001/ClaudeDive/releases/tag/v1.9.0"><img src="https://img.shields.io/badge/version-1.9.0-8250df" alt="Version 1.9.0"></a>
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-1f6feb" alt="Windows 10 | 11">
 <img src="https://img.shields.io/badge/Linux%20%7C%20Mac-new-1f6feb" alt="Linux and Mac: new">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043" alt="MIT"></a>
@@ -117,11 +117,11 @@ The heart is the same everywhere. What differs is how it looks, and how deep it 
 | Without a window | — | The command `claudedive "…"` | The command `claudedive "…"` |
 | Hears you: always, or when you press | ✅ | ✅ | ✅ Intel Macs need a larger file, about 480 MB |
 | **Your programs and files** | | | |
-| Presses and types for you | Every program, browsers after you allow it | The same, with X11 | The same |
+| Presses and types for you | Every program, browsers after you allow it | The same. On Wayland in programs that show their buttons | The same |
 | One job in several programs | ✅ | ✅ | ✅ |
 | Shops, bookings, mail and bank pages, with your yes | ✅ | ✅ | ✅ |
-| Hold a key and speak | `Ctrl+Alt+D` | `Ctrl+Alt+Space` | `Ctrl+Option+D` |
-| `/live`: watches and guides you | The window in front | In one window you choose | In one window you choose |
+| Hold a key and speak | `Ctrl+Alt+D` | `Ctrl+Alt+Space`, with X11 | `Ctrl+Option+D` |
+| `/live`: watches and guides you | The window in front | In one window you choose, with X11 | In one window you choose |
 | Works inside an open office program | Excel, Word, PowerPoint | LibreOffice | LibreOffice |
 | `/table`: a table from the screen into Excel | ✅ | ✅ | ✅ |
 | `/tidy` a folder or rename many files, and put it back | ✅ | ✅ | ✅ |
@@ -150,11 +150,11 @@ The heart is the same everywhere. What differs is how it looks, and how deep it 
 | `/battle` with a friend | ✅ | ✅ | ✅ |
 | `/visualizer`: a scene that moves with the music | ✅ | ✅ | ✅ The sound of the Mac needs Screen Recording |
 | Two claps, and it listens | ✅ | ✅ | ✅ |
-| Plays your single-player games | ✅ | ✅ With X11 | Keys and clicks work, quick jumps come too late for now |
+| Plays your single-player games | ✅ | ✅ With X11 | ✅ |
 | Camera program | Photo Booth Pro | Snapshot or Cheese | Photo Booth |
 | **How far it was tried** | | | |
-| Tested on | One real Windows 11 laptop | Ubuntu with X11, on a computer of GitHub | Macs of GitHub, Apple silicon and Intel |
-| Not tried yet | Windows 10, ARM, desktop PCs | Wayland, a person at a real microphone | The real Claude, a person at a real microphone |
+| Tested on | One real Windows 11 laptop | Ubuntu on computers of GitHub: X11, and Wayland with GNOME and Sway | Macs of GitHub, Apple silicon and Intel |
+| Not tried yet | Windows 10, ARM, desktop PCs | KDE on Wayland, a person at a real microphone | The real Claude, a person at a real microphone |
 
 **✅** is there · **—** not on this system yet. The files behind each system, for your own Claude Code: [PORTING.md](PORTING.md).
 

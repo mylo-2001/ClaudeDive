@@ -104,7 +104,7 @@ SECRET = ("1password", "onepassword", "bitwarden", "keepass", "lastpass", "dashl
           "keeperpassword", "authy", "keychain", "seahorse", "kwallet", "nordpass", "passwordsafe", "pwsafe", "buttercup", "passwordmanager",
           "gopass", "qtpass", "vaultwarden", "authenticator", "secrets", "keyring", "pinentry", "polkit", "askpass", "ledgerlive", "trezor", "electrum", "metamask")
 # one of these says nothing about the program that runs in it
-RUNTIME = re.compile(r"(?:electron\d*|mono(?:-sgen)?|python[\d.]*|java|javaw|node|ruby|perl|gjs(?:-console)?|qemu.*|wine.*|bwrap|flatpak.*|snap.*|\.?ld-.*|sh|bash|dash)(?:\.bin)?")
+RUNTIME = re.compile(r"(?:electron\d*|mono(?:-sgen)?|python[\d.]*|java|javaw|node|ruby|perl|gjs(?:-console)?|qemu.*|wine.*|bwrap|flatpak.*|snap.*|xdg-dbus-proxy|\.?ld-.*|sh|bash|dash)(?:\.bin)?")
 
 
 def protected(app: str, others=()) -> bool:

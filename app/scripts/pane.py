@@ -66,7 +66,9 @@ class Pane:
         for high, what in self.pages[self.page]:
             if isinstance(what, tuple):
                 r = what[0]
-                if isinstance(r.get("on"), bool):
+                if r.get("go"):
+                    self.at[f"go:{r['id']}"] = (10 * k, y, w - 10 * k, y + high)
+                elif isinstance(r.get("on"), bool):
                     self.at[f"on:{r['id']}"] = (10 * k, y, w - 10 * k, y + high)
                 elif r.get("del"):
                     self.at[f"del:{r['id']}"] = (w - 56 * k, y, w - 14 * k, y + 34 * k)
@@ -90,6 +92,9 @@ class Pane:
             row = next(r for r in self.x["rows"] if str(r["id"]) == one)
             row["on"] = not row["on"]
             self.out.append({"k": "pane", "id": self.id, "row": one, "on": row["on"]})
+        elif kind == "go":
+            self.out.append({"k": "pane", "id": self.id, "row": one, "go": True})
+            self.leave()
         elif kind == "del":
             self.out.append({"k": "pane", "id": self.id, "row": one, "del": True})
         elif name == "yes" and self.x.get("ask") and len(self.seen) < len(self.pages):  # a yes counts only when all of the question was shown
@@ -178,7 +183,7 @@ class Pane:
             high *= 2
             if isinstance(what, tuple):
                 r, about = what
-                if hot(f"on:{r['id']}"):
+                if hot(f"on:{r['id']}") or hot(f"go:{r['id']}"):
                     d.rounded_rectangle((10 * z, y, W - 10 * z, y + high - 4 * z), 11 * z, fill=(*look.LOW, 255))
                 d.text((pad, y + 15 * z), str(r["name"])[:46], font=self.mid, fill=(*look.INK, 255), anchor="lm")
                 for i, s in enumerate(about):

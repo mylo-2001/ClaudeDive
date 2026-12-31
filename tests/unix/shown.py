@@ -85,6 +85,18 @@ def click(x: float, y: float, on=None, kinds=("down", "up")) -> None:
             wire().sync()
 
 
+def real(x: float, y: float) -> None:
+    """A press of the mouse itself, for a window of another process. The Mac counts in points."""
+    if not veil.MAC:
+        return click(x, y)
+    import Quartz as q
+    p, was = (x / veil.scale(), y / veil.scale()), q.CGEventGetLocation(q.CGEventCreate(None))
+    for kind in (q.kCGEventMouseMoved, q.kCGEventLeftMouseDown, q.kCGEventLeftMouseUp):
+        q.CGEventPost(q.kCGHIDEventTap, q.CGEventCreateMouseEvent(None, kind, p, q.kCGMouseButtonLeft))
+        time.sleep(.12)
+    print("--    the pointer went from", tuple(round(v) for v in was), "to", tuple(round(v) for v in p))
+
+
 def write(text: str) -> None:
     """Keys: letters, / and the two with a name."""
     names = {"\r": ("Return", 36), "\x1b": ("Escape", 53)}
@@ -334,7 +346,7 @@ else:
     w.shut(p)
 ok("it moves with the mouse and closes", until(lambda: p.poll() is not None) and p.returncode == 0)
 import center  # noqa: E402
-facts, got, shown_ = {"version": "1.8.0", "newer": "", "own": False, "models": [["Opus", "opus", False], ["Haiku", "haiku", True]], "efforts": [["Low", "low", True], ["High", "high", False]],
+facts, got, shown_ = {"version": "1.9.0", "newer": "", "own": False, "models": [["Opus", "opus", False], ["Haiku", "haiku", True]], "efforts": [["Low", "low", True], ["High", "high", False]],
                       "limits": [["5 hours", .4, "18:00"], ["Week", .9, "3 Jan"]], "rights": [3, 16], "jobs": [[2, "10:00", "Make a page for the bakery", "done"], [1, "09:10", "Rename the photos", "stopped"]]}, [], []
 
 
@@ -348,25 +360,21 @@ time.sleep(6 if veil.MAC else 4)
 picture("shown6")
 p = shown_[0]
 ok("the Control Center is open", p.poll() is None)
-if not veil.MAC:
-    a, q = veil.work_area(*at[0]), veil.scale()
-    q = min(q, (a[2] - a[0]) / (center.W + 2 * center.E), (a[3] - a[1]) / (560 + 2 * center.E))
-    c = center.Center(q, False)
-    c.hear(facts)
-    X, Y = (a[0] + a[2] - (center.W + 2 * center.E) * q) / 2, max(a[1], (a[1] + a[3] - (c.H + 2 * center.E) * q) / 2)
-    mid = lambda n: (X + (center.E + c.spots[n][0] + c.spots[n][2] / 2) * q, Y + (center.E + c.spots[n][1] + c.spots[n][3] / 2) * q)
-    click(*mid("/model haiku")), time.sleep(.5)
-    ok("what is chosen already orders nothing", not got, got)
-    click(*mid("/model opus"))
-    ok("a press on a model is a command, and it stays open", until(lambda: got == ["/model opus"], 5) and p.poll() is None, got)
-    facts = {**facts, "models": [["Opus", "opus", True], ["Haiku", "haiku", False]]}
-    time.sleep(3)
-    picture("shown7")
-    click(*mid("/history 2 again"))
-    ok("do it again is a command, and it closes", until(lambda: got[1:] == ["/history 2 again"], 5) and until(lambda: p.poll() is not None), got)
-else:
-    w.shut(p)
-    ok("it closes", until(lambda: p.poll() is not None))
+a, q = veil.work_area(*at[0]), veil.scale()
+q = min(q, (a[2] - a[0]) / (center.W + 2 * center.E), (a[3] - a[1]) / (560 + 2 * center.E))
+c = center.Center(q, False)
+c.hear(facts)
+X, Y = (a[0] + a[2] - (center.W + 2 * center.E) * q) / 2, max(a[1], (a[1] + a[3] - (c.H + 2 * center.E) * q) / 2)
+mid = lambda n: (X + (center.E + c.spots[n][0] + c.spots[n][2] / 2) * q, Y + (center.E + c.spots[n][1] + c.spots[n][3] / 2) * q)
+real(*mid("/model haiku")), time.sleep(.5)
+ok("what is chosen already orders nothing", not got, got)
+real(*mid("/model opus"))
+ok("a press on a model is a command, and it stays open", until(lambda: got == ["/model opus"], 5) and p.poll() is None, got)
+facts = {**facts, "models": [["Opus", "opus", True], ["Haiku", "haiku", False]]}
+time.sleep(3)
+picture("shown7")
+real(*mid("/history 2 again"))
+ok("do it again is a command, and it closes", until(lambda: got[1:] == ["/history 2 again"], 5) and until(lambda: p.poll() is not None), got)
 w.off()
 print("wrong:", wrong)
 raise SystemExit(bool(wrong))

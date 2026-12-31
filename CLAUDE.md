@@ -29,7 +29,7 @@ Tell the person in two or three sentences what you found.
 
 ## 3. macOS or Linux
 There is a version for both with fewer abilities than on Windows: a creature on the desktop, a window and the command `claudedive`. It answers, does web jobs, sites and videos, runs routines and the game, looks at a window the person chooses, writes and presses in it, and hears one sentence after a press on the microphone. The table “Windows, Mac and Linux” in the README says what is missing.
-1. Say that first. On Linux it was tested in a Debian container with X11, not on Wayland. On a Mac it was tried only on the test computers of GitHub: say so before you install it. For voice, looking and working in programs the person gives the permissions in System Settings themselves.
+1. Say that first. On Linux it was tested on Ubuntu with X11, and in shorter tests on Wayland with GNOME and Sway: there it presses buttons and fills fields, the person chooses the window for a picture, and games, `/live` and the key for speaking need an X11 session. On a Mac it was tried only on the test computers of GitHub: say so before you install it. For voice, looking and working in programs the person gives the permissions in System Settings themselves.
 2. `sh install.sh check` only looks. `sh install.sh` shows what it will put in the home folder and asks once; let the person answer. It never needs `sudo`. `sh install.sh remove` takes it out and keeps their files.
 3. Something does not work: read what it says, then [PORTING.md](PORTING.md) for what each part does. Do not run `install.ps1` there, and do not say it works before you saw it work.
 

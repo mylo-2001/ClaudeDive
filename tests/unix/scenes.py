@@ -131,10 +131,10 @@ if MAC or shutil.which("pulseaudio"):
         n = list(e.now)
         top, beats = max(top, n[0]), beats + (n[3] == 1.0)
         time.sleep(.02)
-    e.on = False
+    alive, e.on = e.is_alive(), False
     player.kill()
     print("--    before", before, "bass", top, "beats", beats, e.error)
-    if MAC and not beats:
+    if MAC and not beats and not e.error and alive:
         print("--    the sound of this Mac did not come:", e.error or "silence")
     else:
         ok("the bass and the beat of the music", top > .5 and beats > 3 and max(before) < .2, (before, top, beats, e.error))

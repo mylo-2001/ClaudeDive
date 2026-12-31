@@ -407,6 +407,7 @@ class Player:
             k = min(1.0, WIDE / box[2])
             size = (round(box[2] * k), round(box[3] * k))
             if not eye or eye.size != size:
+                eye and eye.close()
                 eye = self.eye = self.eyes(size)
             self.fit()  # a page can become another page while we play
             free = next((m for m in minds if not m.busy), None) if now - last > .45 else None

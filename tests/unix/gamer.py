@@ -29,7 +29,8 @@ def ok(what, good, more=""):
 
 
 class Mind:
-    PLAN = {"see": "a runner", "do": [{"key": "d", "at": 0, "for": .3}, {"point": [320, 100], "at": .1}, {"mouse": "left", "at": .3, "for": .1}], "reflex": [{"box": [175, 305, 45, 25], "if": "dark", "part": .2, "key": "space", "for": .08, "rest": .3}]}
+    # On a Mac the title bar, 28 to 32 points high, is a part of the picture: everything lies lower there
+    PLAN = {"see": "a runner", "do": [{"key": "d", "at": 0, "for": .3}, {"point": [320, 100], "at": .1}, {"mouse": "left", "at": .3, "for": .1}], "reflex": [{"box": [175, 305 + 34 * gamer.MAC, 45, 25], "if": "dark", "part": .2, "key": "space", "for": .08, "rest": .3}]}
 
     def __init__(self, i, model):
         self.i, self.busy, self.n, self.took = i, False, 0, .4
@@ -109,16 +110,24 @@ for app, title, may in (("firefox", "Snake", 0), ("google-chrome", "2048", 0), (
     ok(f"{app}: {'plays' if may else 'does not play'}", did == may)
 gamer.EYES.clear()
 
-if gamer.MAC and __import__("platform").machine() == "x86_64":  # these test computers have no graphics chip and give 6 to 13 pictures a second
-    os.environ["CD_STEP"] = "2.5"
-    print("--    the block comes slower here")
+def around():
+    """Who opened each window, when a game on a Mac stopped by itself."""
+    if gamer.MAC:
+        from backends.mac import desktop as md
+        for r in list(md._rows())[:12]:
+            print("--      ", r.get("kCGWindowOwnerName"), "|", r.get("kCGWindowName"), "| layer", r.get("kCGWindowLayer"), "| at", md._bounds(r), "|", d.exe(int(r["kCGWindowNumber"])), flush=True)
+        subprocess.run(["screencapture", "-x", str(OUT / "stopped.png")], timeout=20)
+
+
 p, h, now = start("Small Runner")
 ok("the game is there", h, [d.title(x) for x in d.windows()])
 if h:
     begun = []
-    why, q = played(h, 11, lambda hold: begun.append(now()["hit"]))  # what met it before the first answer does not count
+    why, q = played(h, 26 if gamer.MAC else 11, lambda hold: begun.append(now()["hit"]))  # what met it before the first answer does not count
     x = now()
-    print("--   ", why, {k: v if not isinstance(v, list) else (len(v), v[:4]) for k, v in x.items()}, "pictures a second", round(q.frames / 11))
+    print("--   ", why, {k: v if not isinstance(v, list) else (len(v), v[:4]) for k, v in x.items()}, "pictures a second", round(q.frames / (26 if gamer.MAC else 11)))
+    if why:
+        around()
     ok("it jumps when the block comes", x["jumps"] >= 2 and x["passed"] >= 2, x)
     ok("and is not hit", x["hit"] - begun[0] <= 3, (begun, x["hit"]))
     ok("it holds and lets go", x["keys"].count("d") and x["ups"].count("d"), x["ups"][:9])
@@ -159,12 +168,19 @@ if h:
         while time.time() < end and next(iter(d.windows()), None) != o[1]:
             time.sleep(.2)
         print("--    in front:", [d.title(x) for x in d.windows()][:3])
+        around()
         before.append(len(now()["keys"]))
     why, _ = played(h, 30 if gamer.MAC else 14, cover)
     p2, h2, now2 = other[0]
     ok("another window in front ends it", why.startswith(play.say("Σταμάτησα", "I stopped")), why)
     ok("and nothing was written there", not now2()["keys"] and not now2()["clicks"], now2())
-    ok("a covered game is not played", played(h, 10)[0].startswith("Stop"))
+    for _ in range(3):  # a click of the game may have brought it to the front again: then it is not covered
+        if next(iter(d.windows()), None) != h:
+            break
+        other.append(start("Letter"))
+        time.sleep(3)
+    first = [d.title(x) for x in d.windows()][:2]
+    ok("a covered game is not played", first[:1] == ["Letter"] and played(h, 10)[0].startswith("Stop"), first)
     p2.kill()
 p.kill()
 [x.kill() for x in STARTED]

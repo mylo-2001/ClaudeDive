@@ -23,6 +23,7 @@ if os.name != "nt":
     import unix
     unix.private()
     unix.ready()  # it puts stand-ins in place of what only Windows has
+os.environ["CLAUDEDIVE_LANG"] = "en"  # the answers are compared in one language
 import deck  # noqa: E402
 import retry  # noqa: E402
 
@@ -240,7 +241,64 @@ else:
     app = N(waves=N(pet=lambda **k: 0))
     unix.HOLD.add("r")
     ok("go on, but leave the last: it goes on with the words", unix.App.meant(app, "go on, but leave the last") and "r" not in unix.HOLD and unix.ADDS["r"] == ["go on, but leave the last"], (unix.HOLD, unix.ADDS))
+    unix.HOLD.clear(), unix.ADDS.clear()
     del server.JOBS["r"]
+    said = []
+    app = N(waves=N(pet=lambda **k: said.append(k["say"])))
+    old_reader, unix.reader = unix.reader, lambda: N(title=lambda h: {1: "Budget 2027 - Calc", 2: "New mail to Anna"}[h], exe=lambda h: {1: "soffice.bin", 2: "thunderbird"}[h])
+    server.JOBS.update({k: {"id": k, "kind": "do", "state": "works", "text": t, "window": w, "born": b} for k, t, w, b in (("one", "add the numbers of the year", 1, 1.0), ("two", "write to Anna that I am late", 2, 2.0))})
+    for words, to in (("in the budget make the total bold", ["one"]), ("tell Anna I come at nine", ["two"]), ("but do not send anything", ["one", "two"]), ("make it shorter", ["two"]), ("in the budget do not touch the first row", ["one", "two"]), ("avoid the budget", ["one", "two"]), ("mhn steileis to mail", ["one", "two"]), ("στο thunderbird βάλε και θέμα", ["two"])):
+        unix.ADDS.clear()
+        unix.App.meant(app, words)
+        ok(f"two jobs: “{words}” goes to {' and '.join(to)}", sorted(unix.ADDS) == to, unix.ADDS)
+    ok("the answer names the job", "write to Anna" in said[-1] and "all jobs" in said[2], said)
+    unix.App.meant(app, "wait")
+    ok("wait holds both", unix.HOLD == {"one", "two"})
+    stopped, old_stop = [], server.stop
+    server.stop = stopped.append
+    unix.App.meant(app, "stop")
+    ok("stop ends both", stopped == ["one", "two"], stopped)
+    server.JOBS["next"] = {"id": "next", "kind": "do", "state": "waits", "text": "delete old rows", "window": 1, "born": 3.0}
+    for words in ("stop", "stop everything", "please stop", "cancel all", "abort", "enough", "σταμάτα όλα", "σταμάτα τώρα", "σταματήστε", "στοπ όλα", "φτάνει", "Claude stop", "Claude, σταμάτα", "stop, please", "stop, stop", "σταμάτα, σταμάτα", "σταμάτα σε παρακαλώ", "stop…", "stop?", "can you stop", "όχι σταμάτα", "stop the job", "stop working", "annulla tutto", "hey stop", "just stop", "I said stop", "stop typing", "no more", "hör bitte auf", "arrête-toi", "basta così", "φτάνει πια", "cancela todo", "stoppen", "ως εδώ", "stamata", "stamata ola", "arrête tout", "hör auf", "detente", "fermati", "pare"):
+        stopped.clear(), unix.ADDS.clear()
+        unix.App.meant(app, words)
+        ok(f"“{words}” ends all, also the one that waits for its turn", stopped == ["one", "two", "next"], (stopped, unix.ADDS))
+    for words in ("δεν θέλω να στείλεις τίποτα", "σταμάτα να γράφεις", "mi steileis tipota", "den thelo na steileis tipota", "no emails please", "nothing may be sent", "won't send it ok", "skip the last one", "refuse to send", "niemals senden", "nie abschicken", "lass das Senden",
+                  "n'envoie rien", "ne l'envoyez jamais", "no envíes nada", "you can't send it", "it isn't to be sent", "άσε το τελευταίο", "ξέχνα το μέιλ", "ούτε μέιλ ούτε μήνυμα", "drop the mail", "omit the last row", "unless it is paid", "weder Mail noch Brief", "nunca envíes", "mai inviare", "nunca envie"):
+        unix.ADDS.clear()
+        unix.App.meant(app, words)
+        ok(f"“{words}” reaches all", sorted(unix.ADDS) == ["next", "one", "two"], unix.ADDS)
+    unix.ADDS.clear()
+    unix.App.meant(app, "make it shorter")
+    ok("words without a name are not for the job that waits", list(unix.ADDS) == ["two"], unix.ADDS)
+    for words in ("κόψε το", "cancel that", "leave it", "no, para", "non-stop", "para todo"):
+        stopped.clear(), unix.ADDS.clear(), unix.HOLD.clear()
+        unix.App.meant(app, words)
+        ok(f"“{words}” may be about one thing: they wait", not stopped and not unix.ADDS and unix.HOLD == {"one", "two", "next"}, (stopped, unix.ADDS, unix.HOLD))
+    unix.HOLD.clear()
+    for words in ("don't stop", "stop at the third row", "enough space between the lines", "write stop in the title", "non-stop music in the title"):
+        stopped.clear(), unix.ADDS.clear()
+        unix.App.meant(app, words)
+        ok(f"“{words}” is not a stop", not stopped and unix.ADDS, (stopped, unix.ADDS))
+    unix.ADDS.clear()
+    unix.App.meant(app, "in the budget write 500 before the total")
+    ok("the job it is for gets the words, the others only as a limit", unix.ADDS["one"] == ["in the budget write 500 before the total"] and all(v[0].startswith("(said to another job") for k, v in unix.ADDS.items() if k != "one"), unix.ADDS)
+    unix.reader = lambda: N(title=lambda h: {1: "Budget 2027 - Calc", 2: "Anna late numbers year budget total bold"}[h], exe=lambda h: {1: "soffice.bin", 2: "thunderbird"}[h])
+    for words in ("in the numbers of the year make the total bold", "numbers in bold"):
+        unix.ADDS.clear()
+        unix.App.meant(app, words)
+        ok(f"a title full of words does not draw “{words}” to another job", list(unix.ADDS) == ["one"], unix.ADDS)
+    del server.JOBS["next"]
+    server.JOBS["one"]["state"] = server.JOBS["two"]["state"] = "done"
+    server.JOBS["next"] = {"id": "next", "kind": "do", "state": "waits", "text": "delete old rows", "window": 1, "born": 3.0}
+    unix.HOLD.clear(), stopped.clear()
+    ok("“cancel that” holds a job that did not begin yet", unix.App.meant(app, "cancel that") and unix.HOLD == {"next"}, unix.HOLD)
+    ok("“go on” lets it go", unix.App.meant(app, "go on") and not unix.HOLD, unix.HOLD)
+    ok("and stop ends it", unix.App.meant(app, "stop") and stopped == ["next"], stopped)
+    del server.JOBS["next"]
+    server.stop, unix.reader = old_stop, old_reader
+    unix.HOLD.clear(), unix.ADDS.clear()
+    del server.JOBS["one"], server.JOBS["two"]
     ok("a password after continue goes nowhere", retry.fits(unix.CUT[0], "continue, the password is hunter2secret99") and hands.hush("continue, the password is hunter2secret99"))
 
 day = time.time()

@@ -7,7 +7,8 @@ What each system can do stands in the [README](../README.md#windows-mac-and-linu
 ## Known limits
 
 - Tested on **one** Windows 11 laptop. Windows 10, ARM processors and desktop PCs are supported in the code but untested.
-- New in 1.8.0: memory and processor use were measured on that one laptop. The Control Center was pressed by test programs on Windows and Linux; on a Mac it was opened and closed, not pressed.
+- New in 1.9.0: Wayland was tried on two computers of GitHub without a screen, with GNOME and with Sway: finding windows, pressing buttons and filling fields. The picture that you choose was tried with Sway, where a small program marked the part of the screen instead of a person. KDE and a real screen are untested. Games, `/live`, the key for speaking and work by the picture need an X11 session.
+- The Control Center was pressed on all three systems, on Mac with real mouse presses on the computers of GitHub. Memory and processor use were measured on one Windows laptop, for 1.8.0.
 - It sometimes takes talk with other people for an order. Hold `Ctrl+Alt+D` while you speak and it hears only that.
 - `/hidden` works only on pages without sign-in. It does not work in Windows programs, and some websites turn it away.
 - `/server` does not press buttons in the Windows programs of this computer, and the way for the phone through it is only for Windows. It does not cut pauses or write subtitles there. Its two containers were built and tested on Linux in Docker on one computer, without signing in to Claude in them. Its jobs with Claude were tested outside Docker. A rented server, Tailscale, a domain name and a real phone on this way are not tested yet.
@@ -18,7 +19,7 @@ What each system can do stands in the [README](../README.md#windows-mac-and-linu
 - Jobs with many steps take longer, and it can stop one step early. Check important results.
 - Microphone and camera are the ones chosen in Windows. If it hears nothing, look there first.
 - Claps are tested with typed words and in code, not yet with real hands in a noisy room.
-- Playing is new and still a beginner. In two small games made for the test it jumped about half of the boxes, and in a 3D block world it found one tree in about 40 seconds, not every time. Minecraft itself is untested. On the Intel test Macs, which have no graphics chip and show 0 to 13 pictures a second, it held keys and clicked but missed the jumps. It refuses work programs, mail, chat, shops and banks, never types into a text field, and stops at a button that sends, buys or deletes. It refuses games where you play against other people, because they can close your account for it.
+- Playing is new and still a beginner. In two small games made for the test it jumped about half of the boxes, and in a 3D block world it found one tree in about 40 seconds, not every time. Minecraft itself is untested. On the Macs of GitHub it sees 17 to 29 pictures a second and jumped over the blocks of the same small game. It refuses work programs, mail, chat, shops and banks, never types into a text field, and stops at a button that sends, buys or deletes. It refuses games where you play against other people, because they can close your account for it.
 - Subtitles are heard by a speech model on your PC, so a word may be wrong. With music under the voice it finds no pauses to cut.
 - Skills written by others are only guidance for a page here, and cannot press or send anything. In Claude Code they work with its own tools and questions, so use skills you trust.
 - Hand signs need extra files that this package does not include.

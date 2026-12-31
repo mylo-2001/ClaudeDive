@@ -29,7 +29,7 @@ TELLS = re.compile(r"firefox|librewolf", re.I)  # these write it in the title of
 def shy(title: str, app: str, names=()) -> bool:
     """A browser whose title does not surely say that this is an ordinary window. Asked of what the title says, not of words that mean private: those are different in every language."""
     every = " ".join(map(str, (app, *names)))
-    return bool(WEB.search(every)) and (bool(HIDDEN.search(plain(title))) or not TELLS.search(app) or not FOX.fullmatch(plain(title).strip()))
+    return bool(WEB.search(every)) and (bool(HIDDEN.search(plain(title))) or not TELLS.search(every) or not FOX.fullmatch(plain(title).strip()))
 
 
 def ask(*order: str, wait: float = 6) -> str:
@@ -206,19 +206,19 @@ class Guard(threading.Thread):
         d, reach = self.reader(), None
         app = d.exe(h)
         every = " ".join(map(str, (app, *d.names(h))))
-        web = bool(WEB.search(every)) and not TELLS.search(app)
-        if ALWAYS.search(f"{title} {every}") or re.search(r"safari|orion", every, re.I) or WEB.search(every) and HIDDEN.search(plain(title)) or TELLS.search(app) and shy(title, app):
+        web = bool(WEB.search(every)) and not TELLS.search(every)
+        if ALWAYS.search(f"{title} {every}") or re.search(r"safari|orion", every, re.I) or WEB.search(every) and HIDDEN.search(plain(title)) or TELLS.search(every) and shy(title, app, d.names(h)):
             return None
-        fine = lambda: not self.closed(t := reach.title(), app, d.names(h)) and not (HIDDEN.search(plain(t)) and WEB.search(every)) and not (TELLS.search(app) and shy(t, app))  # the real title: the Mac gives the reader of windows only the name of the program
+        fine = lambda: not self.closed(t := reach.title(), app, d.names(h)) and not (HIDDEN.search(plain(t)) and WEB.search(every)) and not (TELLS.search(every) and shy(t, app, d.names(h)))  # the real title: the Mac gives the reader of windows only the name of the program
         try:
             kind_ = type("Quiet", (hands.Mac,), {"prompt": False}) if MAC else hands.Linux  # it never brings the question of the Mac by itself
-            reach = kind_(d.pid_of(h), title, tuple(d.rect(h)), lambda t: self.closed(t, "", ()))
+            reach = kind_(d.pid_of(h), title, tuple(d.rect(h)), lambda t: self.closed(t, "", ()), **({"exact": d.exact(h)} if hasattr(d, "exact") else {}))
             if not fine():
                 return None
             some = reach.rows()
             if not fine():  # another page came meanwhile
                 return None
-            if (web or reach.page and not TELLS.search(app)) and not self.open_(reach.title(), some):
+            if (web or reach.page and not TELLS.search(every)) and not self.open_(reach.title(), some):
                 return None
             return [] if hands.secret(some) else [str(x["name"]) for x in some if x["kind"] in ("text", "button") and not x.get("secret")][:400]
         except Exception:  # noqa: BLE001 - this program tells nothing

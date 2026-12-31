@@ -88,7 +88,6 @@ class Speakers(stage.Ear):
 
     def mac(self) -> None:
         """Through the same permission of the Mac as looking at a window; without it the scene moves with the voice only."""
-        import CoreMedia
         import Quartz
         import ScreenCaptureKit as sc
         from backends.mac import desktop
@@ -102,7 +101,7 @@ class Speakers(stage.Ear):
         c.setChannelCount_(1)
         c.setWidth_(2)  # the picture is not wanted
         c.setHeight_(2)
-        c.setMinimumFrameInterval_(CoreMedia.CMTimeMake(1, 1))
+        c.setMinimumFrameInterval_((1, 1, 1, 0))  # one a second: value, scale, "valid", epoch
         out = tap_of_mac().alloc().init()
 
         def take(x) -> None:
@@ -156,17 +155,18 @@ def tap_of_mac():
     """The class that takes the sound; the Mac knows each name only once."""
     if TAP:
         return TAP[0]
-    import CoreMedia
+    import warnings
+
     import objc
     from Foundation import NSObject
 
+    from backends.mac import desktop
+    warnings.filterwarnings("ignore", category=objc.ObjCPointerWarning)  # it is read at once, while it is valid
+
     class ClaudeDiveSound(NSObject, protocols=[objc.protocolNamed("SCStreamOutput")]):
         def stream_didOutputSampleBuffer_ofType_(self, stream, buf, kind):  # noqa: N802 - the name of the Mac
-            if kind == 1 and (b := CoreMedia.CMSampleBufferGetDataBuffer(buf)):
-                n = CoreMedia.CMBlockBufferGetDataLength(b)
-                bad, data = CoreMedia.CMBlockBufferCopyDataBytes(b, 0, n, None)
-                if not bad:
-                    self.take(np.frombuffer(bytes(data)[:n // 4 * 4], np.float32))
+            if kind == 1 and (data := desktop.sound(buf)):
+                self.take(np.frombuffer(data[:len(data) // 4 * 4], np.float32))
     TAP.append(ClaudeDiveSound)
     return TAP[0]
 

@@ -13,7 +13,7 @@ from pathlib import Path
 # These speak to Windows while they load, so they cannot even open elsewhere. Linux and Mac have their own in place of them.
 WINDOWS = ("box", "button", "desk", "duck", "files", "follow", "laptop", "monitors", "panel", "pet", "screen", "sheet", "spot", "uia", "voice", "windows")
 # These are the program for Linux and Mac. On Windows nothing asks for them.
-UNIX = ("deck", "ear", "field", "finger", "gamer", "gear", "guard", "hands", "intel", "mate", "nearby", "pane", "scenes", "shown", "shows", "suite", "suite_uno", "talks", "unix", "unix_setup", "waves", "works")
+UNIX = ("deck", "ear", "field", "finger", "gamer", "gear", "guard", "hands", "intel", "mate", "nearby", "pane", "portal", "scenes", "shown", "shows", "suite", "suite_uno", "talks", "unix", "unix_setup", "waves", "works")
 ONLY = {"windows": [*(f"scripts/{m}.py" for m in WINDOWS), "scripts/player.ps1", "button.ico", "claudedive.ico"],
         "linux": ["scripts/backends/linux", *(f"icons/linux-{n}.png" for n in (48, 128, 256, 512))],
         "mac": ["scripts/backends/mac", "icons/claudedive.icns"],

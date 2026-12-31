@@ -26,6 +26,7 @@ from rules import plain
 
 # numpy is loaded only where sound is read: the installer uses this file before anything is downloaded
 MAC, RATE = sys.platform == "darwin", 16000
+PATIENT = 240 if MAC and platform.machine() == "x86_64" else 90  # seconds for one sentence; an old Intel Mac may need more than one minute
 INTEL = MAC and platform.machine() == "x86_64"  # whisper.cpp is not offered ready-made for Intel Macs, and nothing is compiled on the computer of the person: another reader of the same model, see intel.py
 PARTS = (["ctranslate2==4.9.5"] if INTEL else ["pywhispercpp==1.5.3"]) + (["sounddevice==0.5.6"] if MAC else [])
 URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin"  # the same as on Windows
@@ -222,7 +223,7 @@ def named(text: str) -> str | None:
     return None
 
 
-def words(pcm: bytes, model: Path, language: str, wait: float = 90) -> str:
+def words(pcm: bytes, model: Path, language: str, wait: float = PATIENT) -> str:
     """Read in a process of its own: its memory is free again afterwards, and a crash there ends nothing here."""
     if why := missing(model):
         raise Trouble(why[0])
@@ -263,7 +264,7 @@ class Reader:
         self.p = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "stay", str(model), language], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         threading.Thread(target=lambda: ([self.q.put(x) for x in self.p.stdout], self.q.put(b"")), daemon=True).start()
 
-    def ask(self, pcm: bytes, wait: float = 90) -> str:
+    def ask(self, pcm: bytes, wait: float = PATIENT) -> str:
         with self.lock:
             late = threading.Timer(wait, self.p.kill)  # a full pipe has no time limit of its own
             late.daemon = True
@@ -309,7 +310,7 @@ class Parts:
 
     def whole(self, pcm: bytes) -> str:
         if self.busy and self.busy[0] == self.end:
-            self.busy[1].join(90)
+            self.busy[1].join(PATIENT)
         return self.got.get(self.end) or self.reader.ask(pcm)
 
 

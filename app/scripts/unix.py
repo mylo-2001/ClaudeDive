@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime
 import io
+import itertools
 import json
 import os
 import queue
@@ -48,7 +49,7 @@ import stream  # noqa: E402
 from rules import PRIVATE, SHUT, Stop, hush, personal, plain, wants_pay  # noqa: E402
 
 say = lang.say
-VERSION = "1.8.0"
+VERSION = "1.9.0"
 SHOWN = {".html", ".htm", ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".txt", ".md", ".csv", ".json", ".mp4", ".mov", ".webm", ".mkv", ".mp3", ".wav", ".docx", ".xlsx", ".pptx", ".odt", ".ods"}  # what one press may open
 SORT = """You get one wish of a person to an assistant on their computer. Answer ONLY one line of JSON, nothing else:
 {"kind": "ask", "text": "the wish, complete, in the words of the person"}
@@ -89,7 +90,7 @@ def reader():
     if MAC:
         from backends.mac.desktop import desktop
     else:
-        from backends.linux.x11 import desktop
+        from backends.linux.pick import desktop
     return desktop
 
 
@@ -113,12 +114,26 @@ def own_page(title: str, app: str, names=()) -> str:
 MAILS: set = set()  # "mail ADDRESS" after its first yes, until ClaudeDive closes
 
 
+CHOOSE = -1  # instead of a window: the picture that the person takes for this question
+
+
+def chosen(j: dict | None = None):
+    """The picture from the window of their Linux."""
+    import portal
+    try:
+        return portal.picture(going=lambda: j is None or server.going(j))
+    except portal.Trouble as e:
+        raise server.Stop(str(e)) from None
+
+
 def windows(use: bool = False) -> list[dict]:
     """use: only those where something may be pressed; no picture is needed for that."""
     from backends.base import Stop as Refused
     try:
         d = reader()
         can = d.capabilities()
+        if not can.screenshots and not use and can.window_list:  # Wayland: the desktop asks the person itself
+            return [{"id": CHOOSE, "title": say("Διάλεξε παράθυρο ή κομμάτι της οθόνης", "Choose a window or a part of the screen"), "app": say("Σε ρωτάει το Linux σου", "Your Linux asks you")}]
         if not can.screenshots and not (use and can.window_list):
             raise Stop(say("Δεν μπορώ να δω παράθυρα εδώ: ", "I cannot look at windows here: ") + "; ".join(x for x in can.missing if "input" not in x)[:300])
         out = []
@@ -229,10 +244,10 @@ def look(j: dict) -> str:
     try:
         d = reader()
         h = j["window"]
-        if closed(d.title(h), d.exe(h), d.names(h)):  # it may show something else since it was chosen
+        if h != CHOOSE and closed(d.title(h), d.exe(h), d.names(h)):  # it may show something else since it was chosen
             raise server.Stop(say("Αυτό το παράθυρο δεν το κοιτάζω.", "I do not look at this window."))
-        im = d.picture(h)
-        if closed(d.title(h), d.exe(h), d.names(h)):
+        im = d.picture(h) if h != CHOOSE else chosen(j)
+        if h != CHOOSE and closed(d.title(h), d.exe(h), d.names(h)):
             raise server.Stop(say("Αυτό το παράθυρο δεν το κοιτάζω.", "I do not look at this window."))
     except Refused as e:
         raise server.Stop(say("Δεν πρόλαβα να δω το παράθυρο: ", "I could not see the window: ") + str(e)[:200]) from None
@@ -242,7 +257,7 @@ def look(j: dict) -> str:
     if not setting("look"):  # taken back meanwhile
         raise server.Stop(say("Δεν μου έχεις επιτρέψει να βλέπω παράθυρα.", "You have not allowed me to look at windows."))
     said, part, word = pointed(talk(j, ["--tools", ""], LOOK, f"{server.today()}\nThe picture is {im.width} x {im.height} pixels.\n\n{j['text']}", server.DATA, 120, b.getvalue()), im.size)
-    if setting("look") and not closed(d.title(h), d.exe(h), d.names(h)):
+    if h != CHOOSE and setting("look") and not closed(d.title(h), d.exe(h), d.names(h)):
         spot(d, h, part, word, 9)
     return said
 
@@ -252,7 +267,16 @@ def front_picture(most: int) -> bytes:
     from backends.base import Stop as Refused
     if not setting("look"):
         raise Stop(say("Άνοιξε το «Ένα παράθυρο που διαλέγεις» στις άδειες και πες το ξανά", "Turn on “A window you choose” in the permissions and say it again"))
-    d, w = reader(), ahead()
+    d = reader()
+    if (can := d.capabilities()).window_list and not can.screenshots:
+        im = chosen()
+        if not setting("look"):
+            raise Stop(say("Αυτό το παράθυρο δεν το κοιτάζω.", "I do not look at this window."))
+        im.thumbnail((most, most))
+        b = io.BytesIO()
+        im.save(b, "PNG")
+        return b.getvalue()
+    w = ahead()
     if not w:
         raise Stop(say("Δεν κοιτάω το παράθυρο που είναι μπροστά. Πάτα πρώτα αυτό με τον πίνακα.", "I do not look at the window in front. Click the one with the table first."))
     try:
@@ -275,6 +299,8 @@ def eyes(j: dict) -> str:
     if not setting("look"):
         raise server.Stop(say("Δεν μου έχεις επιτρέψει να βλέπω παράθυρα.", "You have not allowed me to look at windows."))
     d, h, goal = reader(), j["window"], "" if j["text"].startswith("/") else j["text"]
+    if h == CHOOSE:
+        raise server.Stop(say("Το /ζωντανά θέλει εικόνα όλη την ώρα, και σε Wayland δεν γίνεται. Γράψε την ερώτησή σου και διάλεξε το παράθυρο κάθε φορά, ή μπες σε συνεδρία X11.", "/live needs pictures all the time, which Wayland does not allow. Ask your question and choose the window each time, or sign in to an X11 session."))
 
     def picture():
         if not setting("look"):
@@ -324,6 +350,7 @@ SURE = [lambda text: False]  # asks the person; the window puts its own here
 
 
 REEL = [None]
+CARDS = itertools.count(1)
 HOLD, ADDS = set(), {}  # by the id of the job: the job in a program waits for the person; what they said to it meanwhile
 
 
@@ -334,6 +361,7 @@ def within(j: dict, h: int, wish: str, note: str) -> str:
         raise server.Stop(say("Δεν μου έχεις επιτρέψει να δουλεύω σε προγράμματα.", "You have not allowed me to work in programs."))
     d, reach, p, flow, office, hand, eye = reader(), None, None, None, None, None, None
     free = not j.get("strict") and not j.get("dry")
+    blind = not d.capabilities().screenshots and not MAC  # Wayland: the buttons and fields, without a picture and without places
     paid = []  # a payment is offered to one line of buttons, once in a job
     here = [""]  # what kind of personal page is in front now
     begun = [False]  # the first list of the window was tried; before that nothing is asked, and nothing leaves this computer
@@ -385,12 +413,16 @@ def within(j: dict, h: int, wish: str, note: str) -> str:
     def grab():
         if here[0].startswith(("bank", "shop")) or here[0] == "mail" or own_page(d.title(h), d.exe(h), d.names(h)) and personal(d.title(h), True) in ("bank", "shop"):
             return None  # there the words are enough, with numbers of cards hidden
+        if blind:
+            return None
         if not setting("look") or barred(d.title(h), d.exe(h), d.names(h)) or MAC and reach and barred(reach.title(), d.exe(h), d.names(h)):
             return None  # only on the Mac: on Linux the title of the window is the real one, and the line to the program belongs to the work
         im = d.picture(h)
         return None if barred(d.title(h), d.exe(h), d.names(h)) else im
 
     def point(at: tuple) -> None:
+        if blind:  # nobody knows there where the window is
+            return
         x, y, w, t = d.rect(h)
         if len(at) == 4 and x <= at[0] + at[2] / 2 <= x + w and y <= at[1] + at[3] / 2 <= y + t:
             POINT[0](at[0] + at[2] / 2, at[1] + at[3] / 2)
@@ -408,7 +440,7 @@ def within(j: dict, h: int, wish: str, note: str) -> str:
         import touch
         fine()
         try:
-            reach = (hands.Mac if MAC else hands.Linux)(d.pid_of(h), d.title(h), tuple(d.rect(h)), lambda t: closed(t, d.exe(h), d.names(h)))  # another window of the program that is private stays out, whatever was allowed for this one
+            reach = (hands.Mac if MAC else hands.Linux)(d.pid_of(h), d.title(h), tuple(d.rect(h)), lambda t: closed(t, d.exe(h), d.names(h)), **({"exact": d.exact(h)} if blind else {}))  # another window of the program that is private stays out, whatever was allowed for this one
         except hands.NoButtons:
             if not free:
                 raise server.Stop(say("Αυτό το πρόγραμμα δεν δείχνει τα κουμπιά του, και αυτή τη δουλειά την κάνω μόνο με κουμπιά.", "This program does not show its buttons, and this job I do only with buttons.")) from None
@@ -434,7 +466,7 @@ def within(j: dict, h: int, wish: str, note: str) -> str:
                 if len(at) == 4 and at[2] > 3 and at[3] > 3:
                     marks.append({"kind": "box", "at": [round(n) for n in at], "text": word})
             said = hands.rehearse(wish, reach, surf.Talk(p), lambda: server.going(j), fine, show, server.today())
-            if marks:
+            if marks and not blind:  # nobody knows there where the buttons are on the screen
                 MARK[0](marks, 20)
             deck.TRIED[:] = [(j["text"], h, time.time())]
             return said + (say(" Γράψε /δοκιμή ναι για να γίνει.", " Write /try yes to do it.") if marks else "")
@@ -491,6 +523,8 @@ def within(j: dict, h: int, wish: str, note: str) -> str:
                 p.kill()
                 p = server.start(["--tools", ""], touch.SHAPE + "\n" + touch.RULES + hands.FAR.split("\n- {\"picture\"")[0], server.DATA)
                 server.LIVE[j["id"]] = p
+        if blind:
+            raise server.Stop(say("Αυτό το πρόγραμμα δεν δείχνει τα κουμπιά του, και σε Wayland δεν μπορώ να δουλέψω από την εικόνα του. Σε συνεδρία X11 γίνεται.", "This program does not show its buttons, and on Wayland I cannot work by its picture. In an X11 session I can."))
         import finger
         if not setting("look"):
             raise server.Stop(say("Αυτό το πρόγραμμα δεν δείχνει τα κουμπιά του. Για να δουλέψω από την εικόνα του, άνοιξε το «Βλέπει παράθυρα» στις /άδειες.", "This program does not show its buttons. To work by its picture, switch on “Looks at windows” in /permissions."))
@@ -781,6 +815,58 @@ def give_back(mine: tuple) -> None:
         CUT[:] = CUT or [(retry.more(cut[0], retry.goes(mine[0]) or ""), *cut[1:])]  # "but do not send it" stays with the job
 
 
+# what forbids something, in seven languages and in Greek with Latin letters: it is told to every job
+LIMIT = re.compile(r"\b(?:δεν|μην?|μηδεν|οχι|ποτε|τιποτα|κανεν\w*|ουτε|χωρισ|εκτοσ|μονο|πριν|αποφυγ\w*|αφησ\w*|ασε|αστο|ασ το|αγνοησ\w*|ξεχασ\w*|ξεχνα\w*|παραλειψ\w*|παρατ\w*|σταμα\w*|στοπ|κοψ\w*|κρατα\w*|αρνησου|"
+                   r"den|mhn?|mhv|min|mhden|miden|oxi|pote|tipota|xoris|xwris|ektos|mono|prin|ase|asto|afise|afhse|stam\w*|kopse|"
+                   r"not?|don.?t|dont|wont|won.?t|cant|(?:ca|is|are|do|does|did|has|have|was|were|would|could|should|must)n.?t|cannot|never|nothing|none|nobody|neither|nor|without|except|exclude|unless|only|avoid|before|leave|skip|ignore|omit|drop|forget|keep|refuse|hold|stop|cancel|quit|abort|halt|"
+                   r"nicht|nichts|nie\w*|kein\w*|ohne|nur|ausser|weder|lass|aufhoren|vermeid\w*|pas|ne|n['’]\w+|jamais|rien|aucun\w*|sans|sauf|seulement|arret\w*|evit\w*|"
+                   r"sin|solo|excepto|salvo|nunca|jamas|nada|ningun\w*|deten\w*|deja|dejes|senza|non|mai|niente|nessun\w*|tranne|lascia\w*|smett\w*|ferma\w*|nao|sem|nem|exceto|apenas|nenhum\w*|pare)\b|^(?:mi|ni|para|hor)\b")
+ENDS = set("σταματα σταματησε σταματηστε σταματατε stamata stamatise stamathse stamatiste stamathste stamatate στοπ stop stopp stopping stoppen halt abort arrete arretez para pare parad parar detente deten fermati ferma fermate anhalten".split())
+SOFT = set("ακυρο ακυρωσε κοψε φτανει αρκει akiro akyro ftanei cancel quit enough genug assez basta chega annule annuler annulez annulla annullare cancela cancelar abbrechen aufhoren leave".split())  # these may be about one thing only
+ROUND = set("claude κλοντ κλωντ παρακαλω σε parakalo se please ok okay οκ ρε re οχι oxi no nein non nao can could you μπορεισ bitte por favor per favore s il te vous plait an auf hor ca suffit "
+            "hey just wait i said there typing writing everybody damit toi cosi bitte και πια πλεον pia τωρα ολα ολεσ αμεσωσ tora twra ola oles amesos now all everything both immediately right the of a τισ τη τα δουλεια δουλειεσ ta job jobs work working doing them todo toda todos tout tous tudo tutto tutti alles alle jetzt sofort ahora agora adesso subito maintenant ya ja more".split())
+ONE = set("το αυτο to auto it that this lo la das es".split())
+
+
+def ending(text: str) -> str:
+    """"stop": the sentence says nothing else than stop. "ask": it may be about one thing only ("cancel that"). "": something else."""
+    said = re.findall(r"\w+", plain(text))
+    if not said or len(said) > 12 or not (hard := set(said) & ENDS) and not set(said) & SOFT and not re.search(r"\bωσ εδω\b|\bos edo\b|\bhor\b.*\bauf\b|\bca suffit\b|\bno more\b", " ".join(said)):
+        return ""
+    if " ".join(said) in ("non stop", "no para", "para todos", "para todo", "para la"):  # "without a break", "it does not stop", "for all"; or a stop with a comma that nobody heard
+        return "ask"
+    if set(said) - ENDS - SOFT - ROUND - ONE - {"ωσ", "εδω", "os", "edo"}:
+        return ""
+    return "stop" if hard or not set(said) & ONE else "ask"
+
+
+def named(runs: list[dict], text: str) -> dict:
+    """Several jobs work at once: whose words are these? The one whose program, window or wish they name, else the one that began last."""
+    if len(runs) == 1:
+        return runs[0]
+    said = {w for w in re.findall(r"\w{3,}", plain(text))} - COMMON
+    marks = []
+    for j in runs:
+        title = exe = ""
+        try:
+            d = reader()
+            title, exe = d.title(j["window"]), d.exe(j["window"])
+        except Exception:  # noqa: BLE001 - its window may be gone
+            pass
+        hit = lambda text: sum(any(w == o or len(w) > 4 and len(o) > 4 and w[:5] == o[:5] for o in set(re.findall(r"\w{3,}", plain(text))) - COMMON) for w in said)
+        marks.append((2 * hit(exe) + hit(j.get("goal") or j["text"]), min(1, hit(title))))  # a title is written by a page or a file: it counts only when nothing else tells them apart, and the answer names the job
+    best = max(marks)
+    hits = [j for j, n in zip(runs, marks) if any(best) and n == best]
+    if len(hits) > 1:  # the same program twice: the one that works, not the one that waits for its turn
+        hits = [j for j in hits if j["state"] == "works"]
+    if len(hits) == 1:
+        return hits[0]
+    return max([j for j in runs if j["state"] == "works"] or runs, key=lambda j: j.get("began", j["born"]))  # one that waits for its turn is meant only by its name
+
+
+COMMON = set("write press put add make change type click fill γραψε βαλε πατα κανε αλλαξε προσθεσε συμπληρωσε grapse vale pata kane the and but not with for that this all και αλλα μην στο στη στην στον τησ του των τα το την για απο ολα ναι οχι".split())
+
+
 def got_on(text: str) -> str:
     """"/resume but do not send it", when no job runs, is "continue" for the one that stopped."""
     got = commands_parse(text) if CUT and text.startswith("/") and time.time() - CUT[0][3] < retry.KEPT else None
@@ -980,7 +1066,13 @@ class App:
             if not x["all"]:
                 self.wish = None
                 return pet(say=say("Δεν βλέπω παράθυρο που να μπορώ να δουλέψω. Άνοιξέ το και ξαναπές το.", "I see no window that I can work with. Open it and say it again."), mood="stop")
+            if x["all"][0]["id"] == CHOOSE:  # the window of their Linux asks which one
+                return self.q.put({"k": "window", "id": CHOOSE})
             one = ahead(self.wish_kind == "do")
+            if not one and type(reader()).__name__ == "Wayland" and not reader().stack():  # there nobody always says which one is in front: then the person does
+                self.unoffer()
+                self.offered = {"id": f"windows-{next(CARDS)}", "of": {w["id"]: w["title"] for w in x["all"]}, "wish": self.wish, "kind": self.wish_kind, "strict": self.strict, "dry": self.dry}
+                return pet(pane={"id": self.offered["id"], "title": say("Σε ποιο παράθυρο;", "In which window?"), "about": hands.mask(" ".join(str(self.wish).split()))[:160], "rows": [{"id": w["id"], "name": w["title"], "about": w["app"], "go": True} for w in x["all"]]})
             if not one:
                 self.wish = None
                 return pet(say=say("Το παράθυρο που έχεις μπροστά δεν το αγγίζω. Φέρε μπροστά αυτό που θέλεις και ξαναπές το.", "I leave the window in front alone. Bring the one you want to the front and say it again."), mood="yours", **{"for": 8})
@@ -1008,10 +1100,28 @@ class App:
             pet(pane={"id": f"fill-{x['id']}", "end": True})
             pet(pane={"id": f"ask-{x['id']}", "end": True})
 
+    offered: dict = {}  # the last list of windows, with the wish that it is for
+
+    def unoffer(self) -> None:
+        old, self.offered = self.offered, {}
+        if old:
+            self.waves.pet(pane={"id": old["id"], "end": True})
+
     def pressed(self, x: dict) -> None:
         """Something on the card at the creature."""
         one, row = str(x.get("id")), str(x.get("row"))
-        if one == "rights" and isinstance(x.get("on"), bool):
+        if one.startswith("windows-"):
+            if one != self.offered.get("id"):  # an old list, for a wish that is over
+                return
+            o, self.offered = self.offered, {}
+            if self.wish == o["wish"]:
+                self.wish = None
+            if x.get("go") is True and row.isdigit() and int(row) in o["of"]:
+                def start() -> None:
+                    if not o["strict"] or self.sure(say(f"Να δουλέψω στο παράθυρο «{o['of'][int(row)][:60]}»;", f"Shall I work in the window “{o['of'][int(row)][:60]}”?") + "\n" + str(o["wish"])[:600]):
+                        begin(o["kind"], o["wish"], window=int(row), strict=o["strict"], dry=o["dry"])
+                self.beside(start)
+        elif one == "rights" and isinstance(x.get("on"), bool):
             self.q.put({"k": "right", "id": row, "on": x["on"]})
         elif one == "routines" and x.get("del") is True:
             self.q.put({"k": "unroutine", "id": row})
@@ -1454,7 +1564,8 @@ class App:
         if not self.files and (fixed := mend.mend(text, lambda t: bool(deck.parse(t)))) != text:
             if fixed == mend.STOP and not any(j["state"] in ("works", "waits") for j in list(server.JOBS.values())):
                 return self.waves.pet(say=say("Εντάξει, το αφήνω.", "All right, I leave it."), mood="")
-            text = fixed
+            if ending(text) != "ask":  # "cancel that" is asked about, not made into a stop
+                text = fixed
         if not self.files and self.meant(text):
             return
         files, self.files = self.files, []
@@ -1479,28 +1590,50 @@ class App:
             self.tell({"k": "sorting", "on": False})
 
     def meant(self, text: str) -> bool:
-        """Words for the job that works in a program now: wait, go on, stop, or a correction. As on Windows."""
-        run = next((j for j in list(server.JOBS.values()) if j["kind"] == "do" and j["state"] == "works" and not j.get("dry")), None)
+        """Words for the jobs that work in programs now: wait, go on, stop, or a correction. As on Windows, where only one can run."""
+        every = [j for j in list(server.JOBS.values()) if j["kind"] == "do" and j["state"] in ("waits", "works")]  # one that waits for its turn would begin right after a stop
+        runs = [j for j in every if j["state"] == "works" and not j.get("dry")]
         word = text.strip().lstrip("/")
         now = stream.held(word)
-        if not run:
+        end = ending(word) if every else ""
+        if end == "stop":
+            for j in every:
+                server.stop(j["id"])
+            if len(every) > 1:
+                self.waves.pet(say=say(f"Σταμάτησα {len(every)} δουλειές", f"I stopped {len(every)} jobs"), mood="stop")
+            return True
+        if end:  # "cancel that": the job or one thing in it? Nothing goes on until the person says it
+            for j in every:
+                HOLD.add(j["id"])
+            self.waves.pet(say=say("Περιμένω. Πες «σταμάτα» για να τελειώσει, ή «συνέχισε».", "I wait. Say “stop” to end it, or “go on”."), mood="yours")
+            return True
+        if now is False and not runs and any(j["id"] in HOLD for j in every):  # held before its turn came
+            for j in every:
+                HOLD.discard(j["id"])
+            self.waves.pet(say=say("Συνεχίζω", "Going on"), mood="work")
+            return True
+        if not runs:
             if text.startswith("/") and now is not None and got_on(text) == text:
                 raise Stop(say("Δεν τρέχει κάποια δουλειά σε πρόγραμμα τώρα.", "No job is running in a program now."))
             return False
-        if re.fullmatch(r"(?:σταματα|σταματησε|στοπ|ακυρο|stop|cancel|halt|arrete|para|basta|ferma|stopp)", plain(word).strip(" .!")):
-            server.stop(run["id"])
-        elif now is not None:
-            (HOLD.add if now else HOLD.discard)(run["id"])
+        runs = [j for j in every if not j.get("dry")]
+        if now is not None:
+            for j in runs:
+                (HOLD.add if now else HOLD.discard)(j["id"])
             self.waves.pet(say=say("Περιμένω", "I wait") if now else say("Συνεχίζω", "Going on"), mood="yours" if now else "work")
-        elif text.startswith("/") and not (run["id"] in HOLD and retry.goes(word)):
+        elif text.startswith("/") and not (any(j["id"] in HOLD for j in runs) and retry.goes(word)):
             return False  # another command, it runs beside
         elif hush(text):
             raise Stop(say("Αυτό μοιάζει να έχει κωδικό μέσα. Δεν το στέλνω.", "This looks like it has a password in it. I do not send it."))
         else:
-            ADDS.setdefault(run["id"], []).append(text.lstrip("/")[:600])
-            if retry.goes(word):  # "go on, but leave the last"
-                HOLD.discard(run["id"])
-            self.waves.pet(say=say("Το είδα, το αλλάζω", "Got it, changing it"), mood="work")
+            mine = named(runs, word)
+            theirs = [mine, *(j for j in runs if j is not mine and LIMIT.search(plain(word)))]
+            for j in theirs:
+                ADDS.setdefault(j["id"], []).append(text.lstrip("/")[:600] if j is mine else f"(said to another job; for you only what it forbids counts) {text.lstrip('/')[:600]}")
+                if retry.goes(word):  # "go on, but leave the last"
+                    HOLD.discard(j["id"])
+            what = "" if len(runs) == 1 else say(": όλες οι δουλειές", ": all jobs") if len(theirs) > 1 else f": {hands.mask(' '.join((theirs[0].get('goal') or theirs[0]['text']).split()))[:34]}"
+            self.waves.pet(say=say("Το είδα, το αλλάζω", "Got it, changing it") + what, mood="work")
         return True
 
     @staticmethod
@@ -1533,15 +1666,18 @@ class App:
         elif kind == "score":
             self.tell({"k": "note", "text": " · ".join(f"{n} {a}–{b}" for n, a, b in battle.scores(battle.load()["friends"])[:6]) or say("Δεν έχεις παίξει ακόμα με φίλο", "You have not played with a friend yet")})
         elif kind == "look":
+            self.unoffer()
             self.wish_kind = "look"
             self.wish = text or say("Τι βλέπεις εδώ; Τι πρέπει να ξέρω;", "What do you see here? What should I know?")
             self.look()
         elif kind == "live":
+            self.unoffer()
             self.wish, self.wish_kind = text or "/live", "live"
             self.look()
         elif kind == "do":
             if not text:
                 raise Stop(say("Πες και τι να κάνω στο παράθυρο.", "Say also what I should do in the window."))
+            self.unoffer()
             self.wish, self.wish_kind, self.strict = text, "do", x.get("strict") is True
             self.dry = x.get("dry") is True
             if x.get("window"):  # rehearsed there a moment ago

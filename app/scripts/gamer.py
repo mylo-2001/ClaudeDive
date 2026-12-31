@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import struct
 import sys
+import threading
 import time
 from collections import deque
 from types import SimpleNamespace
@@ -14,6 +15,7 @@ import numpy as np
 import lang
 import play
 import screen as s
+from backends.base import Stop as Refused
 from rules import Stop, plain
 
 say, MAC = lang.say, sys.platform == "darwin"
@@ -29,12 +31,14 @@ def reader():
     if MAC:
         from backends.mac.desktop import desktop
     else:
-        from backends.linux.x11 import desktop
+        from backends.linux.pick import desktop
     return desktop
 
 
 def fits(h: int, private) -> None:
     d = reader()
+    if not MAC and not EYES and type(d).__name__ == "Wayland":
+        raise Stop(say("Σε Wayland δεν μπορώ να παίξω: δεν βλέπω την εικόνα του παιχνιδιού και δεν πατάω πλήκτρα. Σε συνεδρία X11 γίνεται.", "On Wayland I cannot play: I do not see the picture of the game and press no keys. In an X11 session I can."))
     app, title = plain(d.exe(h)), plain(d.title(h))
     base = app.rsplit("/", 1)[-1].removesuffix(".exe").removesuffix(".bin")
     if private(h) or base in play.WORK or any(x in base for x in (*BROWSER, *OFFICE)):
@@ -43,14 +47,46 @@ def fits(h: int, private) -> None:
         raise Stop(say("Εκεί παίζουν και άλλοι: αν παίξω εγώ, μπορεί να κλείσουν τον λογαριασμό σου. Παίζω σε παιχνίδια για έναν.", "Others play there too: if I play, they may close your account. I play games for one."))
 
 
+def filmed(h: int):
+    try:
+        return reader().film(h)
+    except Exception as e:  # noqa: BLE001 - an older Mac: then one picture after the other
+        print("  (no running picture:", type(e).__name__, " ".join(str(e).split())[:60], "…", " ".join(str(e).split())[-200:], ")", flush=True)
+        return None
+
+
 class Eye:
     """The picture of the window itself, small. What lies over it is not in it."""
 
-    def __init__(self, size: tuple[int, int], h: int):
-        self.size, self.h = size, h
+    def __init__(self, size: tuple[int, int], h: int, film=None):
+        self.size, self.h, self.film, self.off = size, h, film, threading.Event()
+        if MAC and not film:
+            threading.Thread(target=self.open, daemon=True).start()
+
+    def open(self) -> None:
+        """Beside the game, because it takes a while: keys are let go and the person is watched meanwhile. Not before the window kept its size for a moment."""
+        off = self.off
+        if off.wait(.8):
+            return
+        film = filmed(self.h)
+        if not off.is_set():
+            self.film = film
+        elif film:
+            film.close()
+        if film and off.is_set():  # it ended in this very moment
+            self.close()
 
     def look(self, box, fine: bool = False) -> np.ndarray:
         import cv2
+        if self.film and self.film.size != tuple(box[2:]):  # the window has another size: the film still shows the old one
+            self.close()
+            self.off = threading.Event()
+            threading.Thread(target=self.open, daemon=True).start()
+        if self.film:
+            try:
+                return cv2.resize(self.film.now(), self.size, interpolation=cv2.INTER_AREA if fine else cv2.INTER_NEAREST)[:, :, ::-1].copy()
+            except Exception:  # noqa: BLE001 - it ended: the single pictures say why, or go on
+                self.close()
         for again in (True, False):  # a busy Mac sometimes gives no picture for a moment
             try:
                 im = np.asarray(reader().picture(self.h).convert("RGB"))
@@ -65,7 +101,10 @@ class Eye:
         return []
 
     def close(self) -> None:
-        pass
+        self.off.set()
+        film, self.film = self.film, None
+        if film:
+            film.close()
 
 
 class Hold(play.Hold):
@@ -216,7 +255,21 @@ class Mac(Hold):
         if bad or app is None:
             return False
         bad, pid = ax.AXUIElementGetPid(app, None)
-        return not bad and pid == self.pid and next(iter(reader().windows()), None) == self.h
+        return not bad and pid == self.pid and self.foremost()
+
+    def foremost(self) -> bool:
+        """While a window is filmed the Mac itself puts a small sign into its title bar. It counts as a window of the game; anything else in front is another window."""
+        d = reader()
+        try:
+            for w in d.windows():
+                if w == self.h:
+                    return True
+                (x, y, wide, high), (a, b, c, e) = d.rect(self.h), d.rect(w)
+                if d.pid_of(w) != self.pid or c > 120 or e > 30 or not (x <= a and a + c <= x + wide and y <= b and b + e <= y + 34):
+                    return False
+        except Refused:  # one of them closed meanwhile: the next look tells
+            pass
+        return False
 
     def person(self) -> str:
         was, self.last = self.last, self.count()
@@ -260,7 +313,13 @@ class Mac(Hold):
 class Player(play.Player):
     def __init__(self, live, h: int, order: str, private, minds: int = 3):
         super().__init__(live, h, order, minds)
-        self.private, self.eyes, self.fitted = private, lambda size: Eye(size, h), 0.0
+        self.private, self.eyes, self.fitted = private, self.see, 0.0
+
+    def see(self, size: tuple[int, int]) -> Eye:
+        film, self.film = self.film, None  # the one that was opened before the game began, only once
+        return Eye(size, self.h, film)
+
+    film = None
 
     def place(self) -> tuple[int, int, int, int]:
         return tuple(reader().rect(self.h))
@@ -275,6 +334,8 @@ class Player(play.Player):
         hold = self.hold = (Mac if MAC else Linux)(self.h)
         minds = []
         try:
+            if MAC:  # before the first key: the Mac may ask the person about it with a window of its own
+                self.film = filmed(self.h)
             end = time.time() + 8
             while going() and not hold.still():
                 if time.time() > end:
@@ -287,9 +348,14 @@ class Player(play.Player):
             try:
                 hold.let()
             finally:
-                for m in minds:
-                    m.stop()
-                hold.end()
+                try:
+                    for x in (self.eye, self.film):  # nothing is filmed after the game
+                        if x:
+                            x.close()
+                finally:
+                    for m in minds:
+                        m.stop()
+                    hold.end()
 
     def may_key(self, key: str) -> bool:
         return key != "ctrl" and self.hold.still()  # with a letter it would be an order to the program: close, save, send

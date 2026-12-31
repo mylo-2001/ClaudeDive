@@ -22,7 +22,7 @@ import lang  # noqa: E402
 import parts  # noqa: E402
 
 say, HOME = lang.say, Path.home()
-VERSION = "1.8.0"
+VERSION = "1.9.0"
 PLACE = HOME / ".local" / "share" / "claudedive"
 WORD = HOME / ".local" / "bin" / "claudedive"
 ENTRY = HOME / ".local" / "share" / "applications" / "claudedive.desktop"
@@ -53,7 +53,7 @@ def look() -> list[tuple[str, str, bool, str]]:
             (say("FFmpeg, μόνο για βίντεο", "FFmpeg, only for videos"), film or "", bool(film), "brew install ffmpeg" if MAC else order("ffmpeg"))]
     if not MAC:
         kind = os.environ.get("XDG_SESSION_TYPE") or ("wayland" if os.environ.get("WAYLAND_DISPLAY") else "x11" if os.environ.get("DISPLAY") else "")
-        rows.append((say("Να βλέπει ένα παράθυρο που διαλέγεις", "Looking at a window you choose"), kind, kind == "x11", say("γίνεται μόνο σε συνεδρία X11", "works only in an X11 session")))
+        rows.append((say("Να βλέπει ένα παράθυρο που διαλέγεις", "Looking at a window you choose"), kind, kind in ("x11", "wayland"), say("γίνεται σε συνεδρία X11 ή Wayland", "works in an X11 or Wayland session")))
     return rows
 
 

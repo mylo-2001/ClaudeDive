@@ -153,7 +153,7 @@ def desk():
     if MAC:
         from backends.mac.desktop import desktop
     else:
-        from backends.linux.x11 import desktop
+        from backends.linux.pick import desktop
     return desktop
 
 
@@ -212,17 +212,19 @@ def end(live, arg: str) -> str:
     if not can(name) or not can(next((n for p, n, *_ in rows() if p == pid), name)) or pid == os.getpid():
         raise Stop(say("Αυτό είναι του συστήματος ή δικό μου, δεν το κλείνω", "This belongs to the system or to me, I do not close it"))
     whose = born(pid)
-    if not live.sure("close", f"{name}\n{title[:60]}", say("Του ζητάω να κλείσει, όπως με το Χ", "I ask it to close, as with its X")):
+    blind = not MAC and bool(os.environ.get("WAYLAND_DISPLAY"))  # nobody may press the X of another program there: one question, about ending it
+    if not blind and not live.sure("close", f"{name}\n{title[:60]}", say("Του ζητάω να κλείσει, όπως με το Χ", "I ask it to close, as with its X")):
         raise Stop(say("Εντάξει, μένει ανοιχτό", "All right, it stays open"))
     if born(pid) != whose:
         raise Stop(say("Έκλεισε στο μεταξύ", "It closed meanwhile"))
-    polite(pid, hs)
-    until = time.time() + 6
+    if not blind:
+        polite(pid, hs)
+    until = time.time() + (0 if blind else 6)
     while time.time() < until and alive(pid):
         time.sleep(.2)
-    if not alive(pid) or not MAC and not {h for h in d.windows()} & set(hs):
+    if not alive(pid) or not MAC and not blind and not {h for h in d.windows()} & set(hs):
         return say(f"Έκλεισε το {name}", f"{name} is closed")
-    if not live.sure("kill", f"{name}\n{title[:60]}", say("Είναι ακόμα ανοιχτό, ίσως σε ρωτάει κάτι. Αν το τερματίσω, ό,τι δεν έχεις αποθηκεύσει χάνεται", "It is still open, perhaps it asks you something. If I end it, what is not saved is lost")):
+    if not live.sure("kill", f"{name}\n{title[:60]}", say("Σε Wayland δεν μπορώ να πατήσω το Χ του. Αν το τερματίσω, ό,τι δεν έχεις αποθηκεύσει χάνεται", "On Wayland I cannot press its X. If I end it, what is not saved is lost") if blind else say("Είναι ακόμα ανοιχτό, ίσως σε ρωτάει κάτι. Αν το τερματίσω, ό,τι δεν έχεις αποθηκεύσει χάνεται", "It is still open, perhaps it asks you something. If I end it, what is not saved is lost")):
         raise Stop(say("Εντάξει, το αφήνω", "All right, I leave it"))
     if whose and born(pid) == whose:
         os.kill(pid, signal.SIGKILL)
